@@ -1,0 +1,197 @@
+{
+  "name": "Carolina Golf",
+  "description": "Competitive collegiate golf practice ops and team performance tracker for Men's and Women's teams; players log outdoor practice scores on phones, coaches track benchmarks and rosters",
+  "build_now": "Choose the smallest useful set of features from the user's scope that delivers the fastest aha moment through a complete core workflow, honoring explicit user priorities.",
+  "tokens": {
+    "colors": {
+      "primary": "#4B9CD3",
+      "on-primary": "#ffffff",
+      "primary-container": "#EBF4FA",
+      "on-primary-container": "#13294B",
+      "background": "#F4F7FA",
+      "surface": "#ffffff",
+      "surface-container": "#E8EFF5",
+      "on-surface": "#13294B",
+      "on-surface-variant": "#4E6178",
+      "outline": "#7B93A8",
+      "outline-variant": "#D0DCE7",
+      "error": "#BA1A1A",
+      "on-error": "#ffffff",
+      "error-container": "#FFDAD6",
+      "on-error-container": "#410002",
+      "success-container": "#D4EDDA",
+      "on-success-container": "#155724",
+      "warning-container": "#FFF3CD",
+      "on-warning-container": "#856404",
+      "info-container": "#EBF4FA",
+      "on-info-container": "#13294B",
+      "chart-1": "#4B9CD3",
+      "chart-2": "#13294B",
+      "chart-3": "#2E7D32",
+      "chart-4": "#E67E22"
+    },
+    "typography": {
+      "headline-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "24px",
+        "fontWeight": 700,
+        "lineHeight": 1.25
+      },
+      "headline-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "18px",
+        "fontWeight": 600,
+        "lineHeight": 1.35
+      },
+      "body-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
+      "label-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "14px",
+        "fontWeight": 600,
+        "lineHeight": 1.4
+      },
+      "label-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "12px",
+        "fontWeight": 500,
+        "lineHeight": 1.4
+      },
+      "number-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "28px",
+        "fontWeight": 700,
+        "lineHeight": 1.2,
+        "fontFeature": "tnum"
+      },
+      "body-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "16px",
+        "fontWeight": 400,
+        "lineHeight": 1.6
+      },
+      "display-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "36px",
+        "fontWeight": 800,
+        "lineHeight": 1.15
+      }
+    },
+    "rounded": {
+      "sm": "6px",
+      "md": "10px",
+      "lg": "16px",
+      "full": "9999px"
+    },
+    "spacing": {
+      "base": "4px",
+      "sm": "8px",
+      "md": "16px",
+      "lg": "24px",
+      "xl": "32px",
+      "control": "44px",
+      "row": "48px",
+      "content-max": "1280px"
+    },
+    "components": {
+      "button-primary": {
+        "backgroundColor": "{colors.primary}",
+        "textColor": "{colors.on-primary}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "button-secondary": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "input": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "nav-item-active": {
+        "backgroundColor": "{colors.primary-container}",
+        "textColor": "{colors.on-primary-container}",
+        "rounded": "{rounded.md}"
+      },
+      "table-header": {
+        "backgroundColor": "{colors.surface-container}",
+        "textColor": "{colors.on-surface-variant}",
+        "height": "40px"
+      },
+      "table-row": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "height": "{spacing.row}"
+      },
+      "badge-status": {
+        "backgroundColor": "{colors.success-container}",
+        "textColor": "{colors.on-success-container}",
+        "rounded": "{rounded.full}"
+      }
+    }
+  },
+  "guidelines": {
+    "overview": [
+      "Category: sports & athletics; sub-category: collegiate golf practice tracker and roster operations.",
+      "Users and usage: collegiate golf players (Men's & Women's rosters) logging drills on phones outdoors at practice range/putting greens in bright sunlight, plus coaches reviewing stats, leaderboards, and roster.",
+      "What suits it: high-contrast large thumb-friendly tap targets (minimum 44px height), Carolina Blue (#4B9CD3) brand primary, Carolina Navy (#13294B) top nav and bold titles, crisp white (#FFFFFF) and ice-blue (#F4F7FA) card backgrounds, subtle argyle diamond border accents.",
+      "Concept: Carolina championship argyle meets outdoor range scorecard. Brand moment: navy header banner with Carolina Blue argyle trim, bold 'Carolina Golf' mark, and instant player switch / active player status indicator.",
+      "User choices: Colors Carolina Blue #4B9CD3, Carolina Navy #13294B, white #FFFFFF, #F4F7FA card surfaces, argyle geometric border accents, title 'Carolina Golf' in top nav, bottom navigation with 5 tabs, high-contrast large buttons.",
+      "This design is deliberate: its fonts, colours, flat surfaces, spacing and calm motion take precedence over generic visual defaults."
+    ],
+    "colors": [
+      "Primary is Carolina Blue #4B9CD3 paired with Carolina Navy #13294B as the deep anchor, slate ice-gray #F4F7FA background, and #D0DCE7 hairlines.",
+      "The primary marks active navigation tabs, action buttons, best score highlights, trend lines, and podium 1st badge; Carolina Navy #13294B marks top header, card headers, and dark typography.",
+      "Statuses: green success-container (#D4EDDA) for beating the drill benchmark; red error-container (#FFDAD6) for trailing benchmark; amber (#FFF3CD) for tied/near-miss; Carolina Blue pill (#EBF4FA) for personal bests."
+    ],
+    "typography": [
+      "Plus Jakarta Sans from Google Fonts at 400, 500, 600, 700 for all screens: crisp athletic geometry, legible in bright daylight on phone screens. Tabular figures for proximity distances, strokes, seconds, and team rankings.",
+      "Labels 12px in on-surface-variant. All scores, benchmarks, differentials (+/-), and streaks in bold tabular figures. Scoring Direction clearly tagged ('Lower is Better' vs 'Higher is Better')."
+    ],
+    "layout": [
+      "Navigation: fixed top header with 'Carolina Golf' in Carolina Navy with white lettering and active golfer indicator; fixed 5-tab bottom navigation bar ('Drills', 'My Stats', 'Leaderboards', 'Team Feed', 'Coach Admin'). On desktop, max content width 1280px with top-or-side responsive navigation.",
+      "Content container up to 1280px with 16px mobile gutters (24px desktop); 48px touch targets for inputs, score steppers, and submit buttons.",
+      "Breakpoints: phone under 768px with sticky 5-tab bottom nav, large touch controls, card-stacked records; tablet/desktop 768px+ with multi-column grid and side filters."
+    ],
+    "elevation_and_depth": [
+      "Clean athletic flat: cards have 1px outline-variant (#D0DCE7) borders, subtle argyle diamond corner notch or header line accent, no muddy drop shadows."
+    ],
+    "shapes": [
+      "10px corners on drill cards and primary action buttons; 16px on modals/dialogs; fully rounded 9999px for category pills, scoring direction badges, and player avatars."
+    ],
+    "components": [
+      "States: outdoor high-contrast focus rings (2px Carolina Blue #4B9CD3); active tabs have solid Carolina Blue fill or navy pill with white label.",
+      "Scoring Direction Component: prominent pill tag on every drill card and score modal indicating either 'Lower is Better' (e.g. Strokes, Proximity ft/in, Misses) or 'Higher is Better' (Points, Made Putts, Pass/Fail Streak). Colors and benchmark +/- calculations dynamically invert based on this setting.",
+      "Score Entry Modal: drill rules, target benchmark, searchable 30-player selector (Men's & Women's filters), 4-digit PIN verification, custom input control (stepper/number/time/boolean streak), Carolina Blue Submit button, 'Remember Me on This Device' toggle, and 'Switch Player' action.",
+      "My Stats: summary cards (Total Drills Logged, Personal Bests count, Practice Streak), drill selector, Recharts trendline in Carolina Blue with dashed Carolina Navy benchmark line, sortable history table with date, score, +/- vs benchmark.",
+      "Leaderboards: 1st/2nd/3rd podium cards with Carolina Blue and Navy badges, filters for Team (All, Men's, Women's), Drill Category, Individual Drill, and Season Points.",
+      "Team Feed: live practice activity cards with player initials, drill name, score, benchmark delta pill, timestamp, and 'Load More' pagination.",
+      "Coach Admin (PIN 9999): roster management for 30 players (team assignment, PIN reset, add/remove), drill library editor (name, category, benchmark, direction), and full CSV export of practice attempts.",
+      "Argyle Motif: a subtle geometric CSS diamond pattern border header on cards and top navbar accent strip."
+    ],
+    "dos_and_donts": [
+      "Do: strictly enforce scoring direction logic for leaderboards (min vs max) and personal bests; render large thumb-friendly numeric controls (+/- buttons) for bright sunlight range use; keep Carolina Blue and Navy contrast readable.",
+      "Don't: use muddy gray backgrounds, tiny 10px tap targets, unreadable light-blue text on white, or generic sports icons. Do not invert benchmark logic where Lower is Better (e.g. fewer putts or closer proximity is a positive achievement)."
+    ]
+  },
+  "screens": [
+    "In build order; screen 1 is what the main user sees after signing in.",
+    "1. `/` Drills (Practice Library & Score Entry): players and coaches; answers 'What drill am I running right now and what is the benchmark?'; Category filters (Putting, Short Game/Wedges, Full Swing/Range, Pressure/Timed), drill cards with scoring direction tags and target benchmarks, tapping a card opens the score entry modal with PIN and Remember-Me; main action 'Log Drill Score'.",
+    "2. `/my-stats` My Stats & Progress: individual golfer; answers 'How is my stroke trend and am I hitting team benchmarks?'; summary metrics (Drills Logged, PBs, Streak), drill selector, trendline chart with dashed navy benchmark, historical table with green/red vs benchmark indicators, switch player dropdown or coach PIN unlock; main action 'Select Drill / Filter Range'.",
+    "3. `/leaderboards` Team Leaderboards: entire team & coach; answers 'Who leads the team in each drill and overall season points?'; filters by Team (All, Men's, Women's) and category/drill, Top-3 podium cards with Carolina Blue and Navy accents, full ranked list with personal bests; main action 'Filter Team / Drill'.",
+    "4. `/feed` Team Activity Feed: team golfers & coach; answers 'What did teammates just log at the practice facility today?'; reverse-chronological feed with player avatar/initials, drill tag, benchmark delta pill, time ago, and 'Load More'; main action 'Load More Activities'.",
+    "5. `/coach` Coach Admin (PIN: 9999): head & assistant coaches; answers 'How do I configure drills, manage the 30-player roster, and export all practice data?'; PIN lock screen (default 9999), 3 tabs: Drill Library manager (create/edit/archive with scoring direction), Roster Manager (30 players with Men's/Women's, PIN reset, handicap, status), Data Center with 'Export All Data CSV' button; main action 'Export All Data CSV'."
+  ],
+  "first_run": [
+    "Demo data: 30 rostered players (15 Men's team, 15 Women's team) with fictional collegiate student-athlete names, numbers, and 4-digit PINs (default 1234, coach 9999); 12 standard collegiate golf drills across 4 categories with explicit benchmarks and directions; 50+ realistic practice drill attempt logs across the past 14 days so all stats, charts, leaderboards, and feed are fully populated upon launch.",
+    "The sign-in / player selector defaults to a pre-selected player (e.g. Jackson Vance - Men's Team or Chloe Zhang - Women's Team) with quick switch option and coach PIN 9999 override."
+  ]
+}
