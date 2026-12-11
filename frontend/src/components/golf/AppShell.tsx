@@ -14,6 +14,7 @@ import { errMsg, openLogin, openPinSetup, openProfile, setDevicePlayer, setMuted
 import type { ChallengeOut, Notification as AppNotification, OkOut, Player } from "@/lib/types";
 import { PinInput, PlayerPicker, usePlayers } from "./PlayerPicker";
 import { Avatar } from "./Badges";
+import { useRealtimeSync } from "@/lib/realtime";
 import { PinSetupDialog, ProfileDialog } from "./AccountDialogs";
 import Fireworks from "./Fireworks";
 
@@ -124,6 +125,7 @@ export default function AppShell() {
   const muted = useMuted();
   const { items, dismiss, rematch, rematching } = useNotifications();
   useDeviceCheck();
+  useRealtimeSync();
   const { data: roster = [] } = usePlayers();
   const myPhoto = roster.find((p) => p.id === me?.id)?.photo_url;
   const latest = items[0];

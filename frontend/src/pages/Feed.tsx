@@ -4,11 +4,13 @@ import { apiGet } from "@/lib/api";
 import { formatScore, shortName, teamLabel, timeAgo, vsText } from "@/lib/golf";
 import type { AttemptView, FeedEvent, FeedOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
+import { useRealtimeStatus } from "@/lib/realtime";
 import { AchievementPills, Avatar, BeatPill, DirectionBadge, achievementIcon } from "@/components/golf/Badges";
 
 const PAGE = 15;
 
 export default function Feed() {
+  const live = useRealtimeStatus();
   const q = useInfiniteQuery({
     queryKey: ["feed"],
     queryFn: ({ pageParam }) => apiGet<FeedOut>(`/feed?offset=${pageParam}&limit=${PAGE}`),
@@ -28,12 +30,12 @@ export default function Feed() {
   return (
     <div>
       <PageHeading title="Team Feed" sub="Live practice activity from the facility">
-        <span className="flex items-center gap-2 text-xs font-bold text-navy">
+        <span className="flex items-center gap-2 text-xs font-bold text-navy" data-testid="feed-live-status" title={live === "live" ? "Instant updates on" : "Refreshing every 30 seconds"}>
           <span className="relative flex size-2.5">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-carolina opacity-75" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-carolina" />
+            {live === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-carolina opacity-75" />}
+            <span className={`relative inline-flex size-2.5 rounded-full ${live === "live" ? "bg-carolina" : "bg-slate-ink/40"}`} />
           </span>
-          LIVE
+          {live === "live" ? "LIVE" : "AUTO-REFRESH"}
         </span>
       </PageHeading>
 

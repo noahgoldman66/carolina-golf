@@ -4,7 +4,7 @@ import type { Direction, GoalType, ScoringType, Team } from "./types";
 import { ApiError } from "./api";
 
 // ---------- tiny external stores ----------
-function createStore<T>(initial: () => T) {
+export function createStore<T>(initial: () => T) {
   let value: T | undefined;
   const listeners = new Set<() => void>();
   const get = () => (value === undefined ? (value = initial()) : value);
