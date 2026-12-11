@@ -4,7 +4,7 @@ import { Crown } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatScore, prettyDate, shortDate } from "@/lib/golf";
+import { formatScore, prettyDate, shortDate, useDevicePlayer } from "@/lib/golf";
 import { CATEGORIES, TEAMS, type LeaderRow, type Team } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
@@ -20,7 +20,9 @@ const MODES: { id: Mode; label: string }[] = [
 
 export default function Leaderboards() {
   const { data: drills = [] } = useDrills();
-  const [team, setTeam] = useState<Team | "all">("all");
+  const me = useDevicePlayer();
+  // Players see their own team first; "All Players" shows everyone.
+  const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
   const [mode, setMode] = useState<Mode>("drill");
   const [drillId, setDrillId] = useState("");
   const [category, setCategory] = useState<string>("All");
@@ -149,7 +151,7 @@ export default function Leaderboards() {
                   >
                     <span className="-rotate-45">{r.rank}</span>
                   </span>
-                  <Avatar name={r.name} className={cn(first ? "size-12 bg-carolina" : "size-10")} />
+                  <Avatar name={r.name} photo={r.photo_url} className={cn(first ? "size-12 bg-carolina" : "size-10")} />
                   <p className="mt-2 line-clamp-2 text-sm leading-tight font-extrabold">{r.name}</p>
                   <p className={cn("tnum mt-1 text-base font-extrabold", first ? "text-carolina" : "text-[#1e5f8e]")}>
                     {fmt(r.value)}

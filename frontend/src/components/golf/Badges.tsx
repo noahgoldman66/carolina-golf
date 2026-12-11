@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowDown, ArrowUp, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { directionLabel, teamShort } from "@/lib/golf";
@@ -60,20 +61,20 @@ export function PbBadge() {
   );
 }
 
-export function Avatar({ name, className }: { name: string; className?: string }) {
+export function Avatar({ name, photo, className }: { name: string; photo?: string | null; className?: string }) {
+  const [broken, setBroken] = useState(false);
   const initials = name
     .split(" ")
     .map((p) => p[0])
     .slice(0, 2)
     .join("");
-  return (
-    <span
-      className={cn(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white",
-        className,
-      )}
-    >
-      {initials}
-    </span>
-  );
+  const base = "inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy text-sm font-bold text-white";
+  if (photo && !broken) {
+    return (
+      <span className={cn(base, className)} data-testid="player-avatar-photo">
+        <img src={photo} alt={name} loading="lazy" onError={() => setBroken(true)} className="size-full object-cover" />
+      </span>
+    );
+  }
+  return <span className={cn(base, className)}>{initials}</span>;
 }

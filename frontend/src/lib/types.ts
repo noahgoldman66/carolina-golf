@@ -24,6 +24,8 @@ export interface Player {
   name: string;
   team: Team;
   active: boolean;
+  pin_set: boolean;
+  photo_url: string | null;
 }
 
 export interface PlayerCoach extends Player {
@@ -95,6 +97,7 @@ export interface AttemptView extends Attempt {
   goal_type: GoalType;
   unit: string;
   benchmark: number;
+  photo_url: string | null;
   is_pb: boolean;
   is_record: boolean;
 }
@@ -120,6 +123,7 @@ export interface LeaderRow {
   value: number;
   count: number;
   date: string;
+  photo_url: string | null;
 }
 
 export interface DrillContext {
@@ -161,7 +165,7 @@ export interface Notification {
   id: string;
   player_id: string;
   message: string;
-  kind: "dethrone" | "nudge";
+  kind: "dethrone" | "nudge" | "challenge";
   drill_id: string | null;
   created_at: string;
   dismissed: boolean;
@@ -247,4 +251,21 @@ export interface RecapIn {
   player_id: string;
   pin: string;
   season_id: string | null;
+}
+
+export interface PinSetup {
+  player_id: string;
+  pin: string;
+  new_pin: string;
+}
+
+export interface ChallengeCreate {
+  player_id: string;
+  pin: string;
+  attempt_id: string;
+  target_ids: string[];
+}
+
+export interface ChallengeOut {
+  sent: number;
 }

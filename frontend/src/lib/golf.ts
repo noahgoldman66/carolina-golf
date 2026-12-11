@@ -139,3 +139,28 @@ export function errMsg(e: unknown, fallback: string): string {
   return fallback;
 }
 export const isPinError = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 429 || e.status === 403);
+
+// ---------- private PIN setup + profile dialogs ----------
+export interface PinSetupTarget extends DevicePlayer {
+  remember: boolean;
+}
+const pinSetupStore = createStore<PinSetupTarget | null>(() => null);
+export const usePinSetup = () => pinSetupStore.use();
+export const openPinSetup = (t: PinSetupTarget | null) => pinSetupStore.set(t);
+
+const profileStore = createStore<boolean>(() => false);
+export const useProfileOpen = () => profileStore.use();
+export const openProfile = (open = true) => profileStore.set(open);
+
+export const isPinSetupError = (e: unknown) => e instanceof ApiError && e.status === 428;
+
+/** Shrink a photo on the device before upload (square-ish 512px JPEG keeps uploads fast). */
+export async function compressImage(file: File, max = 512): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read photo"))), "image/jpeg", 0.85));
+}

@@ -6,6 +6,7 @@ import { apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { prettyDate } from "@/lib/golf";
 import type { RecapIn, RecapOut } from "@/lib/types";
+import { Avatar } from "./Badges";
 
 interface Slide {
   bg: string;
@@ -139,6 +140,9 @@ export default function SeasonRecap({ playerId, pin, seasonId, onClose }: { play
               setI((n) => (back ? Math.max(0, n - 1) : Math.min(count - 1, n + 1)));
             }}
           >
+            {i === 0 && q.data?.player.photo_url && (
+              <Avatar name={q.data.player.name} photo={q.data.player.photo_url} className="animate-pop-in mb-6 size-28 text-3xl ring-4 ring-white/70" />
+            )}
             <p key={`k${i}`} className="animate-rise-in text-sm font-bold tracking-widest uppercase opacity-80">{slide.kicker}</p>
             <p key={`b${i}`} data-testid="recap-big" className="animate-pop-in mt-3 text-6xl leading-none font-extrabold tracking-tight break-words">{slide.big}</p>
             <p key={`l${i}`} className="animate-rise-in mt-4 text-2xl leading-snug font-bold" style={{ animationDelay: "150ms" }}>{slide.line}</p>
@@ -152,8 +156,13 @@ export default function SeasonRecap({ playerId, pin, seasonId, onClose }: { play
             <div className="overflow-hidden rounded-3xl border-4 border-navy bg-white shadow-xl">
               <div className="argyle-bg px-5 py-5 text-white">
                 <p className="text-xs font-bold tracking-widest text-carolina uppercase" data-testid="recap-summary-season">Carolina Golf · {q.data.season ? `${q.data.season.name} Wrapped` : "Season Wrapped"}</p>
-                <p className="mt-1 text-2xl font-extrabold">{q.data.player.name}</p>
-                <p className="text-sm text-white/75">{q.data.player.team}</p>
+                <div className="mt-2 flex items-center gap-3">
+                  <Avatar name={q.data.player.name} photo={q.data.player.photo_url} className="size-14 text-lg ring-2 ring-carolina" />
+                  <div className="min-w-0">
+                    <p className="truncate text-2xl font-extrabold">{q.data.player.name}</p>
+                    <p className="text-sm text-white/75">{q.data.player.team}</p>
+                  </div>
+                </div>
               </div>
               <div className="argyle-strip" />
               <div className="grid grid-cols-2 gap-px bg-hair">

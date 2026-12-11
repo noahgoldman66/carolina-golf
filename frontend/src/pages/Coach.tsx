@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Archive, ArchiveRestore, BellRing, CalendarPlus, CalendarRange, CheckCircle2, ChevronLeft, ChevronRight, Download, History, KeyRound, RotateCcw, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, BellRing, CalendarPlus, Camera, CalendarRange, CheckCircle2, ChevronLeft, ChevronRight, Download, History, KeyRound, RotateCcw, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,15 +10,15 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
-import { errMsg, formatScore, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUpload } from "@/lib/api";
+import { compressImage, errMsg, formatScore, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
   type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DeletedAttemptView, type DrillUpdate, type GoalType, type OkOut,
-  type NudgeIn, type NudgeOut, type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type Season, type SeasonBase, type ScoringType, type Team, type TodayOut,
+  type NudgeIn, type NudgeOut, type Player, type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type Season, type SeasonBase, type ScoringType, type Team, type TodayOut,
 } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
-import { DirectionBadge, TeamBadge } from "@/components/golf/Badges";
+import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput } from "@/components/golf/PlayerPicker";
 import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 
@@ -362,7 +362,7 @@ function RosterAdmin({ pin }: { pin: string }) {
       </div>
 
       <div className="space-y-2" data-testid="roster-list">
-        {players.map((p) => <RosterRow key={p.id} p={p} onUpdate={(body) => update.mutate({ id: p.id, body })} onRemove={() => {
+        {players.map((p) => <RosterRow key={p.id} p={p} coachPin={pin} onUpdate={(body) => update.mutate({ id: p.id, body })} onRemove={() => {
           if (window.confirm(`Remove ${p.name} from the active roster? Their history stays in exports.`)) remove.mutate(p.id);
         }} />)}
       </div>
@@ -370,13 +370,42 @@ function RosterAdmin({ pin }: { pin: string }) {
   );
 }
 
-function RosterRow({ p, onUpdate, onRemove }: { p: PlayerCoach; onUpdate: (b: PlayerUpdate) => void; onRemove: () => void }) {
+function RosterRow({ p, coachPin, onUpdate, onRemove }: { p: PlayerCoach; coachPin: string; onUpdate: (b: PlayerUpdate) => void; onRemove: () => void }) {
   const [pin, setPin] = useState(p.pin);
+  const qc = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append("file", await compressImage(file), "headshot.jpg");
+      form.append("coach_pin", coachPin);
+      return apiUpload<Player>(`/players/${p.id}/photo`, form);
+    },
+    onSuccess: () => {
+      ["players", "coach-players", "leaderboard", "feed", "recap"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      toast.success(`Headshot updated for ${p.name}`);
+    },
+    onError: (e) => toast.error(errMsg(e, "Could not upload photo")),
+  });
   return (
     <div data-testid={`roster-row-${p.id}`} className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3">
-      <div className="min-w-40 flex-1">
+      <button type="button" data-testid={`roster-photo-button-${p.id}`} onClick={() => fileRef.current?.click()} disabled={upload.isPending}
+        aria-label={`Upload headshot for ${p.name}`} className="group relative shrink-0">
+        <Avatar name={p.name} photo={p.photo_url} className="size-11" />
+        <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-carolina text-white ring-2 ring-white transition-transform duration-150 group-hover:scale-110">
+          <Camera className="size-3" />
+        </span>
+      </button>
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="hidden" data-testid={`roster-photo-input-${p.id}`}
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
+      <div className="min-w-36 flex-1">
         <p className="font-bold text-navy">{p.name}</p>
-        <TeamBadge team={p.team} />
+        <div className="flex flex-wrap items-center gap-1">
+          <TeamBadge team={p.team} />
+          <span data-testid={`roster-pin-status-${p.id}`} className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.pin_set ? "bg-win-bg text-win" : "bg-ice-2 text-slate-ink"}`}>
+            {p.pin_set ? "Private PIN ✓" : "Starting PIN"}
+          </span>
+        </div>
       </div>
       <Select value={p.team} onValueChange={(v: string) => onUpdate({ team: v as Team })}>
         <SelectTrigger data-testid={`roster-team-select-${p.id}`} className="h-10 w-40 bg-white"><SelectValue>{(v) => String(v)}</SelectValue></SelectTrigger>
@@ -387,11 +416,16 @@ function RosterRow({ p, onUpdate, onRemove }: { p: PlayerCoach; onUpdate: (b: Pl
         inputMode="numeric"
         maxLength={4}
         value={pin}
+        placeholder={p.pin_set ? "New" : ""}
         onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
         className="tnum h-10 w-20 bg-white text-center font-bold"
       />
-      <Button size="sm" variant="outline" className="h-10" data-testid={`roster-pin-save-${p.id}`} disabled={pin === p.pin || pin.length !== 4} onClick={() => onUpdate({ pin })}>
-        Set PIN
+      <Button size="sm" variant="outline" className="h-10" data-testid={`roster-pin-save-${p.id}`} disabled={pin === p.pin || pin.length !== 4}
+        onClick={() => {
+          if (p.pin_set && !window.confirm(`Reset ${p.name}'s private PIN to ${pin}? They'll pick a new private PIN next time they sign in.`)) return;
+          onUpdate({ pin });
+        }}>
+        {p.pin_set ? "Reset PIN" : "Set PIN"}
       </Button>
       <Button size="sm" variant="outline" className="h-10 text-lose" data-testid={`roster-remove-${p.id}`} onClick={onRemove}>
         <Trash2 className="size-4" />

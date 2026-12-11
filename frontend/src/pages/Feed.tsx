@@ -45,7 +45,7 @@ export default function Feed() {
             data-testid="feed-item"
             className="flex items-start gap-3 rounded-xl border bg-white p-3"
           >
-            <Avatar name={a.player_name} />
+            <Avatar name={a.player_name} photo={a.photo_url} />
             <div className="min-w-0 flex-1">
               <p className="text-sm leading-snug text-navy">
                 <b>{shortName(a.player_name)}</b>{" "}

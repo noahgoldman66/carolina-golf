@@ -17,6 +17,8 @@ class Player(BaseModel):
     name: str
     team: Team
     active: bool = True
+    pin_set: bool = False  # False until the player picks their own private PIN
+    photo_url: Optional[str] = None
 
 
 class PlayerCoach(Player):
@@ -111,6 +113,7 @@ class AttemptView(Attempt):
     goal_type: str
     unit: str
     benchmark: float
+    photo_url: Optional[str] = None
     is_pb: bool = False
     is_record: bool = False
 
@@ -136,6 +139,7 @@ class LeaderRow(BaseModel):
     value: float
     count: int
     date: str
+    photo_url: Optional[str] = None
 
 
 class DrillContext(BaseModel):
@@ -197,7 +201,7 @@ class Notification(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     player_id: str
     message: str
-    kind: Literal["dethrone", "nudge"] = "dethrone"
+    kind: Literal["dethrone", "nudge", "challenge"] = "dethrone"
     drill_id: Optional[str] = None
     created_at: datetime
     dismissed: bool = False
@@ -287,3 +291,16 @@ class RecapIn(PinCheck):
 
 
 RecapOut.model_rebuild()
+
+
+class PinSetup(PinCheck):
+    new_pin: str = PinStr
+
+
+class ChallengeCreate(PinCheck):
+    attempt_id: str
+    target_ids: list[str] = Field(min_length=1, max_length=15)
+
+
+class ChallengeOut(BaseModel):
+    sent: int

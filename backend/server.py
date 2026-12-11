@@ -72,10 +72,12 @@ from routers.golf import router as golf_router  # noqa: E402
 from routers.extras import router as extras_router  # noqa: E402
 from routers.recap import router as recap_router  # noqa: E402
 from routers.seasons import router as seasons_router  # noqa: E402
+from routers.social import router as social_router  # noqa: E402
 api_router.include_router(golf_router)
 api_router.include_router(extras_router)
 api_router.include_router(recap_router)
 api_router.include_router(seasons_router)
+api_router.include_router(social_router)
 
 # Include the router in the main app
 app.include_router(api_router)

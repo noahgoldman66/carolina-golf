@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { celebrate, errMsg, formatScore, goalText, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
+import { celebrate, errMsg, formatScore, goalText, isPinSetupError, openPinSetup, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
+import { ChallengePanel } from "./ChallengePanel";
 import { airHorn, cheer, primeAudio } from "@/lib/sound";
 import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/lib/types";
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
@@ -85,6 +86,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const [ss, setSs] = useState("");
   const [passed, setPassed] = useState<boolean | null>(null);
   const [notes, setNotes] = useState("");
+  const [logged, setLogged] = useState<{ attempt: AttemptView; pin: string } | null>(null);
 
   const usingSaved = !!me && !picked;
   const playerId = usingSaved ? me.id : picked?.id ?? "";
@@ -120,10 +122,15 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         celebrate("NEW PERSONAL BEST!", `${s} on ${res.drill_name}`);
       }
       toast.success(`Score logged: ${s}${res.beat ? " · Goal beaten!" : ""}`);
-      onClose();
+      setLogged({ attempt: res, pin: effectivePin });
     },
     onError: (e) => {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 429)) {
+      if (isPinSetupError(e)) {
+        const who = usingSaved ? me : picked;
+        if (who) openPinSetup({ id: who.id, name: who.name, team: who.team, pin: effectivePin, remember: usingSaved || remember });
+        if (!usingSaved) setPin("");
+        toast.info("Choose your private PIN first, then save your score");
+      } else if (e instanceof ApiError && (e.status === 401 || e.status === 429)) {
         toast.error(errMsg(e, "Incorrect PIN — try again"));
         if (usingSaved && e.status === 401) setDevicePlayer(null);
       } else toast.error("Could not save score");
@@ -158,6 +165,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     setSs(String(secs % 60).padStart(2, "0"));
     toast.success("Completion time captured");
   };
+
+  if (logged) return <ChallengePanel attempt={logged.attempt} pin={logged.pin} onDone={onClose} />;
 
   return (
     <div className="min-w-0">

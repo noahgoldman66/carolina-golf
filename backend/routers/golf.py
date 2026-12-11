@@ -14,7 +14,7 @@ from lib.db import db
 from lib.seasons import date_filter, resolve_season
 from models.golf import (
     Attempt, AttemptCreate, AttemptView, CoachPin, Drill, DrillBase, DrillContext, DrillUpdate, FeedOut,
-    CoachPinChange, DeletedAttemptView, LeaderRow, Notification, NudgeIn, NudgeOut, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
+    CoachPinChange, DeletedAttemptView, LeaderRow, Notification, NudgeIn, PinSetup, NudgeOut, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
 )
 
 router = APIRouter()
@@ -94,7 +94,7 @@ def to_view(a: dict, players: dict, drills: dict) -> Optional[AttemptView]:
     return AttemptView(
         **a, player_name=p["name"], team=p["team"], drill_name=d["name"], category=d["category"],
         scoring_type=d["scoring_type"], direction=d["direction"], goal_type=d.get("goal_type", "value"),
-        unit=d["unit"], benchmark=d["benchmark"],
+        unit=d["unit"], benchmark=d["benchmark"], photo_url=p.get("photo_url"),
     )
 
 
@@ -127,15 +127,22 @@ def ranked(agg: dict[str, dict], direction: str, pass_mode: bool, allowed: set[s
     return sorted(items, key=lambda kv: (sign * kv[1]["value"], kv[1]["date"]))
 
 
-async def check_player_pin(player_id: str, pin: str, allow_coach: bool = False) -> dict:
+PIN_SETUP_REQUIRED = "Choose your private PIN first"
+
+
+async def check_player_pin(player_id: str, pin: str, allow_coach: bool = False, setup_ok: bool = False) -> dict:
     p = await db.players.find_one({"id": player_id, "active": True}, {"_id": 0})
     if not p:
         raise HTTPException(status_code=404, detail="Player not found")
     key = f"player:{player_id}"
     await _guard(key)
-    if p["pin"] != pin and not (allow_coach and pin == await current_coach_pin()):
+    own = p["pin"] == pin
+    if not own and not (allow_coach and pin == await current_coach_pin()):
         await _fail(key, 401)
     await _ok(key)
+    # A starting / coach-reset PIN only unlocks the "choose your private PIN" step.
+    if own and not p.get("pin_set") and not setup_ok:
+        raise HTTPException(status_code=428, detail=PIN_SETUP_REQUIRED)
     return p
 
 
@@ -152,7 +159,24 @@ async def list_players():
 
 @router.post("/auth/verify", response_model=Player)
 async def verify_pin(body: PinCheck):
-    return Player(**await check_player_pin(body.player_id, body.pin))
+    return Player(**await check_player_pin(body.player_id, body.pin, setup_ok=True))
+
+
+DEFAULT_PINS = {str(n) for n in range(1001, 1031)}
+
+
+@router.post("/auth/set-pin", response_model=Player)
+async def set_private_pin(body: PinSetup):
+    p = await check_player_pin(body.player_id, body.pin, setup_ok=True)
+    if body.new_pin == p["pin"]:
+        raise HTTPException(status_code=422, detail="Pick a new PIN — not the one you have now")
+    if body.new_pin in DEFAULT_PINS:
+        raise HTTPException(status_code=422, detail="That's one of the starting team PINs — pick something only you know")
+    if body.new_pin == await current_coach_pin():
+        raise HTTPException(status_code=422, detail="That PIN is reserved — pick a different one")
+    doc = await db.players.find_one_and_update({"id": p["id"]}, {"$set": {"pin": body.new_pin, "pin_set": True}},
+                                               projection={"_id": 0, "pin": 0}, return_document=True)
+    return Player(**doc)
 
 
 @router.post("/auth/coach", response_model=OkOut)
@@ -234,6 +258,17 @@ async def log_attempt(body: AttemptCreate):
     await db.plans.update_many({"player_id": p["id"], "drill_id": d["id"], "date": att.date, "completed": False},
                                {"$set": {"completed": True}})
 
+    # Challenges this player just beat → tell whoever sent them.
+    async for ch in db.challenges.find({"to_id": p["id"], "drill_id": d["id"], "status": "open"}, {"_id": 0}):
+        won = bool(passed) if pass_mode else better(d["direction"], score, ch["score"])
+        if not won:
+            continue
+        await db.challenges.update_one({"id": ch["id"]}, {"$set": {"status": "beaten", "beaten_at": now}})
+        await db.notifications.insert_one(Notification(
+            player_id=ch["from_id"], kind="challenge", drill_id=d["id"], created_at=now,
+            message=f"{p['name']} beat your challenge on {d['name']} with {fmt_score(score, d)} (you set {fmt_score(ch['score'], d)}). Run it back?",
+        ).model_dump())
+
     view = to_view(att.model_dump(), {p["id"]: p}, {d["id"]: d})
     assert view
     view.is_pb, view.is_record = is_pb, is_record
@@ -312,14 +347,15 @@ async def leaderboard(mode: str = "drill", team: str = "all", drill_id: Optional
             cur["date"] = max(cur["date"], a["date"])
         order = sorted(agg.items(), key=lambda kv: (-kv[1]["value"], kv[1]["date"]))
     return [LeaderRow(rank=i + 1, player_id=pid, name=active[pid]["name"], team=active[pid]["team"],
-                      value=v["value"], count=v["count"], date=v["date"]) for i, (pid, v) in enumerate(order)]
+                      value=v["value"], count=v["count"], date=v["date"], photo_url=active[pid].get("photo_url")) for i, (pid, v) in enumerate(order)]
 
 
 # ---------- coach ----------
 @router.get("/coach/players", response_model=list[PlayerCoach])
 async def coach_players(coach_pin: str):
     await require_coach(coach_pin)
-    return await db.players.find({"active": True}, {"_id": 0}).sort([("team", 1), ("name", 1)]).to_list(None)
+    docs = await db.players.find({"active": True}, {"_id": 0}).sort([("team", 1), ("name", 1)]).to_list(None)
+    return [{**d, "pin": "" if d.get("pin_set") else d["pin"]} for d in docs]  # private PINs stay private
 
 
 @router.post("/coach/players", response_model=PlayerCoach)
@@ -337,11 +373,13 @@ async def coach_update_player(id: str, body: PlayerUpdate, coach_pin: str):
     await require_coach(coach_pin)
     if body.pin and body.pin == await current_coach_pin():
         raise HTTPException(status_code=422, detail="That PIN is reserved — choose a different player PIN")
-    doc = await db.players.find_one_and_update({"id": id}, {"$set": body.model_dump(exclude_none=True)},
-                                               projection={"_id": 0}, return_document=True)
+    upd = body.model_dump(exclude_none=True)
+    if "pin" in upd:
+        upd["pin_set"] = False  # coach reset = temporary PIN; the player picks a new private one at next sign-in
+    doc = await db.players.find_one_and_update({"id": id}, {"$set": upd}, projection={"_id": 0}, return_document=True)
     if not doc:
         raise HTTPException(status_code=404, detail="Player not found")
-    return doc
+    return {**doc, "pin": "" if doc.get("pin_set") else doc["pin"]}
 
 
 @router.delete("/coach/players/{id}", response_model=OkOut)

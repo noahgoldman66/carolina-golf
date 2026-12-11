@@ -66,7 +66,7 @@ export function PlayerPicker({ value, onChange }: { value: string; onChange: (p:
               value === p.id ? "bg-[#EBF4FA]" : "hover:bg-ice",
             )}
           >
-            <Avatar name={p.name} className="size-8 text-xs" />
+            <Avatar name={p.name} photo={p.photo_url} className="size-8 text-xs" />
             <span className="flex-1 text-sm font-semibold text-navy">{p.name}</span>
             <TeamBadge team={p.team} />
             {value === p.id && <Check className="size-4 text-carolina" strokeWidth={3} />}

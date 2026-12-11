@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BarChart3, Bell, CalendarDays, ClipboardList, Rss, ShieldCheck, Megaphone, Trophy, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { BarChart3, Bell, CalendarDays, ClipboardList, Rss, ShieldCheck, Megaphone, Swords, Trophy, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,9 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errMsg, openLogin, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
+import { errMsg, openLogin, openPinSetup, openProfile, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
 import type { Notification as AppNotification, OkOut, Player } from "@/lib/types";
-import { PinInput, PlayerPicker } from "./PlayerPicker";
+import { PinInput, PlayerPicker, usePlayers } from "./PlayerPicker";
+import { Avatar } from "./Badges";
+import { PinSetupDialog, ProfileDialog } from "./AccountDialogs";
 import Fireworks from "./Fireworks";
 
 const TABS = [
@@ -23,6 +25,32 @@ const TABS = [
   { to: "/feed", label: "Feed", icon: Rss, id: "feed" },
   { to: "/coach", label: "Coach", icon: ShieldCheck, id: "coach" },
 ];
+
+const ALERT = {
+  dethrone: { title: "You've Been Passed!", testId: "dethrone-banner", cls: "border-[#DC2626] bg-[#FEF2F2]", tone: "text-[#DC2626]", icon: Trophy },
+  nudge: { title: "Coach Reminder", testId: "coach-nudge-banner", cls: "border-carolina bg-[#E8F2FA]", tone: "text-[#1e5f8e]", icon: Megaphone },
+  challenge: { title: "Challenge!", testId: "challenge-banner", cls: "border-[#F2B705] bg-[#FFF8E1]", tone: "text-[#9A6B00]", icon: Swords },
+} as const;
+
+/** Re-check the remembered player: starting PIN → force private PIN; PIN changed elsewhere → sign out. */
+function useDeviceCheck() {
+  const me = useDevicePlayer();
+  const q = useQuery({
+    queryKey: ["me-check", me?.id, me?.pin],
+    queryFn: () => apiPost<Player>("/auth/verify", { player_id: me!.id, pin: me!.pin }),
+    enabled: !!me,
+    retry: false,
+    staleTime: Infinity,
+  });
+  useEffect(() => {
+    if (!me) return;
+    if (q.data && !q.data.pin_set) openPinSetup({ ...me, remember: true });
+    if (q.error instanceof ApiError && q.error.status === 401) {
+      setDevicePlayer(null);
+      toast.info("Your PIN was changed — please sign in again");
+    }
+  }, [q.data, q.error, me]);
+}
 
 function useNotifications() {
   const me = useDevicePlayer();
@@ -45,8 +73,8 @@ function useNotifications() {
     for (const n of q.data) {
       if (seen.current.has(n.id)) continue;
       seen.current.add(n.id);
-      const title = n.kind === "nudge" ? "Coach Reminder" : "You've Been Passed!";
-      if (n.kind === "nudge") toast.info(title, { description: n.message });
+      const title = ALERT[n.kind].title;
+      if (n.kind !== "dethrone") toast.info(title, { description: n.message });
       else toast.warning(title, { description: n.message });
       if ("Notification" in window && Notification.permission === "granted") {
         try {
@@ -72,6 +100,9 @@ export default function AppShell() {
   const me = useDevicePlayer();
   const muted = useMuted();
   const { items, dismiss } = useNotifications();
+  useDeviceCheck();
+  const { data: roster = [] } = usePlayers();
+  const myPhoto = roster.find((p) => p.id === me?.id)?.photo_url;
   const latest = items[0];
 
   return (
@@ -130,10 +161,11 @@ export default function AppShell() {
             )}
             {me ? (
               <div className="flex shrink-0 flex-col items-end" data-testid="header-active-player">
-                <span className="flex max-w-24 items-center gap-1 truncate text-sm font-semibold sm:max-w-none">
-                  <UserRound className="size-4 shrink-0 text-carolina" />
+                <button type="button" data-testid="header-profile-button" onClick={() => openProfile()} aria-label="My profile"
+                  className="flex max-w-28 items-center gap-1.5 truncate text-sm font-semibold hover:text-carolina sm:max-w-none">
+                  {myPhoto ? <Avatar name={me.name} photo={myPhoto} className="size-6 text-[10px]" /> : <UserRound className="size-4 shrink-0 text-carolina" />}
                   <span className="truncate">{shortName(me.name)}</span>
-                </span>
+                </button>
                 <button type="button" data-testid="header-switch-player-link" onClick={() => setDevicePlayer(null)} className="text-xs text-carolina underline-offset-2 hover:underline">
                   Switch Player
                 </button>
@@ -147,12 +179,11 @@ export default function AppShell() {
         </div>
         <div className="argyle-strip" />
         {latest && (
-          <div data-testid={latest.kind === "nudge" ? "coach-nudge-banner" : "dethrone-banner"}
-            className={`animate-rise-in border-b-2 text-navy ${latest.kind === "nudge" ? "border-carolina bg-[#E8F2FA]" : "border-[#DC2626] bg-[#FEF2F2]"}`}>
+          <div data-testid={ALERT[latest.kind].testId} className={`animate-rise-in border-b-2 text-navy ${ALERT[latest.kind].cls}`}>
             <div className="mx-auto flex max-w-5xl items-start gap-2 px-4 py-2.5">
-              {latest.kind === "nudge" ? <Megaphone className="mt-0.5 size-5 shrink-0 text-carolina" /> : <Trophy className="mt-0.5 size-5 shrink-0 text-[#DC2626]" />}
+              {(() => { const I = ALERT[latest.kind].icon; return <I className={`mt-0.5 size-5 shrink-0 ${ALERT[latest.kind].tone}`} />; })()}
               <p className="flex-1 text-sm" data-testid="alert-banner-message">
-                {latest.kind === "nudge" ? <b className="text-[#1e5f8e]">Coach Reminder</b> : <b className="text-[#DC2626]">You've Been Passed!</b>} {latest.message}
+                <b className={ALERT[latest.kind].tone}>{ALERT[latest.kind].title}</b> {latest.message}
               </p>
               <button type="button" data-testid="dethrone-banner-dismiss" onClick={() => dismiss(latest.id)} aria-label="Dismiss alert" className="rounded-full p-1 hover:bg-white">
                 <X className="size-4" />
@@ -188,6 +219,8 @@ export default function AppShell() {
         </div>
       </nav>
       <LoginDialog />
+      <PinSetupDialog />
+      <ProfileDialog />
       <Fireworks />
       <Toaster richColors offset={{ bottom: 96 }} mobileOffset={{ bottom: 96 }} />
     </div>
@@ -215,6 +248,11 @@ export function PlayerLoginForm({ onDone }: { onDone?: () => void }) {
   const verify = useMutation({
     mutationFn: () => apiPost<Player>("/auth/verify", { player_id: picked!.id, pin }),
     onSuccess: (p) => {
+      if (!p.pin_set) {
+        openPinSetup({ id: p.id, name: p.name, team: p.team, pin, remember: true });
+        onDone?.();
+        return;
+      }
       setDevicePlayer({ id: p.id, name: p.name, team: p.team, pin });
       toast.success(`Welcome, ${p.name.split(" ")[0]}!`);
       if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();

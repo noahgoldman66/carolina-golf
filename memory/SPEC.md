@@ -52,3 +52,10 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 ## My Stats views
 - Tabs: Overview (tiles + practice volume by category, goal hit-rate line, category donut, busiest weekdays), By Drill (progression chart + sortable history table), Summary (per-drill table: tries, best, average, latest, goal-hit %; tap drill → By Drill), All Scores (every score, category chips, paginated).
 - Each tab has its own date filter: Last Week / Last Month / Last 6 Months / Last Year / All Time / Custom (from–to). Filtering is client-side from /api/stats; "today" comes from /api/today.
+
+## Private PINs, headshots, challenges (latest)
+- Player.pin_set (False = starting/coach-reset PIN). A starting PIN only unlocks POST /api/auth/verify and /api/auth/set-pin; every other player action returns 428 "Choose your private PIN first". Frontend forces the "Choose Your Private PIN" dialog on sign-in, on remembered devices, and on a 428 from score entry. New PIN can't be the current one, any starting PIN 1001–1030, or the coach PIN. Coach roster hides private PINs ("Private PIN ✓"); "Reset PIN" sets a temporary PIN (pin_set False).
+- Headshots: Emergent Object Storage (backend/storage.py). POST /api/players/{id}/photo (multipart file + pin or coach_pin; jpg/png/webp ≤5MB, client compresses to 512px JPEG). GET /api/players/{id}/photo (versioned URL, long cache). photo_url on Player, AttemptView, LeaderRow → leaderboards, feed, recap, pickers. Players upload via header name → My Profile (also Change PIN); coach via roster camera button.
+- Challenges: after logging a score the modal shows "Challenge a teammate" (same team only). POST /api/challenges {player_id, pin, attempt_id, target_ids} → notification kind "challenge". When the target later logs a better score on that drill, the challenger gets "X beat your challenge…". Gold "Challenge!" banner.
+- Leaderboards default to the signed-in player's own team; "All Players" shows everyone.
+- Seasons set: Fall 2026 (Aug 15–Dec 12, 2026), Spring 2027 (Jan 1–Jun 1, 2027).
