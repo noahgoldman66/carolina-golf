@@ -1,4 +1,4 @@
-"""Seed Carolina Golf: 30 players (PINs 1001-1030) and the 37-drill library. No sample attempts.
+"""Seed Carolina Golf: 23 players (men PINs 1001-1012, women 1016-1026) and the 37-drill library. No sample attempts.
 Run: cd /app/backend && python seed.py   (idempotent: only inserts players/drills that are missing)"""
 import asyncio
 import re
@@ -6,12 +6,8 @@ import re
 from lib.db import db, ensure_indexes
 from models.golf import Drill, PlayerCoach
 
-MEN = ["Alex Morgan", "Jackson Vance", "Tyler Brooks", "Ethan Caldwell", "Ryan Whitfield", "Connor Hayes",
-       "Mason Pruitt", "Luke Harrington", "Carter Lindley", "Owen Strickland", "Grayson Pope", "Will Ashby",
-       "Bennett Cole", "Hunter Daniels", "Drew McAllister"]
-WOMEN = ["Chloe Zhang", "Ava Thompson", "Madison Reyes", "Sophie Bennett", "Lily Carter", "Emma Gallagher",
-         "Grace Holloway", "Hannah Pierce", "Olivia Sutton", "Mia Kensington", "Claire Donovan", "Ella Whitaker",
-         "Natalie Ruiz", "Caroline Fisher", "Abby Lawson"]
+MEN = ["Andrew DiBitetto", "Noah Goldman", "Niall Sheils Donegan", "Sihan Sandhu", "Ethan Paschal", "Grant Roscich", "Misha Golod", "Carson Bertagnole", "Mack Edwards", "Preston Hage", "Asher Vargas", "Coltrane Mittag"]
+WOMEN = ["Aimee Neff", "Katherine Hamski", "Justine Fournand", "Ing Iadpluem", "Romane Poissonnier", "Marie Prats-Rigual", "Grace Ridenour", "Reagan Southerland", "Mila Tamisier", "Katie Vu", "Helen Yeung"]
 
 
 def slug(s: str) -> str:
@@ -76,8 +72,8 @@ DRILLS = [
 async def seed_defaults():
     """Idempotent: inserts the roster (only into an empty DB) and any missing library drills. Runs at app startup."""
     if await db.players.count_documents({}) == 0:
-        players = [PlayerCoach(name=n, team="Men's Team" if i < 15 else "Women's Team", pin=str(1001 + i))
-                   for i, n in enumerate(MEN + WOMEN)]
+        players = [PlayerCoach(name=n, team="Men's Team", pin=str(1001 + i)) for i, n in enumerate(MEN)] + \
+                  [PlayerCoach(name=n, team="Women's Team", pin=str(1016 + i)) for i, n in enumerate(WOMEN)]
         await db.players.insert_many([p.model_dump() for p in players])
         print(f"Seeded {len(players)} players")
     added = 0
