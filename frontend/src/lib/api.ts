@@ -1,6 +1,8 @@
 // Typed fetch layer over the FastAPI backend. Base is the relative "/api" prefix so the
 // same code works in dev (Vite proxies /api → :8001) and behind a single origin in prod.
 const BASE = "/api";
+import { usingSupabase } from "./supabase";
+import { localRequest } from "./localApi";
 
 // Fields are declared, not constructor parameter properties: tsconfig sets
 // erasableSyntaxOnly, which rejects `constructor(readonly status: number)`.
@@ -19,6 +21,8 @@ export class ApiError extends Error {
 type JsonBody = unknown;
 
 async function request<T>(method: string, path: string, body?: JsonBody): Promise<T> {
+  // Supabase configured → the browser talks to Supabase directly (same routes, see localApi.ts).
+  if (usingSupabase) return (await localRequest(method, `${BASE}${path}`, body)) as T;
   // Auth rides the httpOnly session cookie automatically — never add auth headers here.
   const res = await fetch(`${BASE}${path}`, {
     method,
@@ -47,7 +51,16 @@ export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
 
 /** multipart/form-data upload (no Content-Type header: the browser adds the boundary). */
 export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  if (usingSupabase) return (await localRequest("POST", `${BASE}${path}`, form)) as T;
   const res = await fetch(`${BASE}${path}`, { method: "POST", body: form });
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
   return (await res.json()) as T;
+}
+
+/** CSV text from an endpoint that returns text/csv (export). */
+export async function apiText(path: string): Promise<string> {
+  if (usingSupabase) return String(await localRequest("GET", `${BASE}${path}`, undefined));
+  const res = await fetch(`${BASE}${path}`);
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return res.text();
 }

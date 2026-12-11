@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUpload } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiText, apiUpload } from "@/lib/api";
 import { compressImage, errMsg, formatScore, teamShort, teamSlug, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
@@ -443,14 +443,24 @@ function ExportPanel({ pin }: { pin: string }) {
         Downloads every logged drill attempt across the program as a CSV (Date, Player Name, Team, Drill Name, Category,
         Score, Benchmark, Beat Goal Yes/No) — opens directly in Excel or Google Sheets.
       </p>
-      <a
-        href={`/api/coach/export.csv?coach_pin=${encodeURIComponent(pin)}`}
-        download="carolina-golf-practice-data.csv"
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            const csv = await apiText(`/coach/export.csv?coach_pin=${encodeURIComponent(pin)}`);
+            const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+            const a = Object.assign(document.createElement("a"), { href: url, download: "carolina-golf-practice-data.csv" });
+            a.click();
+            URL.revokeObjectURL(url);
+          } catch (e) {
+            toast.error(errMsg(e, "Export failed"));
+          }
+        }}
         data-testid="export-csv-button"
         className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-carolina px-6 text-lg font-extrabold text-white transition-colors duration-150 hover:bg-[#3a8bc2] sm:w-auto"
       >
         <Download className="size-5" /> Export All Data (CSV)
-      </a>
+      </button>
     </div>
   );
 }

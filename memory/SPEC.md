@@ -77,3 +77,9 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 - Leaderboard rows + podium show every held achievement as small round icons (AchievementIcons, hover/long-press title); feed cards keep up to 2 labelled pills.
 - Header logo: user-supplied NC logo (public asset URL in AppShell LOGO_URL) on a white tile; CSS brightness + multiply hides the checkerboard baked into the JPG. PWA icons unchanged.
 - Leaderboards: 'By Season | By Dates' toggle. By Dates = Last Week/Month/6 Months/Year/All Time/Custom from–to (DateRangeFilter); GET /api/leaderboard accepts start/end (YYYY-MM-DD, inclusive) which override season.
+
+## Supabase mode (browser talks to Supabase directly) — user's explicit choice
+- frontend/.env: VITE_SUPABASE_URL (project URL) + VITE_SUPABASE_ANON_KEY (collected via secrets card). When both are set, src/lib/api.ts routes every /api call to src/lib/localApi.ts (TypeScript port of all backend routes on Supabase tables); when missing, the app falls back to the FastAPI backend.
+- Schema + seed SQL: /app/supabase/schema.sql (players, drills, scores, favorites, practice_plans, dethrone_alerts [all alerts], settings, pin_failures, seasons, challenges, player_badges, feed_events). RLS on with a public read/write policy for anon — user accepted that PINs are readable and data writable by anyone with the anon key.
+- Headshots in Supabase mode are stored as compressed JPEG data URLs in players.photo_url (no storage bucket). CSV export generated in the browser.
+- Existing MongoDB data is NOT migrated (no real scores existed at switch time); roster, drills, seasons, coach PIN are seeded by the SQL.
