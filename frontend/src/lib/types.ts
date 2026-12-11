@@ -165,3 +165,28 @@ export interface Notification {
   created_at: string;
   dismissed: boolean;
 }
+
+export interface CoachPinChange {
+  new_pin: string;
+}
+
+export interface PulseRow {
+  player_id: string;
+  name: string;
+  team: Team;
+  assigned: number;
+  assigned_done: number;
+  overdue: number;
+  planned: number;
+  planned_done: number;
+  logged: number;
+  days_practiced: number;
+  last_practice: string | null;
+  status: "on_track" | "behind" | "no_assignments";
+}
+
+export interface PulseOut {
+  start: string;
+  end: string;
+  rows: PulseRow[];
+}

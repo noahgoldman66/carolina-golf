@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, CalendarPlus, Download, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Download, KeyRound, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,11 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
-import { formatScore, getCoachPin, goalText, setCoachPin } from "@/lib/golf";
+import { errMsg, formatScore, getCoachPin, goalText, setCoachPin } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
   type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DrillUpdate, type GoalType, type OkOut,
-  type PlayerCoach, type PlayerCreate, type PlayerUpdate, type ScoringType, type Team, type TodayOut,
+  type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type ScoringType, type Team, type TodayOut,
 } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { DirectionBadge, TeamBadge } from "@/components/golf/Badges";
@@ -36,16 +37,18 @@ export default function Coach() {
         </Button>
       </PageHeading>
       <Tabs defaultValue="drills">
-        <TabsList className="mb-4 grid h-12 w-full grid-cols-4 bg-ice-2">
+        <TabsList className="mb-4 grid h-12 w-full grid-cols-5 bg-ice-2">
           <TabsTrigger value="drills" data-testid="coach-tab-drills" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Drills</TabsTrigger>
           <TabsTrigger value="roster" data-testid="coach-tab-roster" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Roster</TabsTrigger>
           <TabsTrigger value="plans" data-testid="coach-tab-plans" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Plans</TabsTrigger>
-          <TabsTrigger value="export" data-testid="coach-tab-export" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Export</TabsTrigger>
+          <TabsTrigger value="pulse" data-testid="coach-tab-pulse" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Pulse</TabsTrigger>
+          <TabsTrigger value="export" data-testid="coach-tab-export" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">More</TabsTrigger>
         </TabsList>
         <TabsContent value="drills"><DrillAdmin pin={pin} /></TabsContent>
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
-        <TabsContent value="export"><ExportPanel pin={pin} /></TabsContent>
+        <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
+        <TabsContent value="export" className="space-y-4"><ExportPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -56,7 +59,7 @@ function CoachLock({ onUnlock }: { onUnlock: (p: string) => void }) {
   const check = useMutation({
     mutationFn: (p: string) => apiPost<OkOut>("/auth/coach", { pin: p }),
     onSuccess: (_r, p) => onUnlock(p),
-    onError: () => toast.error("Incorrect Coach PIN"),
+    onError: (e) => toast.error(errMsg(e, "Incorrect Coach PIN")),
   });
   return (
     <div>
@@ -465,6 +468,143 @@ function PlanAssign({ pin }: { pin: string }) {
       <Button data-testid="plan-assign-button" disabled={!drillId || !day || assign.isPending} onClick={() => assign.mutate()}
         className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white hover:bg-[#3a8bc2]">
         <CalendarPlus className="size-5" /> Assign Drill
+      </Button>
+    </div>
+  );
+}
+
+// ---------------- Practice Pulse ----------------
+const STATUS: Record<string, { label: string; cls: string }> = {
+  behind: { label: "Falling Behind", cls: "bg-lose-bg text-lose" },
+  on_track: { label: "On Track", cls: "bg-win-bg text-win" },
+  no_assignments: { label: "No Assignments", cls: "bg-ice-2 text-slate-ink" },
+};
+
+function PracticePulse({ pin }: { pin: string }) {
+  const today = useQuery({ queryKey: ["today"], queryFn: () => apiGet<TodayOut>("/today") });
+  const [offset, setOffset] = useState(0);
+  const [team, setTeam] = useState<Team | "all">("all");
+  const base = today.data?.date ?? format(new Date(), "yyyy-MM-dd");
+  const start = format(addDays(startOfWeek(parseISO(base), { weekStartsOn: 1 }), offset * 7), "yyyy-MM-dd");
+  const pulse = useQuery({
+    queryKey: ["coach-pulse", pin, start],
+    queryFn: () => apiGet<PulseOut>(`/coach/pulse?coach_pin=${pin}&start=${start}`),
+    enabled: !!today.data || today.isError,
+  });
+  const rows = (pulse.isError ? [] : pulse.data?.rows ?? []).filter((r) => team === "all" || r.team === team);
+  const assigned = rows.reduce((a, r) => a + r.assigned, 0);
+  const done = rows.reduce((a, r) => a + r.assigned_done, 0);
+  const behind = rows.filter((r) => r.status === "behind").length;
+  const active = rows.filter((r) => r.logged > 0).length;
+  const pct = assigned ? Math.round((done / assigned) * 100) : 0;
+
+  return (
+    <div className="space-y-4" data-testid="practice-pulse">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border bg-white p-2">
+        <Button variant="ghost" data-testid="pulse-prev-week" onClick={() => setOffset((o) => o - 1)} className="h-11 px-2 font-bold text-navy">
+          <ChevronLeft className="size-5" /> Prev
+        </Button>
+        <p className="text-center text-sm font-extrabold text-navy" data-testid="pulse-week-label">
+          {format(parseISO(start), "MMM d")} – {format(addDays(parseISO(start), 6), "MMM d, yyyy")}
+        </p>
+        <Button variant="ghost" data-testid="pulse-next-week" onClick={() => setOffset((o) => o + 1)} className="h-11 px-2 font-bold text-navy">
+          Next <ChevronRight className="size-5" />
+        </Button>
+      </div>
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-ice-2 p-1">
+        {(["all", ...TEAMS] as const).map((t) => (
+          <button key={t} type="button" data-testid={`pulse-team-${t === "all" ? "all" : t.startsWith("Men") ? "men" : "women"}`} onClick={() => setTeam(t)}
+            className={`h-10 rounded-lg text-xs font-bold transition-colors duration-150 ${team === t ? "bg-navy text-white" : "text-navy hover:bg-white"}`}>
+            {t === "all" ? "All Players" : t}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="argyle-bg rounded-xl p-3 text-white" data-testid="pulse-card-completion">
+          <p className="tnum text-2xl font-extrabold">{assigned ? `${pct}%` : "—"}</p>
+          <p className="text-[11px] font-semibold text-white/75">Assigned drills done ({done}/{assigned})</p>
+        </div>
+        <div className="rounded-xl border bg-white p-3" data-testid="pulse-card-behind">
+          <p className="tnum text-2xl font-extrabold text-lose">{behind}</p>
+          <p className="text-[11px] font-semibold text-slate-ink">Falling behind</p>
+        </div>
+        <div className="rounded-xl border bg-white p-3" data-testid="pulse-card-active">
+          <p className="tnum text-2xl font-extrabold text-navy">{active}/{rows.length}</p>
+          <p className="text-[11px] font-semibold text-slate-ink">Logged a drill this week</p>
+        </div>
+      </div>
+      {pulse.isLoading && <p className="text-slate-ink">Loading pulse…</p>}
+      <div className="space-y-2" data-testid="pulse-list">
+        {rows.map((r) => {
+          const p = r.assigned ? Math.round((r.assigned_done / r.assigned) * 100) : 0;
+          return (
+            <div key={r.player_id} data-testid={`pulse-row-${r.player_id}`} className="rounded-xl border bg-white p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-navy">{r.name}</p>
+                  <TeamBadge team={r.team} />
+                </div>
+                <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>
+                  {r.status === "behind" ? <AlertTriangle className="size-3" /> : r.status === "on_track" ? <CheckCircle2 className="size-3" /> : null}
+                  {STATUS[r.status].label}
+                </span>
+              </div>
+              {r.assigned > 0 && (
+                <div className="mt-2">
+                  <div className="flex justify-between text-[11px] font-semibold text-slate-ink">
+                    <span>Coach-assigned: {r.assigned_done}/{r.assigned}{r.overdue ? ` · ${r.overdue} overdue` : ""}</span>
+                    <span>{p}%</span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-ice-2">
+                    <div className={`h-full rounded-full transition-[width] duration-500 ${r.status === "behind" ? "bg-lose" : "bg-carolina"}`} style={{ width: `${p}%` }} />
+                  </div>
+                </div>
+              )}
+              <p className="mt-2 text-xs text-slate-ink">
+                {r.logged} drill{r.logged === 1 ? "" : "s"} logged · {r.days_practiced} day{r.days_practiced === 1 ? "" : "s"} practiced
+                {r.planned > r.assigned ? ` · own plan ${r.planned_done - r.assigned_done}/${r.planned - r.assigned}` : ""}
+                {" · "}last practice {r.last_practice ? format(parseISO(r.last_practice), "MMM d") : "never"}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Coach PIN ----------------
+function CoachPinPanel({ pin, onChanged }: { pin: string; onChanged: (p: string) => void }) {
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const change = useMutation({
+    mutationFn: () => apiPost<OkOut>(`/coach/pin?coach_pin=${pin}`, { new_pin: next }),
+    onSuccess: () => {
+      toast.success("Coach PIN updated — share it only with your coaching staff");
+      onChanged(next);
+      setNext("");
+      setConfirm("");
+    },
+    onError: (e) => toast.error(errMsg(e, "Could not change Coach PIN")),
+  });
+  return (
+    <div className="argyle-corner space-y-3 rounded-2xl border bg-white p-6" data-testid="coach-pin-panel">
+      <p className="flex items-center gap-2 text-lg font-extrabold text-navy"><KeyRound className="size-5 text-carolina" /> Change Coach PIN</p>
+      <p className="text-sm text-slate-ink">Replace the default 9999 with your own private code. After 5 wrong tries, PIN entry locks for 5 minutes.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="font-bold text-navy">New PIN</Label>
+          <PinInput value={next} onChange={setNext} testId="new-coach-pin-input" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="font-bold text-navy">Confirm</Label>
+          <PinInput value={confirm} onChange={setConfirm} testId="confirm-coach-pin-input" />
+        </div>
+      </div>
+      {confirm.length === 4 && confirm !== next && <p className="text-sm font-semibold text-lose">PINs don't match.</p>}
+      <Button data-testid="change-coach-pin-button" disabled={next.length !== 4 || confirm !== next || change.isPending} onClick={() => change.mutate()}
+        className="h-12 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
+        Save New Coach PIN
       </Button>
     </div>
   );

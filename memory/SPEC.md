@@ -29,3 +29,10 @@ Coach (?coach_pin=9999): GET/POST /coach/players, PATCH/DELETE /coach/players/{i
 
 ## Seed (backend/seed.py, idempotent)
 30 players, PINs 1001–1030 (Men's 1001 Alex Morgan … 1015 Drew McAllister; Women's 1016 Chloe Zhang … 1030 Abby Lawson). 37 drills (25 Putting, 9 Full Swing, 3 Short Game) exactly as user specified. NO sample attempts (user request).
+
+## Security & corrections (added)
+- PIN lockout: 5 wrong PINs per key (player:{id} or coach) → 429 locked 5 min (collection pin_failures). Wrong PIN detail: "Incorrect PIN — N tries left".
+- Coach PIN stored in settings {key: coach_pin}; default env COACH_PIN or 9999. Change via Coach Admin > More > Change Coach PIN (POST /coach/pin?coach_pin=current {new_pin}).
+- Delete mistyped score: My Stats history trash icon → POST /attempts/{id}/delete {player_id, pin (owner or coach)}; soft delete (deleted: true), hidden from stats/leaderboards/feed/export.
+- Practice Pulse: Coach Admin > Pulse — GET /coach/pulse?coach_pin&start (Monday) → per-player coach-assigned done/overdue, own plan, drills logged, days practiced, last practice, status behind/on_track/no_assignments.
+- Startup runs seed_defaults() + one-time migrations (settings migration:*), e.g. RaRa timer 45.

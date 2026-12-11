@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowUpDown, Flame, ListChecks, Lock, Medal } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Flame, ListChecks, Lock, Medal, Trash2 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ApiError, apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatScore, goalText, prettyDate, shortDate, useDevicePlayer, vsText } from "@/lib/golf";
-import type { Player, StatsOut } from "@/lib/types";
+import { errMsg, formatScore, goalText, isPinError, prettyDate, shortDate, useDevicePlayer, vsText } from "@/lib/golf";
+import type { OkOut, Player, StatsOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { BeatPill, DirectionBadge, PbBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput, PlayerPicker } from "@/components/golf/PlayerPicker";
@@ -36,14 +36,14 @@ export default function MyStats() {
     retry: false,
   });
 
-  if (!creds || (stats.isError && stats.error instanceof ApiError && stats.error.status === 401)) {
+  if (!creds || (stats.isError && isPinError(stats.error))) {
     return (
       <Unlock
         onUnlock={(c) => {
           setOverride(c);
           setUnlocking(false);
         }}
-        failed={!!creds && stats.isError}
+        failed={creds && stats.isError ? errMsg(stats.error, "Incorrect PIN.") : null}
         onCancel={me && unlocking ? () => setUnlocking(false) : undefined}
       />
     );
@@ -68,7 +68,7 @@ export default function MyStats() {
       {stats.isError && (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">Stats are unavailable right now.</p>
       )}
-      {stats.data && <StatsBody data={stats.data} />}
+      {stats.data && creds && <StatsBody data={stats.data} pin={creds.pin} />}
     </div>
   );
 }
@@ -79,7 +79,7 @@ function Unlock({
   onCancel,
 }: {
   onUnlock: (c: Creds) => void;
-  failed: boolean;
+  failed: string | null;
   onCancel?: () => void;
 }) {
   const [picked, setPicked] = useState<Player | null>(null);
@@ -106,7 +106,7 @@ function Unlock({
           <Label className="font-bold text-navy">Player PIN or Coach PIN</Label>
           <PinInput value={pin} onChange={setPin} testId="stats-pin-input" />
         </div>
-        {failed && <p className="text-sm font-semibold text-lose" data-testid="stats-pin-error">Incorrect PIN.</p>}
+        {failed && <p className="text-sm font-semibold text-lose" data-testid="stats-pin-error">{failed}</p>}
         <Button
           data-testid="stats-unlock-button"
           className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white hover:bg-[#3a8bc2]"
@@ -130,8 +130,17 @@ function Unlock({
 
 type SortKey = "date" | "score";
 
-function StatsBody({ data }: { data: StatsOut }) {
+function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
   const { data: drills = [] } = useDrills();
+  const qc = useQueryClient();
+  const del = useMutation({
+    mutationFn: (id: string) => apiPost<OkOut>(`/attempts/${id}/delete`, { player_id: data.player.id, pin }),
+    onSuccess: () => {
+      ["stats", "leaderboard", "feed", "drill-context"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      toast.success("Score removed");
+    },
+    onError: (e) => toast.error(errMsg(e, "Could not remove score")),
+  });
   const logged = useMemo(() => new Set(data.attempts.map((a) => a.drill_id)), [data]);
   const options = drills.filter((d) => logged.has(d.id));
   const [drillId, setDrillId] = useState<string>("");
@@ -268,7 +277,8 @@ function StatsBody({ data }: { data: StatsOut }) {
                       </button>
                     </TableHead>
                     <TableHead className="font-bold">vs. Goal</TableHead>
-                    <TableHead className="font-bold">Notes / Attempts</TableHead>
+                    <TableHead className="font-bold">Notes</TableHead>
+                    <TableHead className="w-10"><span className="sr-only">Delete</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -286,6 +296,20 @@ function StatsBody({ data }: { data: StatsOut }) {
                       </TableCell>
                       <TableCell className="max-w-56 truncate text-xs text-slate-ink">
                         {a.notes || "—"}
+                      </TableCell>
+                      <TableCell className="p-1">
+                        <button
+                          type="button"
+                          data-testid={`history-delete-${a.id}`}
+                          aria-label="Delete this score"
+                          disabled={del.isPending}
+                          onClick={() => {
+                            if (window.confirm(`Delete ${formatScore(a.score, a)} from ${prettyDate(a.date)}? It will be removed from stats and leaderboards.`)) del.mutate(a.id);
+                          }}
+                          className="flex size-9 items-center justify-center rounded-lg text-slate-ink transition-colors duration-150 hover:bg-lose-bg hover:text-lose"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
                       </TableCell>
                     </TableRow>
                   ))}

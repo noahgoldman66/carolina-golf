@@ -88,7 +88,7 @@ async def delete_plan(id: str, player_id: str, pin: str):
 
 @router.post("/coach/plans", response_model=CreatedOut)
 async def coach_assign_plan(body: CoachPlanCreate, coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     if not await db.drills.find_one({"id": body.drill_id}):
         raise HTTPException(status_code=404, detail="Drill not found")
     q = {"team": body.target} if body.target in ("Men's Team", "Women's Team") else {"id": body.target}

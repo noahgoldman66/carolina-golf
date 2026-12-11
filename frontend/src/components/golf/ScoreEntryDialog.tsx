@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { celebrate, formatScore, goalText, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
+import { celebrate, errMsg, formatScore, goalText, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
 import { airHorn, cheer, primeAudio } from "@/lib/sound";
 import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/lib/types";
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
@@ -123,9 +123,9 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       onClose();
     },
     onError: (e) => {
-      if (e instanceof ApiError && e.status === 401) {
-        toast.error("Incorrect PIN — try again");
-        if (usingSaved) setDevicePlayer(null);
+      if (e instanceof ApiError && (e.status === 401 || e.status === 429)) {
+        toast.error(errMsg(e, "Incorrect PIN — try again"));
+        if (usingSaved && e.status === 401) setDevicePlayer(null);
       } else toast.error("Could not save score");
     },
   });

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { openLogin, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
+import { errMsg, openLogin, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
 import type { Notification as AppNotification, OkOut, Player } from "@/lib/types";
 import { PinInput, PlayerPicker } from "./PlayerPicker";
 import Fireworks from "./Fireworks";
@@ -217,7 +217,7 @@ export function PlayerLoginForm({ onDone }: { onDone?: () => void }) {
       if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
       onDone?.();
     },
-    onError: (e) => toast.error(e instanceof ApiError && e.status === 401 ? "Incorrect PIN" : "Could not sign in"),
+    onError: (e) => toast.error(errMsg(e, e instanceof ApiError && e.status === 401 ? "Incorrect PIN" : "Could not sign in")),
   });
   return (
     <div className="space-y-4" data-testid="player-login-form">

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { formatDistanceToNowStrict, parseISO, format } from "date-fns";
 import type { Direction, GoalType, ScoringType, Team } from "./types";
+import { ApiError } from "./api";
 
 // ---------- tiny external stores ----------
 function createStore<T>(initial: () => T) {
@@ -128,3 +129,13 @@ const COACH_KEY = "cg-coach-pin";
 export const getCoachPin = () => sessionStorage.getItem(COACH_KEY) ?? "";
 export const setCoachPin = (pin: string | null) =>
   pin ? sessionStorage.setItem(COACH_KEY, pin) : sessionStorage.removeItem(COACH_KEY);
+
+/** Server-provided message (e.g. "Incorrect PIN — 3 tries left", lockout notice) or a fallback. */
+export function errMsg(e: unknown, fallback: string): string {
+  if (e instanceof ApiError) {
+    const d = (e.body as { detail?: unknown } | null)?.detail;
+    if (typeof d === "string") return d;
+  }
+  return fallback;
+}
+export const isPinError = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 429 || e.status === 403);

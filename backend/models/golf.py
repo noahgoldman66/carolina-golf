@@ -200,3 +200,28 @@ class Notification(BaseModel):
     drill_id: str
     created_at: datetime
     dismissed: bool = False
+
+
+class CoachPinChange(BaseModel):
+    new_pin: str = PinStr
+
+
+class PulseRow(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    assigned: int
+    assigned_done: int
+    overdue: int
+    planned: int
+    planned_done: int
+    logged: int
+    days_practiced: int
+    last_practice: Optional[str] = None
+    status: Literal["on_track", "behind", "no_assignments"]
+
+
+class PulseOut(BaseModel):
+    start: str
+    end: str
+    rows: list[PulseRow]

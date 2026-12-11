@@ -87,6 +87,22 @@ async def seed_defaults():
             await db.drills.insert_one({**Drill(id=did, **d).model_dump(), "order": order})
             added += 1
     print(f"Drill library: {len(DRILLS)} drills ({added} added)")
+    await run_migrations()
+
+
+# One-time library updates, applied once per database (tracked in `settings`), so live copies get them too.
+MIGRATIONS = {
+    "rara_timer_45": ({"id": "roll-it-like-rara"}, {"timer_minutes": 45}),
+}
+
+
+async def run_migrations():
+    for key, (flt, upd) in MIGRATIONS.items():
+        if await db.settings.find_one({"key": f"migration:{key}"}):
+            continue
+        await db.drills.update_one(flt, {"$set": upd})
+        await db.settings.update_one({"key": f"migration:{key}"}, {"$set": {"value": True}}, upsert=True)
+        print(f"Applied migration {key}")
 
 
 async def main():

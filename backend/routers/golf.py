@@ -1,5 +1,6 @@
 import csv
 import io
+import math
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -12,7 +13,7 @@ from lib.dates import today_iso
 from lib.db import db
 from models.golf import (
     Attempt, AttemptCreate, AttemptView, CoachPin, Drill, DrillBase, DrillContext, DrillUpdate, FeedOut,
-    LeaderRow, Notification, OkOut, PinCheck, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
+    CoachPinChange, LeaderRow, Notification, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
 )
 
 router = APIRouter()
@@ -20,13 +21,43 @@ router = APIRouter()
 TZ = "America/New_York"
 
 
-def coach_pin() -> str:
-    return os.environ.get("COACH_PIN", "9999")
+LIVE = {"deleted": {"$ne": True}}  # soft-deleted attempts are hidden everywhere
+MAX_FAILS, LOCK_MINUTES = 5, 5
 
 
-def require_coach(pin: str) -> None:
-    if pin != coach_pin():
-        raise HTTPException(status_code=403, detail="Invalid coach PIN")
+async def coach_pin() -> str:
+    doc = await db.settings.find_one({"key": "coach_pin"})
+    return doc["value"] if doc else os.environ.get("COACH_PIN", "9999")
+
+
+async def _guard(key: str) -> None:
+    doc = await db.pin_failures.find_one({"key": key})
+    until = doc.get("locked_until") if doc else None
+    if until and aware(until) > datetime.now(timezone.utc):
+        mins = max(1, math.ceil((aware(until) - datetime.now(timezone.utc)).total_seconds() / 60))
+        raise HTTPException(status_code=429, detail=f"Too many wrong PINs. Locked — try again in {mins} min.")
+
+
+async def _fail(key: str, status: int) -> None:
+    doc = await db.pin_failures.find_one_and_update(
+        {"key": key}, {"$inc": {"count": 1}}, upsert=True, return_document=True)
+    if doc["count"] >= MAX_FAILS:
+        until = datetime.now(timezone.utc) + timedelta(minutes=LOCK_MINUTES)
+        await db.pin_failures.update_one({"key": key}, {"$set": {"count": 0, "locked_until": until}})
+        raise HTTPException(status_code=429, detail=f"Too many wrong PINs. Locked for {LOCK_MINUTES} min.")
+    left = MAX_FAILS - doc["count"]
+    raise HTTPException(status_code=status, detail=f"Incorrect PIN — {left} {'try' if left == 1 else 'tries'} left")
+
+
+async def _ok(key: str) -> None:
+    await db.pin_failures.update_one({"key": key, "count": {"$gt": 0}}, {"$set": {"count": 0}})
+
+
+async def require_coach(pin: str) -> None:
+    await _guard("coach")
+    if pin != await coach_pin():
+        await _fail("coach", 403)
+    await _ok("coach")
 
 
 def better(direction: str, a: float, b: float) -> bool:
@@ -99,8 +130,11 @@ async def check_player_pin(player_id: str, pin: str, allow_coach: bool = False) 
     p = await db.players.find_one({"id": player_id, "active": True}, {"_id": 0})
     if not p:
         raise HTTPException(status_code=404, detail="Player not found")
-    if p["pin"] != pin and not (allow_coach and pin == coach_pin()):
-        raise HTTPException(status_code=401, detail="Incorrect PIN")
+    key = f"player:{player_id}"
+    await _guard(key)
+    if p["pin"] != pin and not (allow_coach and pin == await coach_pin()):
+        await _fail(key, 401)
+    await _ok(key)
     return p
 
 
@@ -122,7 +156,7 @@ async def verify_pin(body: PinCheck):
 
 @router.post("/auth/coach", response_model=OkOut)
 async def verify_coach(body: CoachPin):
-    require_coach(body.pin)
+    await require_coach(body.pin)
     return OkOut(ok=True)
 
 
@@ -138,7 +172,7 @@ async def drill_context(id: str, player_id: str):
     if not d:
         raise HTTPException(status_code=404, detail="Drill not found")
     players, _ = await lookups()
-    docs = await db.attempts.find({"drill_id": id}, {"_id": 0}).sort("created_at", 1).to_list(None)
+    docs = await db.attempts.find({**LIVE, "drill_id": id}, {"_id": 0}).sort("created_at", 1).to_list(None)
     agg = aggregate(docs, d)
     active = {pid for pid, p in players.items() if p.get("active", True)}
     top = ranked(agg, d["direction"], d["scoring_type"] == "pass_fail", active)
@@ -152,7 +186,7 @@ async def log_attempt(body: AttemptCreate):
     if not d:
         raise HTTPException(status_code=404, detail="Drill not found")
     players, _ = await lookups()
-    history = await db.attempts.find({"drill_id": d["id"]}, {"_id": 0}).sort("created_at", 1).to_list(None)
+    history = await db.attempts.find({**LIVE, "drill_id": d["id"]}, {"_id": 0}).sort("created_at", 1).to_list(None)
 
     pass_mode = d["scoring_type"] == "pass_fail"
     score = (1.0 if body.score >= 1 else 0.0) if pass_mode else body.score
@@ -209,7 +243,7 @@ async def log_attempt(body: AttemptCreate):
 async def player_stats(body: PinCheck):
     p = await check_player_pin(body.player_id, body.pin, allow_coach=True)
     players, drills = await lookups()
-    docs = await db.attempts.find({"player_id": p["id"]}, {"_id": 0}).sort("created_at", 1).to_list(None)
+    docs = await db.attempts.find({**LIVE, "player_id": p["id"]}, {"_id": 0}).sort("created_at", 1).to_list(None)
     views = [v for v in (to_view(a, players, drills) for a in docs) if v]
     best_by_drill: dict[str, AttemptView] = {}
     pbs = 0
@@ -241,7 +275,7 @@ async def player_stats(body: PinCheck):
 @router.get("/feed", response_model=FeedOut)
 async def feed(offset: int = 0, limit: int = Query(15, le=50)):
     players, drills = await lookups()
-    docs = await db.attempts.find({}, {"_id": 0}).sort("created_at", -1).skip(offset).limit(limit + 1).to_list(None)
+    docs = await db.attempts.find(LIVE, {"_id": 0}).sort("created_at", -1).skip(offset).limit(limit + 1).to_list(None)
     items = [v for v in (to_view(a, players, drills) for a in docs[:limit]) if v]
     return FeedOut(items=items, has_more=len(docs) > limit)
 
@@ -251,7 +285,7 @@ async def leaderboard(mode: str = "drill", team: str = "all", drill_id: Optional
                       category: Optional[str] = None):
     players, drills = await lookups()
     active = {pid: p for pid, p in players.items() if p.get("active", True) and (team == "all" or p["team"] == team)}
-    q: dict = {"player_id": {"$in": list(active)}}
+    q: dict = {**LIVE, "player_id": {"$in": list(active)}}
     if mode == "drill":
         if not drill_id or drill_id not in drills:
             raise HTTPException(status_code=422, detail="drill_id required")
@@ -282,13 +316,13 @@ async def leaderboard(mode: str = "drill", team: str = "all", drill_id: Optional
 # ---------- coach ----------
 @router.get("/coach/players", response_model=list[PlayerCoach])
 async def coach_players(coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     return await db.players.find({"active": True}, {"_id": 0}).sort([("team", 1), ("name", 1)]).to_list(None)
 
 
 @router.post("/coach/players", response_model=PlayerCoach)
 async def coach_add_player(body: PlayerCreate, coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     p = PlayerCoach(name=body.name.strip(), team=body.team, pin=body.pin)
     await db.players.insert_one(p.model_dump())
     return p
@@ -296,7 +330,7 @@ async def coach_add_player(body: PlayerCreate, coach_pin: str):
 
 @router.patch("/coach/players/{id}", response_model=PlayerCoach)
 async def coach_update_player(id: str, body: PlayerUpdate, coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     doc = await db.players.find_one_and_update({"id": id}, {"$set": body.model_dump(exclude_none=True)},
                                                projection={"_id": 0}, return_document=True)
     if not doc:
@@ -306,7 +340,7 @@ async def coach_update_player(id: str, body: PlayerUpdate, coach_pin: str):
 
 @router.delete("/coach/players/{id}", response_model=OkOut)
 async def coach_remove_player(id: str, coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     res = await db.players.update_one({"id": id}, {"$set": {"active": False}})
     if not res.matched_count:
         raise HTTPException(status_code=404, detail="Player not found")
@@ -315,7 +349,7 @@ async def coach_remove_player(id: str, coach_pin: str):
 
 @router.post("/coach/drills", response_model=Drill)
 async def coach_add_drill(body: DrillBase, coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     d = Drill(**body.model_dump())
     await db.drills.insert_one({**d.model_dump(), "order": await db.drills.count_documents({}) + 1})
     return d
@@ -323,7 +357,7 @@ async def coach_add_drill(body: DrillBase, coach_pin: str):
 
 @router.patch("/coach/drills/{id}", response_model=Drill)
 async def coach_update_drill(id: str, body: DrillUpdate, coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     upd = body.model_dump(exclude_unset=True)
     doc = await db.drills.find_one_and_update({"id": id}, {"$set": upd}, projection={"_id": 0}, return_document=True)
     if not doc:
@@ -333,9 +367,9 @@ async def coach_update_drill(id: str, body: DrillUpdate, coach_pin: str):
 
 @router.get("/coach/export.csv")
 async def coach_export(coach_pin: str):
-    require_coach(coach_pin)
+    await require_coach(coach_pin)
     players, drills = await lookups()
-    docs = await db.attempts.find({}, {"_id": 0}).sort("created_at", 1).to_list(None)
+    docs = await db.attempts.find(LIVE, {"_id": 0}).sort("created_at", 1).to_list(None)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Date", "Player Name", "Team", "Drill Name", "Category", "Score", "Unit", "Scoring Direction",
@@ -351,3 +385,54 @@ async def coach_export(coach_pin: str):
                     "Yes" if v.beat else "No", v.notes])
     return Response(content=buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="carolina-golf-practice-data.csv"'})
+
+
+@router.post("/attempts/{id}/delete", response_model=OkOut)
+async def delete_attempt(id: str, body: PinCheck):
+    """Remove a mistyped score. Allowed with the score owner's PIN or the Coach PIN (soft delete)."""
+    a = await db.attempts.find_one({**LIVE, "id": id, "player_id": body.player_id})
+    if not a:
+        raise HTTPException(status_code=404, detail="Score not found")
+    await check_player_pin(body.player_id, body.pin, allow_coach=True)
+    await db.attempts.update_one({"id": id}, {"$set": {"deleted": True, "deleted_at": datetime.now(timezone.utc)}})
+    return OkOut(ok=True)
+
+
+@router.post("/coach/pin", response_model=OkOut)
+async def change_coach_pin(body: CoachPinChange, coach_pin: str):
+    await require_coach(coach_pin)
+    await db.settings.update_one({"key": "coach_pin"}, {"$set": {"value": body.new_pin}}, upsert=True)
+    return OkOut(ok=True)
+
+
+@router.get("/coach/pulse", response_model=PulseOut)
+async def coach_pulse(coach_pin: str, start: str):
+    await require_coach(coach_pin)
+    try:
+        s0 = datetime.fromisoformat(start).date()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="start must be YYYY-MM-DD")
+    end = (s0 + timedelta(days=6)).isoformat()
+    today_s = today_iso(TZ)
+    players = await db.players.find({"active": True}, {"_id": 0, "pin": 0}).to_list(None)
+    plans = await db.plans.find({"date": {"$gte": s0.isoformat(), "$lte": end}}, {"_id": 0}).to_list(None)
+    atts = await db.attempts.find({**LIVE, "date": {"$gte": s0.isoformat(), "$lte": end}},
+                                  {"_id": 0, "player_id": 1, "date": 1}).to_list(None)
+    last = {d["_id"]: d["last"] async for d in db.attempts.aggregate(
+        [{"$match": LIVE}, {"$group": {"_id": "$player_id", "last": {"$max": "$date"}}}])}
+    rows = []
+    for p in players:
+        mine = [x for x in plans if x["player_id"] == p["id"]]
+        coach = [x for x in mine if x.get("coach_assigned")]
+        overdue = sum(1 for x in coach if not x["completed"] and x["date"] < today_s)
+        my_atts = [a for a in atts if a["player_id"] == p["id"]]
+        status = "no_assignments" if not coach else ("behind" if overdue else "on_track")
+        rows.append(PulseRow(
+            player_id=p["id"], name=p["name"], team=p["team"], assigned=len(coach),
+            assigned_done=sum(1 for x in coach if x["completed"]), overdue=overdue, planned=len(mine),
+            planned_done=sum(1 for x in mine if x["completed"]), logged=len(my_atts),
+            days_practiced=len({a["date"] for a in my_atts}), last_practice=last.get(p["id"]), status=status,
+        ))
+    order = {"behind": 0, "on_track": 1, "no_assignments": 2}
+    rows.sort(key=lambda r: (order[r.status], r.logged, r.name))
+    return PulseOut(start=s0.isoformat(), end=end, rows=rows)
