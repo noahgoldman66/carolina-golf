@@ -175,6 +175,8 @@ async def set_private_pin(body: PinSetup):
         raise HTTPException(status_code=422, detail="That's one of the starting team PINs — pick something only you know")
     if body.new_pin == await current_coach_pin():
         raise HTTPException(status_code=422, detail="That PIN is reserved — pick a different one")
+    if await db.players.find_one({"pin": body.new_pin, "active": True, "id": {"$ne": p["id"]}}):
+        raise HTTPException(status_code=422, detail="That PIN is taken — pick a different one")
     doc = await db.players.find_one_and_update({"id": p["id"]}, {"$set": {"pin": body.new_pin, "pin_set": True}},
                                                projection={"_id": 0, "pin": 0}, return_document=True)
     return Player(**doc)
@@ -340,13 +342,13 @@ async def leaderboard(mode: str = "drill", team: str = "all", drill_id: Optional
         agg = aggregate(docs, d)
         order = ranked(agg, d["direction"], d["scoring_type"] == "pass_fail", set(active))
     else:
-        # Season points: 1 pt per logged drill + 2 bonus pts when the goal is beaten.
+        # Season points: 1 pt per logged drill.
         agg = {}
         for a in docs:
             if a["drill_id"] not in drills:
                 continue
             cur = agg.setdefault(a["player_id"], {"value": 0, "date": a["date"], "count": 0})
-            cur["value"] += 1 + (2 if a.get("beat") else 0)
+            cur["value"] += 1
             cur["count"] += 1
             cur["date"] = max(cur["date"], a["date"])
         order = sorted(agg.items(), key=lambda kv: (-kv[1]["value"], kv[1]["date"]))

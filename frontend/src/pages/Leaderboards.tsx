@@ -119,7 +119,7 @@ export default function Leaderboards() {
           </Select>
         )}
         {(mode === "category" || mode === "season") && (
-          <p className="text-xs text-slate-ink">Points: 1 per logged drill + 2 bonus when the goal is beaten (Pass, target, or new Personal Best).</p>
+          <p className="text-xs text-slate-ink" data-testid="lb-points-rule">Points: 1 per drill completed.</p>
         )}
       </div>
 
@@ -183,6 +183,7 @@ export default function Leaderboards() {
                 >
                   {r.rank}
                 </span>
+                <Avatar name={r.name} photo={r.photo_url} className="size-9 text-xs" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-navy">{r.name}</p>
                   <div className="flex items-center gap-2">

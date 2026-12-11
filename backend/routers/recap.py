@@ -58,7 +58,7 @@ async def season_recap(body: RecapIn):
     points: Counter = Counter()
     for a in all_docs:
         if a["player_id"] in active and a["drill_id"] in drills:
-            points[a["player_id"]] += 1 + (2 if a.get("beat") else 0)
+            points[a["player_id"]] += 1
     order = [pid for pid, _ in sorted(points.items(), key=lambda kv: -kv[1])]
 
     return RecapOut(

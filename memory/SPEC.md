@@ -59,3 +59,8 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 - Challenges: after logging a score the modal shows "Challenge a teammate" (same team only). POST /api/challenges {player_id, pin, attempt_id, target_ids} → notification kind "challenge". When the target later logs a better score on that drill, the challenger gets "X beat your challenge…". Gold "Challenge!" banner.
 - Leaderboards default to the signed-in player's own team; "All Players" shows everyone.
 - Seasons set: Fall 2026 (Aug 15–Dec 12, 2026), Spring 2027 (Jan 1–Jun 1, 2027).
+
+## Alumni team, challenge scoreboard, rematch
+- Teams: "Men's Team", "Women's Team", "Alumni" (Keaton Vo 1031, Maxwell Ford 1032, Austin Greaser 1033 — starting PINs). All team filters (leaderboard, pulse, roster, player picker) show All / Men's / Women's / Alumni. Coach can assign plans to "Entire Alumni". Alumni challenge only Alumni.
+- Challenges have a 7-day window. Scoreboard GET /api/challenges/scoreboard?team= → rows {wins, losses, pending}: target beats it = target win / challenger loss; unbeaten after 7 days = challenger win / target loss; otherwise pending. Shown as Leaderboards → "Challenges" mode (season picker hidden there).
+- "Beat your challenge" notifications carry challenge_id + action "rematch". POST /api/challenges/{id}/rematch {player_id, pin} (only the beaten challenger, once → 409 after) creates a new challenge from the winner to the beaten player at the winner's score and alerts the winner. Rematch button in the alert banner and the bell list.

@@ -4,9 +4,11 @@ import asyncio
 import re
 
 from lib.db import db, ensure_indexes
-from models.golf import Drill, PlayerCoach
+from models.golf import Drill, PlayerCoach, Season
 
 MEN = ["Andrew DiBitetto", "Noah Goldman", "Niall Sheils Donegan", "Sihan Sandhu", "Ethan Paschal", "Grant Roscich", "Misha Golod", "Carson Bertagnole", "Mack Edwards", "Preston Hage", "Asher Vargas", "Coltrane Mittag"]
+SEASONS = [{"name": "Fall 2026", "start": "2026-08-15", "end": "2026-12-12"},
+           {"name": "Spring 2027", "start": "2027-01-01", "end": "2027-06-01"}]
 ALUMNI = ["Keaton Vo", "Maxwell Ford", "Austin Greaser"]
 WOMEN = ["Aimee Neff", "Katherine Hamski", "Justine Fournand", "Ing Iadpluem", "Romane Poissonnier", "Marie Prats-Rigual", "Grace Ridenour", "Reagan Southerland", "Mila Tamisier", "Katie Vu", "Helen Yeung"]
 
@@ -78,6 +80,12 @@ async def seed_defaults():
                   [PlayerCoach(name=n, team="Alumni", pin=str(1031 + i)) for i, n in enumerate(ALUMNI)]
         await db.players.insert_many([p.model_dump() for p in players])
         print(f"Seeded {len(players)} players")
+    for i, n in enumerate(ALUMNI):  # alumni were added after launch: make sure existing databases have them too
+        if not await db.players.find_one({"name": n, "team": "Alumni"}):
+            await db.players.insert_one(PlayerCoach(name=n, team="Alumni", pin=str(1031 + i)).model_dump())
+    if await db.seasons.count_documents({}) == 0:
+        await db.seasons.insert_many([Season(**s).model_dump() for s in SEASONS])
+        print(f"Seeded {len(SEASONS)} seasons")
     added = 0
     for order, d in enumerate(DRILLS, start=1):
         did = slug(d["name"])
