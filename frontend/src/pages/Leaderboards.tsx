@@ -10,6 +10,7 @@ import { PageHeading } from "@/components/golf/AppShell";
 import { AchievementIcons, Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { useDrills } from "./Drills";
 import { SeasonPicker } from "@/components/golf/SeasonPicker";
+import { DateRangeFilter, bounds, useDateRange, useToday } from "@/components/golf/StatsViews";
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 
 type Mode = "drill" | "category" | "season" | "challenges";
@@ -29,9 +30,16 @@ export default function Leaderboards() {
   const [drillId, setDrillId] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [season, setSeason] = useState("current");
+  const [period, setPeriod] = useState<"season" | "dates">("season");
+  const [range, setRange] = useDateRange();
+  const [from, to] = bounds(range, useToday());
   const drill = drills.find((d) => d.id === drillId) ?? drills[0];
 
-  const params = new URLSearchParams({ mode, team, season });
+  const params = new URLSearchParams({ mode, team, season: period === "dates" ? "all" : season });
+  if (period === "dates") {
+    if (from) params.set("start", from);
+    if (to) params.set("end", to);
+  }
   if (mode === "drill" && drill) params.set("drill_id", drill.id);
   if (mode === "category") params.set("category", category);
 
@@ -54,7 +62,21 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Ranked by each drill's scoring direction" />
 
       <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
-        {mode !== "challenges" && <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />}
+        {mode !== "challenges" && (
+          <div className="space-y-2" data-testid="lb-period">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1 sm:w-96">
+              {([["season", "By Season"], ["dates", "By Dates"]] as const).map(([v, l]) => (
+                <button key={v} type="button" data-testid={`lb-period-${v}`} onClick={() => setPeriod(v)}
+                  className={cn("h-10 rounded-lg text-sm font-bold transition-[background-color,color] duration-150", period === v ? "bg-navy text-white" : "text-navy hover:bg-white")}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            {period === "season"
+              ? <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />
+              : <DateRangeFilter value={range} onChange={setRange} id="lb" />}
+          </div>
+        )}
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
           {(["all", ...TEAMS] as const).map((t) => (
             <button

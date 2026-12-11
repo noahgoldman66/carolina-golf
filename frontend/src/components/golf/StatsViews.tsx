@@ -36,7 +36,7 @@ const AXIS = { fontSize: 11, fill: "#4E6178" };
 
 export const useDateRange = () => useState<DateRange>({ preset: "all", from: "", to: "" });
 
-function useToday() {
+export function useToday() {
   const q = useQuery({ queryKey: ["today"], queryFn: () => apiGet<TodayOut>("/today") });
   return q.data?.date ?? ymd(new Date());
 }

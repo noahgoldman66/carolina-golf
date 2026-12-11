@@ -1,3 +1,4 @@
+import re
 import csv
 import io
 import math
@@ -345,11 +346,19 @@ async def feed(offset: int = 0, limit: int = Query(15, le=50)):
 
 @router.get("/leaderboard", response_model=list[LeaderRow])
 async def leaderboard(mode: str = "drill", team: str = "all", drill_id: Optional[str] = None,
-                      category: Optional[str] = None, season: Optional[str] = None):
+                      category: Optional[str] = None, season: Optional[str] = None,
+                      start: Optional[str] = None, end: Optional[str] = None):
     players, drills = await lookups()
     active = {pid: p for pid, p in players.items() if p.get("active", True) and (team == "all" or p["team"] == team)}
-    sea = await resolve_season(season, today_iso(TZ))
-    q: dict = {**LIVE, **date_filter(sea), "player_id": {"$in": list(active)}}
+    if start or end:  # custom date range (inclusive) overrides the season
+        for v in (start, end):
+            if v and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+                raise HTTPException(status_code=422, detail="Dates must be YYYY-MM-DD")
+        rng = {k: v for k, v in (("$gte", start), ("$lte", end)) if v}
+        dates = {"date": rng}
+    else:
+        dates = date_filter(await resolve_season(season, today_iso(TZ)))
+    q: dict = {**LIVE, **dates, "player_id": {"$in": list(active)}}
     if mode == "drill":
         if not drill_id or drill_id not in drills:
             raise HTTPException(status_code=422, detail="drill_id required")
