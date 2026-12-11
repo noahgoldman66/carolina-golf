@@ -197,7 +197,8 @@ class Notification(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     player_id: str
     message: str
-    drill_id: str
+    kind: Literal["dethrone", "nudge"] = "dethrone"
+    drill_id: Optional[str] = None
     created_at: datetime
     dismissed: bool = False
 
@@ -219,6 +220,7 @@ class PulseRow(BaseModel):
     days_practiced: int
     last_practice: Optional[str] = None
     status: Literal["on_track", "behind", "no_assignments"]
+    nudged_at: Optional[datetime] = None
 
 
 class PulseOut(BaseModel):
@@ -248,3 +250,40 @@ class RecapOut(BaseModel):
     season_rank: Optional[int] = None
     season_points: int = 0
     roster_size: int
+    season: Optional["Season"] = None
+
+
+class NudgeIn(BaseModel):
+    start: str
+    player_ids: list[str] = []  # empty = every player falling behind this week
+
+
+class NudgeOut(BaseModel):
+    sent: int
+    skipped: int
+
+
+DateStr = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class SeasonBase(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    start: str = DateStr
+    end: str = DateStr
+
+
+class Season(SeasonBase):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    archived: bool = False
+
+
+class SeasonsOut(BaseModel):
+    seasons: list[Season]
+    current_id: Optional[str] = None
+
+
+class RecapIn(PinCheck):
+    season_id: Optional[str] = None  # None/"current" = current season, "all" = all time
+
+
+RecapOut.model_rebuild()

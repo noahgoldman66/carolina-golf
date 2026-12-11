@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BarChart3, Bell, CalendarDays, ClipboardList, Rss, ShieldCheck, Trophy, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { BarChart3, Bell, CalendarDays, ClipboardList, Rss, ShieldCheck, Megaphone, Trophy, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -45,10 +45,12 @@ function useNotifications() {
     for (const n of q.data) {
       if (seen.current.has(n.id)) continue;
       seen.current.add(n.id);
-      toast.warning("You've Been Passed!", { description: n.message });
+      const title = n.kind === "nudge" ? "Coach Reminder" : "You've Been Passed!";
+      if (n.kind === "nudge") toast.info(title, { description: n.message });
+      else toast.warning(title, { description: n.message });
       if ("Notification" in window && Notification.permission === "granted") {
         try {
-          new Notification("You've Been Passed! — Carolina Golf", { body: n.message, icon: "/apple-touch-icon.png" });
+          new Notification(`${title} — Carolina Golf`, { body: n.message, icon: "/apple-touch-icon.png" });
         } catch {
           /* some mobile browsers only allow notifications from a service worker */
         }
@@ -145,11 +147,12 @@ export default function AppShell() {
         </div>
         <div className="argyle-strip" />
         {latest && (
-          <div data-testid="dethrone-banner" className="animate-rise-in border-b-2 border-[#DC2626] bg-[#FEF2F2] text-navy">
+          <div data-testid={latest.kind === "nudge" ? "coach-nudge-banner" : "dethrone-banner"}
+            className={`animate-rise-in border-b-2 text-navy ${latest.kind === "nudge" ? "border-carolina bg-[#E8F2FA]" : "border-[#DC2626] bg-[#FEF2F2]"}`}>
             <div className="mx-auto flex max-w-5xl items-start gap-2 px-4 py-2.5">
-              <Trophy className="mt-0.5 size-5 shrink-0 text-[#DC2626]" />
-              <p className="flex-1 text-sm">
-                <b className="text-[#DC2626]">You've Been Passed!</b> {latest.message}
+              {latest.kind === "nudge" ? <Megaphone className="mt-0.5 size-5 shrink-0 text-carolina" /> : <Trophy className="mt-0.5 size-5 shrink-0 text-[#DC2626]" />}
+              <p className="flex-1 text-sm" data-testid="alert-banner-message">
+                {latest.kind === "nudge" ? <b className="text-[#1e5f8e]">Coach Reminder</b> : <b className="text-[#DC2626]">You've Been Passed!</b>} {latest.message}
               </p>
               <button type="button" data-testid="dethrone-banner-dismiss" onClick={() => dismiss(latest.id)} aria-label="Dismiss alert" className="rounded-full p-1 hover:bg-white">
                 <X className="size-4" />

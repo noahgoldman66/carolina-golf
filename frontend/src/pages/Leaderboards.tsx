@@ -9,6 +9,7 @@ import { CATEGORIES, TEAMS, type LeaderRow, type Team } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { useDrills } from "./Drills";
+import { SeasonPicker } from "@/components/golf/SeasonPicker";
 
 type Mode = "drill" | "category" | "season";
 const MODES: { id: Mode; label: string }[] = [
@@ -23,9 +24,10 @@ export default function Leaderboards() {
   const [mode, setMode] = useState<Mode>("drill");
   const [drillId, setDrillId] = useState("");
   const [category, setCategory] = useState<string>("All");
+  const [season, setSeason] = useState("current");
   const drill = drills.find((d) => d.id === drillId) ?? drills[0];
 
-  const params = new URLSearchParams({ mode, team });
+  const params = new URLSearchParams({ mode, team, season });
   if (mode === "drill" && drill) params.set("drill_id", drill.id);
   if (mode === "category") params.set("category", category);
 
@@ -48,6 +50,7 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Ranked by each drill's scoring direction" />
 
       <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
+        <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-ice-2 p-1">
           {(["all", ...TEAMS] as const).map((t) => (
             <button

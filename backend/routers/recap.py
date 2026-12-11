@@ -4,20 +4,23 @@ from datetime import date as Date, timedelta
 
 from fastapi import APIRouter
 
+from lib.dates import today_iso
 from lib.db import db
-from models.golf import PinCheck, Player, RecapOut
-from routers.golf import LIVE, aggregate, better, check_player_pin, lookups, ranked, to_view
+from lib.seasons import date_filter, resolve_season
+from models.golf import Player, RecapIn, RecapOut, Season
+from routers.golf import LIVE, TZ, aggregate, better, check_player_pin, lookups, ranked, to_view
 
 router = APIRouter()
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 @router.post("/recap", response_model=RecapOut)
-async def season_recap(body: PinCheck):
+async def season_recap(body: RecapIn):
     p = await check_player_pin(body.player_id, body.pin, allow_coach=True)
     players, drills = await lookups()
     active = {pid for pid, pl in players.items() if pl.get("active", True)}
-    all_docs = await db.attempts.find(LIVE, {"_id": 0}).sort("created_at", 1).to_list(None)
+    sea = await resolve_season(body.season_id, today_iso(TZ))
+    all_docs = await db.attempts.find({**LIVE, **date_filter(sea)}, {"_id": 0}).sort("created_at", 1).to_list(None)
     mine = [v for v in (to_view(a, players, drills) for a in all_docs if a["player_id"] == p["id"]) if v]
 
     # personal bests set (improvements after the first attempt; first pass for pass/fail drills)
@@ -64,5 +67,5 @@ async def season_recap(body: PinCheck):
         favorite_drill_count=fav[0][1] if fav else 0, top_category=cat[0][0] if cat else None,
         busiest_day=day[0][0] if day else None, first_date=dates[0].isoformat() if dates else None,
         number_ones=sorted(number_ones), season_rank=order.index(p["id"]) + 1 if p["id"] in points else None,
-        season_points=points.get(p["id"], 0), roster_size=len(active),
+        season_points=points.get(p["id"], 0), roster_size=len(active), season=Season(**sea) if sea else None,
     )

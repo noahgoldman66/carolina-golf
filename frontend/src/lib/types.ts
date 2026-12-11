@@ -161,7 +161,8 @@ export interface Notification {
   id: string;
   player_id: string;
   message: string;
-  drill_id: string;
+  kind: "dethrone" | "nudge";
+  drill_id: string | null;
   created_at: string;
   dismissed: boolean;
 }
@@ -183,6 +184,7 @@ export interface PulseRow {
   days_practiced: number;
   last_practice: string | null;
   status: "on_track" | "behind" | "no_assignments";
+  nudged_at: string | null;
 }
 
 export interface PulseOut {
@@ -212,4 +214,37 @@ export interface RecapOut {
   season_rank: number | null;
   season_points: number;
   roster_size: number;
+  season: Season | null;
+}
+
+export interface NudgeIn {
+  start: string;
+  player_ids: string[];
+}
+
+export interface NudgeOut {
+  sent: number;
+  skipped: number;
+}
+
+export interface SeasonBase {
+  name: string;
+  start: string;
+  end: string;
+}
+
+export interface Season extends SeasonBase {
+  id: string;
+  archived: boolean;
+}
+
+export interface SeasonsOut {
+  seasons: Season[];
+  current_id: string | null;
+}
+
+export interface RecapIn {
+  player_id: string;
+  pin: string;
+  season_id: string | null;
 }

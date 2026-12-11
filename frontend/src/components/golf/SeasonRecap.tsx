@@ -5,7 +5,7 @@ import { ChevronLeft, Share2, X } from "lucide-react";
 import { apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { prettyDate } from "@/lib/golf";
-import type { RecapOut } from "@/lib/types";
+import type { RecapIn, RecapOut } from "@/lib/types";
 
 interface Slide {
   bg: string;
@@ -20,10 +20,11 @@ const SLIDE_MS = 5500;
 function buildSlides(r: RecapOut): Slide[] {
   const first = r.player.name.split(" ")[0];
   if (r.total === 0) {
-    return [{ bg: "argyle-bg", kicker: "Season Wrapped", big: "0", line: `${first}, your season starts now`, sub: "Log your first drill and your recap will fill in here." }];
+    return [{ bg: "argyle-bg", kicker: r.season ? `${r.season.name} Wrapped` : "Season Wrapped", big: "0", line: `${first}, your season starts now`, sub: "Log your first drill and your recap will fill in here." }];
   }
   const s: Slide[] = [
-    { bg: "argyle-bg", kicker: "Carolina Golf", big: "Wrapped", line: `${first}'s season, in drills`, sub: r.first_date ? `Since ${prettyDate(r.first_date)}` : undefined },
+    { bg: "argyle-bg", kicker: r.season ? `Carolina Golf · ${r.season.name}` : "Carolina Golf", big: "Wrapped", line: `${first}'s season, in drills`,
+      sub: r.season ? `${prettyDate(r.season.start)} – ${prettyDate(r.season.end)}` : r.first_date ? `Since ${prettyDate(r.first_date)}` : undefined },
     { bg: "bg-carolina", kicker: "You put in the work", big: String(r.total), line: `drills logged across ${r.days_practiced} practice day${r.days_practiced === 1 ? "" : "s"}` },
   ];
   if (r.favorite_drill)
@@ -48,7 +49,7 @@ function buildSlides(r: RecapOut): Slide[] {
 
 function shareText(r: RecapOut) {
   return [
-    `⛳ My Carolina Golf Season Wrapped`,
+    `⛳ My Carolina Golf ${r.season ? `${r.season.name} ` : "Season "}Wrapped`,
     `${r.total} drills · ${r.days_practiced} practice days`,
     `${r.pbs} personal bests · ${r.longest_streak}-day streak`,
     r.favorite_drill ? `Go-to drill: ${r.favorite_drill}` : "",
@@ -58,10 +59,10 @@ function shareText(r: RecapOut) {
   ].filter(Boolean).join("\n");
 }
 
-export default function SeasonRecap({ playerId, pin, onClose }: { playerId: string; pin: string; onClose: () => void }) {
+export default function SeasonRecap({ playerId, pin, seasonId, onClose }: { playerId: string; pin: string; seasonId: string; onClose: () => void }) {
   const q = useQuery({
-    queryKey: ["recap", playerId, pin],
-    queryFn: () => apiPost<RecapOut>("/recap", { player_id: playerId, pin }),
+    queryKey: ["recap", playerId, pin, seasonId],
+    queryFn: () => apiPost<RecapOut>("/recap", { player_id: playerId, pin, season_id: seasonId } satisfies RecapIn),
   });
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -150,7 +151,7 @@ export default function SeasonRecap({ playerId, pin, onClose }: { playerId: stri
           <div className="flex flex-1 flex-col justify-center gap-4 px-5" data-testid="recap-summary">
             <div className="overflow-hidden rounded-3xl border-4 border-navy bg-white shadow-xl">
               <div className="argyle-bg px-5 py-5 text-white">
-                <p className="text-xs font-bold tracking-widest text-carolina uppercase">Carolina Golf · Season Wrapped</p>
+                <p className="text-xs font-bold tracking-widest text-carolina uppercase" data-testid="recap-summary-season">Carolina Golf · {q.data.season ? `${q.data.season.name} Wrapped` : "Season Wrapped"}</p>
                 <p className="mt-1 text-2xl font-extrabold">{q.data.player.name}</p>
                 <p className="text-sm text-white/75">{q.data.player.team}</p>
               </div>

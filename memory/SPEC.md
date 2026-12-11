@@ -39,3 +39,16 @@ Coach (?coach_pin=9999): GET/POST /coach/players, PATCH/DELETE /coach/players/{i
 - Score Edit History: deletions store deleted_by (player|coach) + deleted_at. Coach Admin > More > Score Edit History: GET /coach/deleted-scores?coach_pin, POST /coach/attempts/{id}/restore?coach_pin.
 - Season Recap ("Wrapped"): My Stats > Season Recap button → full-screen story slides (auto-advance 5.5s, tap right/left) + summary share card (Web Share or clipboard). POST /recap {player_id, pin (player or coach)} → totals, days, longest streak, PBs, goals beaten, go-to drill, top category, busiest weekday, #1 leaderboards held, season rank/points.
 - Coach PIN can't equal an active player's PIN and vice versa (422). Startup awaits seed_defaults()+migrations before serving. My Stats resets unlocked override on Switch Player.
+
+## Seasons (coach-managed date ranges)
+- `seasons` collection {id, name, start, end, archived}. Coach Admin → More → Seasons: add/edit/remove (remove = soft archive; scores never touched). Overlapping seasons rejected (422).
+- GET /api/seasons → {seasons, current_id}. Current = season containing today (server date), else most recently started, else none (= all time).
+- Leaderboards (`season=current|all|<id>`) and Season Recap (`season_id`) default to the current season; pickers on Leaderboards and My Stats (hidden when no seasons exist).
+
+## Coach nudges
+- Practice Pulse: "Nudge All N Falling Behind" + per-player "Nudge". POST /api/coach/nudge?coach_pin {start, player_ids[] (empty = all behind)} → {sent, skipped}.
+- Sends an in-app notification (kind "nudge") listing overdue coach-assigned drills; 1-hour cooldown per player per week. Pulse rows show "Reminder sent X ago" (nudged_at). Player sees a blue "Coach Reminder" banner + toast (+ browser notification if allowed).
+
+## My Stats views
+- Tabs: Overview (tiles + practice volume by category, goal hit-rate line, category donut, busiest weekdays), By Drill (progression chart + sortable history table), Summary (per-drill table: tries, best, average, latest, goal-hit %; tap drill → By Drill), All Scores (every score, category chips, paginated).
+- Each tab has its own date filter: Last Week / Last Month / Last 6 Months / Last Year / All Time / Custom (from–to). Filtering is client-side from /api/stats; "today" comes from /api/today.

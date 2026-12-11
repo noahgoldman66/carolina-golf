@@ -11,9 +11,10 @@ from fastapi.responses import Response
 
 from lib.dates import today_iso
 from lib.db import db
+from lib.seasons import date_filter, resolve_season
 from models.golf import (
     Attempt, AttemptCreate, AttemptView, CoachPin, Drill, DrillBase, DrillContext, DrillUpdate, FeedOut,
-    CoachPinChange, DeletedAttemptView, LeaderRow, Notification, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
+    CoachPinChange, DeletedAttemptView, LeaderRow, Notification, NudgeIn, NudgeOut, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
 )
 
 router = APIRouter()
@@ -282,10 +283,11 @@ async def feed(offset: int = 0, limit: int = Query(15, le=50)):
 
 @router.get("/leaderboard", response_model=list[LeaderRow])
 async def leaderboard(mode: str = "drill", team: str = "all", drill_id: Optional[str] = None,
-                      category: Optional[str] = None):
+                      category: Optional[str] = None, season: Optional[str] = None):
     players, drills = await lookups()
     active = {pid: p for pid, p in players.items() if p.get("active", True) and (team == "all" or p["team"] == team)}
-    q: dict = {**LIVE, "player_id": {"$in": list(active)}}
+    sea = await resolve_season(season, today_iso(TZ))
+    q: dict = {**LIVE, **date_filter(sea), "player_id": {"$in": list(active)}}
     if mode == "drill":
         if not drill_id or drill_id not in drills:
             raise HTTPException(status_code=422, detail="drill_id required")
@@ -451,6 +453,9 @@ async def coach_pulse(coach_pin: str, start: str):
                                   {"_id": 0, "player_id": 1, "date": 1}).to_list(None)
     last = {d["_id"]: d["last"] async for d in db.attempts.aggregate(
         [{"$match": LIVE}, {"$group": {"_id": "$player_id", "last": {"$max": "$date"}}}])}
+    nudged = {d["_id"]: aware(d["at"]) async for d in db.notifications.aggregate([
+        {"$match": {"kind": "nudge", "week": s0.isoformat()}},
+        {"$group": {"_id": "$player_id", "at": {"$max": "$created_at"}}}])}
     rows = []
     for p in players:
         mine = [x for x in plans if x["player_id"] == p["id"]]
@@ -463,7 +468,46 @@ async def coach_pulse(coach_pin: str, start: str):
             assigned_done=sum(1 for x in coach if x["completed"]), overdue=overdue, planned=len(mine),
             planned_done=sum(1 for x in mine if x["completed"]), logged=len(my_atts),
             days_practiced=len({a["date"] for a in my_atts}), last_practice=last.get(p["id"]), status=status,
+            nudged_at=nudged.get(p["id"]),
         ))
     order = {"behind": 0, "on_track": 1, "no_assignments": 2}
     rows.sort(key=lambda r: (order[r.status], r.logged, r.name))
     return PulseOut(start=s0.isoformat(), end=end, rows=rows)
+
+
+NUDGE_COOLDOWN = timedelta(hours=1)
+
+
+@router.post("/coach/nudge", response_model=NudgeOut)
+async def coach_nudge(body: NudgeIn, coach_pin: str):
+    """Send an in-app reminder to players with overdue coach-assigned drills in the given week."""
+    await require_coach(coach_pin)
+    try:
+        s0 = datetime.fromisoformat(body.start).date()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="start must be YYYY-MM-DD")
+    week, end, today_s = s0.isoformat(), (s0 + timedelta(days=6)).isoformat(), today_iso(TZ)
+    players, drills = await lookups()
+    q: dict = {"coach_assigned": True, "completed": False, "date": {"$gte": week, "$lte": end, "$lt": today_s}}
+    if body.player_ids:
+        q["player_id"] = {"$in": body.player_ids}
+    overdue: dict[str, list[str]] = {}
+    for x in await db.plans.find(q, {"_id": 0}).to_list(None):
+        pl = players.get(x["player_id"])
+        if pl and pl.get("active", True) and x["drill_id"] in drills:
+            overdue.setdefault(x["player_id"], []).append(drills[x["drill_id"]]["name"])
+    now = datetime.now(timezone.utc)
+    sent = skipped = 0
+    for pid, names in overdue.items():
+        if await db.notifications.find_one({"player_id": pid, "kind": "nudge", "week": week,
+                                            "created_at": {"$gte": now - NUDGE_COOLDOWN}}):
+            skipped += 1
+            continue
+        uniq = list(dict.fromkeys(names))
+        listed = ", ".join(uniq[:3]) + (f" +{len(uniq) - 3} more" if len(uniq) > 3 else "")
+        n = len(names)
+        msg = f"Coach reminder: you have {n} assigned drill{'s' if n != 1 else ''} overdue this week ({listed}). Get after it!"
+        await db.notifications.insert_one({**Notification(player_id=pid, kind="nudge", message=msg, created_at=now).model_dump(),
+                                           "week": week})
+        sent += 1
+    return NudgeOut(sent=sent, skipped=skipped)

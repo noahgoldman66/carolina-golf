@@ -2,7 +2,7 @@ import { useState } from "react";
 import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Archive, ArchiveRestore, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Download, History, KeyRound, RotateCcw, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, BellRing, CalendarPlus, CalendarRange, CheckCircle2, ChevronLeft, ChevronRight, Download, History, KeyRound, RotateCcw, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,16 +10,17 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
 import { errMsg, formatScore, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
   type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DeletedAttemptView, type DrillUpdate, type GoalType, type OkOut,
-  type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type ScoringType, type Team, type TodayOut,
+  type NudgeIn, type NudgeOut, type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type Season, type SeasonBase, type ScoringType, type Team, type TodayOut,
 } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput } from "@/components/golf/PlayerPicker";
+import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 
 export default function Coach() {
   const [pin, setPin] = useState(getCoachPin());
@@ -48,7 +49,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-        <TabsContent value="export" className="space-y-4"><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+        <TabsContent value="export" className="space-y-4"><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -497,6 +498,18 @@ function PracticePulse({ pin }: { pin: string }) {
   const behind = rows.filter((r) => r.status === "behind").length;
   const active = rows.filter((r) => r.logged > 0).length;
   const pct = assigned ? Math.round((done / assigned) * 100) : 0;
+  const qc = useQueryClient();
+  const behindIds = rows.filter((r) => r.status === "behind").map((r) => r.player_id);
+  const nudge = useMutation({
+    mutationFn: (ids: string[]) => apiPost<NudgeOut>(`/coach/nudge?coach_pin=${pin}`, { start, player_ids: ids } satisfies NudgeIn),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["coach-pulse"] });
+      if (r.sent) toast.success(`Reminder sent to ${r.sent} player${r.sent === 1 ? "" : "s"}${r.skipped ? ` · ${r.skipped} already nudged in the last hour` : ""}`);
+      else if (r.skipped) toast.info("Already nudged in the last hour — give them a minute");
+      else toast.info("No overdue assigned drills to remind about");
+    },
+    onError: (e) => toast.error(errMsg(e, "Could not send reminder")),
+  });
 
   return (
     <div className="space-y-4" data-testid="practice-pulse">
@@ -533,6 +546,12 @@ function PracticePulse({ pin }: { pin: string }) {
           <p className="text-[11px] font-semibold text-slate-ink">Logged a drill this week</p>
         </div>
       </div>
+      {behindIds.length > 0 && (
+        <Button data-testid="pulse-nudge-all-button" disabled={nudge.isPending} onClick={() => nudge.mutate(behindIds)}
+          className="h-12 w-full rounded-xl bg-navy font-extrabold text-white transition-transform duration-100 hover:bg-[#1c3a69] active:scale-[0.98]">
+          <BellRing className="size-4 text-[#F2B705]" /> Nudge All {behindIds.length} Falling Behind
+        </Button>
+      )}
       {pulse.isLoading && <p className="text-slate-ink">Loading pulse…</p>}
       <div className="space-y-2" data-testid="pulse-list">
         {rows.map((r) => {
@@ -565,6 +584,19 @@ function PracticePulse({ pin }: { pin: string }) {
                 {r.planned > r.assigned ? ` · own plan ${r.planned_done - r.assigned_done}/${r.planned - r.assigned}` : ""}
                 {" · "}last practice {r.last_practice ? format(parseISO(r.last_practice), "MMM d") : "never"}
               </p>
+              {(r.status === "behind" || r.nudged_at) && (
+                <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
+                  <span className="text-[11px] font-semibold text-slate-ink" data-testid={`pulse-nudged-at-${r.player_id}`}>
+                    {r.nudged_at ? `Reminder sent ${timeAgo(r.nudged_at)}` : "No reminder sent this week"}
+                  </span>
+                  {r.status === "behind" && (
+                    <Button size="sm" variant="outline" data-testid={`pulse-nudge-${r.player_id}`} disabled={nudge.isPending}
+                      onClick={() => nudge.mutate([r.player_id])} className="h-9 shrink-0 bg-white font-bold text-navy">
+                      <BellRing className="size-3.5 text-carolina" /> Nudge
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}
@@ -647,6 +679,88 @@ function ScoreHistoryPanel({ pin }: { pin: string }) {
             </Button>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Seasons ----------------
+function SeasonsPanel({ pin }: { pin: string }) {
+  const qc = useQueryClient();
+  const { data, isLoading } = useSeasons();
+  const [editing, setEditing] = useState<Season | null>(null);
+  const [form, setForm] = useState<SeasonBase>({ name: "", start: "", end: "" });
+  const reset = () => { setEditing(null); setForm({ name: "", start: "", end: "" }); };
+  const refresh = () => ["seasons", "leaderboard", "recap"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const save = useMutation({
+    mutationFn: () => editing
+      ? apiPut<Season>(`/coach/seasons/${editing.id}?coach_pin=${pin}`, form)
+      : apiPost<Season>(`/coach/seasons?coach_pin=${pin}`, form),
+    onSuccess: () => { toast.success(editing ? "Season updated" : "Season added"); reset(); refresh(); },
+    onError: (e) => toast.error(errMsg(e, "Could not save season")),
+  });
+  const archive = useMutation({
+    mutationFn: (id: string) => apiDelete<OkOut>(`/coach/seasons/${id}?coach_pin=${pin}`),
+    onSuccess: () => { toast.success("Season removed — scores are kept"); reset(); refresh(); },
+    onError: (e) => toast.error(errMsg(e, "Could not remove season")),
+  });
+  const seasons = data?.seasons ?? [];
+  const valid = form.name.trim() && form.start && form.end && form.start <= form.end;
+
+  return (
+    <div className="argyle-corner space-y-3 rounded-2xl border bg-white p-6" data-testid="seasons-panel">
+      <p className="flex items-center gap-2 text-lg font-extrabold text-navy"><CalendarRange className="size-5 text-carolina" /> Seasons</p>
+      <p className="text-sm text-slate-ink">Set season dates so leaderboards and Season Recaps cover one season at a time. Players can still pick past seasons or All Time.</p>
+      {isLoading && <p className="text-sm text-slate-ink">Loading…</p>}
+      {!isLoading && seasons.length === 0 && (
+        <p className="rounded-xl bg-ice p-3 text-sm text-slate-ink" data-testid="seasons-empty">No seasons yet — leaderboards show all-time results.</p>
+      )}
+      <div className="space-y-2">
+        {seasons.map((s) => (
+          <div key={s.id} data-testid={`season-row-${s.id}`} className="flex items-center gap-3 rounded-xl border bg-ice p-3">
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 font-bold text-navy">
+                {s.name}
+                {s.id === data?.current_id && <span className="rounded-full bg-carolina px-2 py-0.5 text-[10px] font-extrabold text-white uppercase" data-testid={`season-current-badge-${s.id}`}>Current</span>}
+              </p>
+              <p className="text-xs text-slate-ink">{seasonRange(s)}</p>
+            </div>
+            <Button size="sm" variant="outline" data-testid={`season-edit-${s.id}`} className="h-9 bg-white"
+              onClick={() => { setEditing(s); setForm({ name: s.name, start: s.start, end: s.end }); }}>
+              <Pencil className="size-3.5" />
+            </Button>
+            <Button size="sm" variant="outline" data-testid={`season-remove-${s.id}`} className="h-9 bg-white text-lose" disabled={archive.isPending}
+              onClick={() => { if (window.confirm(`Remove “${s.name}”? Scores stay — only the date range is removed.`)) archive.mutate(s.id); }}>
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-3 rounded-xl border border-dashed p-3" data-testid="season-form">
+        <p className="text-sm font-extrabold text-navy">{editing ? `Edit ${editing.name}` : "Add a season"}</p>
+        <div className="space-y-1.5">
+          <Label className="font-bold text-navy">Name</Label>
+          <Input data-testid="season-name-input" value={form.name} maxLength={40} placeholder="e.g. Spring 2026"
+            onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-12" />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="font-bold text-navy">Start</Label>
+            <Input type="date" data-testid="season-start-input" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} className="h-12" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-navy">End</Label>
+            <Input type="date" data-testid="season-end-input" value={form.end} min={form.start || undefined} onChange={(e) => setForm({ ...form, end: e.target.value })} className="h-12" />
+          </div>
+        </div>
+        {form.start && form.end && form.start > form.end && <p className="text-sm font-semibold text-lose">End date must be on or after the start.</p>}
+        <div className="flex gap-2">
+          <Button data-testid="season-save-button" disabled={!valid || save.isPending} onClick={() => save.mutate()}
+            className="h-12 flex-1 rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
+            {editing ? "Save Season" : "Add Season"}
+          </Button>
+          {editing && <Button variant="outline" data-testid="season-cancel-button" onClick={reset} className="h-12 rounded-xl">Cancel</Button>}
+        </div>
       </div>
     </div>
   );
