@@ -2,9 +2,9 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { formatScore, shortName, teamLabel, timeAgo, vsText } from "@/lib/golf";
-import type { FeedOut } from "@/lib/types";
+import type { AttemptView, FeedEvent, FeedOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
-import { AchievementPills, Avatar, BeatPill, DirectionBadge } from "@/components/golf/Badges";
+import { AchievementPills, Avatar, BeatPill, DirectionBadge, achievementIcon } from "@/components/golf/Badges";
 
 const PAGE = 15;
 
@@ -17,6 +17,13 @@ export default function Feed() {
     refetchInterval: 30000,
   });
   const items = q.isError ? [] : q.data?.pages.flatMap((p) => p.items) ?? [];
+  // Merge celebration posts (badge unlocks / crown captures) into the score stream by time.
+  const seen = new Set<string>();
+  const events = (q.isError ? [] : q.data?.pages.flatMap((p) => p.events) ?? []).filter((e) => !seen.has(e.id) && seen.add(e.id));
+  const stream: ({ t: "score"; a: AttemptView } | { t: "event"; e: FeedEvent })[] = [
+    ...items.map((a) => ({ t: "score" as const, a })),
+    ...events.map((e) => ({ t: "event" as const, e })),
+  ].sort((x, y) => (y.t === "score" ? y.a.created_at : y.e.created_at).localeCompare(x.t === "score" ? x.a.created_at : x.e.created_at));
 
   return (
     <div>
@@ -32,14 +39,14 @@ export default function Feed() {
 
       {q.isLoading && <p className="text-slate-ink">Loading activity…</p>}
       {q.isError && <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">Feed is unavailable right now.</p>}
-      {!q.isLoading && !q.isError && items.length === 0 && (
+      {!q.isLoading && !q.isError && stream.length === 0 && (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink" data-testid="feed-empty">
           No practice logged yet — scores will appear here the moment teammates submit them.
         </p>
       )}
 
       <ol className="space-y-2" data-testid="feed-list">
-        {items.map((a) => (
+        {stream.map((s) => s.t === "event" ? <CelebrationPost key={s.e.id} e={s.e} /> : (() => { const a = s.a; return (
           <li
             key={a.id}
             data-testid="feed-item"
@@ -59,7 +66,7 @@ export default function Feed() {
               </div>
             </div>
           </li>
-        ))}
+        ); })())}
       </ol>
 
       {q.hasNextPage && (
@@ -73,5 +80,36 @@ export default function Feed() {
         </Button>
       )}
     </div>
+  );
+}
+
+function CelebrationPost({ e }: { e: FeedEvent }) {
+  const Icon = achievementIcon(e.key);
+  const crown = e.kind === "crown";
+  return (
+    <li
+      data-testid={`feed-celebration-${e.kind}`}
+      className={`animate-rise-in relative flex items-start gap-3 overflow-hidden rounded-xl border-2 p-3 ${crown ? "argyle-bg border-[#F2B705] text-white" : "border-[#F2B705]/70 bg-[#FFF8E1] text-navy"}`}
+    >
+      <div className="relative shrink-0">
+        <Avatar name={e.player_name} photo={e.photo_url} className={crown ? "ring-2 ring-[#F2B705]" : ""} />
+        <span className="absolute -right-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-[#F2B705] text-navy ring-2 ring-white">
+          <Icon className="size-3.5" strokeWidth={2.5} />
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className={`text-[10px] font-extrabold tracking-widest uppercase ${crown ? "text-[#F2B705]" : "text-[#9A6B00]"}`}>
+          {crown ? "Crown Captured" : "Badge Unlocked"}
+        </p>
+        <p className="text-sm leading-snug" data-testid="feed-celebration-text">
+          <b>{shortName(e.player_name)}</b>{" "}
+          <span className={crown ? "text-white/70" : "text-slate-ink"}>({teamLabel(e.team)})</span>{" "}
+          {crown ? "now wears the" : "earned"} <b className={crown ? "text-[#F2B705]" : ""}>{e.label}</b>
+        </p>
+        <p className={`mt-0.5 text-xs ${crown ? "text-white/75" : "text-slate-ink"}`}>
+          {e.detail && <span data-testid="feed-celebration-detail">{e.detail} </span>}• {timeAgo(e.created_at)}
+        </p>
+      </div>
+    </li>
   );
 }

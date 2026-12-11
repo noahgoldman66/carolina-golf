@@ -72,3 +72,7 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 - UI: My Stats "Badges & Crowns" trophy case (locked = muted, tap for how-to-unlock); up to 2 pills next to names on leaderboard rows and feed cards.
 - Challenges: must strictly beat the score; pass/fail — a pass only beats a fail (pass vs pass is not a win; unbeaten after 7 days = challenger win).
 - Season points: 1 per drill (no goal bonus).
+- Feed celebration posts: `feed_events` {player_id, kind badge|crown, key, label, detail, created_at} written when a badge unlocks / crown changes hands ("Took it from X"). GET /api/feed returns `events` bucketed into the page's time window; Team Feed merges them by time as gold "Badge Unlocked" / "Crown Captured" cards.
+- Slacker (temporary negative badge, orange #C2410C, Snail icon): live from last logged drill date — more than 14 days ago (server date) → shown; logging any drill clears it. Players who have never logged are not flagged. GET /api/badges `slackers[]` {player_id, days}. Not counted in the 8 collectibles; shown as a warning strip in the trophy case.
+- Leaderboard rows + podium show every held achievement as small round icons (AchievementIcons, hover/long-press title); feed cards keep up to 2 labelled pills.
+- Header logo: user-supplied NC logo (public asset URL in AppShell LOGO_URL) on a white tile; CSS brightness + multiply hides the checkerboard baked into the JPG. PWA icons unchanged.

@@ -127,8 +127,23 @@ class StatsOut(BaseModel):
     attempts: list[AttemptView]
 
 
+class FeedEvent(BaseModel):
+    """Badge unlock / crown capture celebration post."""
+    id: str
+    player_id: str
+    player_name: str
+    team: Team
+    photo_url: Optional[str] = None
+    kind: Literal["badge", "crown"]
+    key: str  # achievement key, e.g. "flatstick_royalty" / "giant_slayer"
+    label: str
+    detail: Optional[str] = None
+    created_at: datetime
+
+
 class FeedOut(BaseModel):
     items: list[AttemptView]
+    events: list[FeedEvent] = []  # celebration posts falling within this page's time window
     has_more: bool
 
 
@@ -333,6 +348,12 @@ class PlayerBadge(BaseModel):
     earned_at: datetime
 
 
+class SlackerRow(BaseModel):
+    player_id: str
+    days: int  # days since their last logged drill
+
+
 class BadgeSummary(BaseModel):
     crowns: list[CrownHolder]
     earned: list[PlayerBadge]
+    slackers: list[SlackerRow] = []  # temporary negative badge: no drill in more than 14 days

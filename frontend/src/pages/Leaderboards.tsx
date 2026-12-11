@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatScore, prettyDate, shortDate, teamShort, teamSlug, useDevicePlayer } from "@/lib/golf";
 import { CATEGORIES, TEAMS, type LeaderRow, type Team } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
-import { AchievementPills, Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
+import { AchievementIcons, Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { useDrills } from "./Drills";
 import { SeasonPicker } from "@/components/golf/SeasonPicker";
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
@@ -156,6 +156,7 @@ export default function Leaderboards() {
                   </span>
                   <Avatar name={r.name} photo={r.photo_url} className={cn(first ? "size-12 bg-carolina" : "size-10")} />
                   <p className="mt-2 line-clamp-2 text-sm leading-tight font-extrabold">{r.name}</p>
+                  <span className="mt-1 flex flex-wrap justify-center"><AchievementIcons playerId={r.player_id} /></span>
                   <p className={cn("tnum mt-1 text-base font-extrabold", first ? "text-carolina" : "text-[#1e5f8e]")}>
                     {fmt(r.value)}
                   </p>
@@ -187,7 +188,7 @@ export default function Leaderboards() {
                 <div className="min-w-0 flex-1">
                   <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-bold text-navy">
                     <span className="truncate">{r.name}</span>
-                    <AchievementPills playerId={r.player_id} />
+                    <AchievementIcons playerId={r.player_id} />
                   </p>
                   <div className="flex items-center gap-2">
                     <TeamBadge team={r.team} />

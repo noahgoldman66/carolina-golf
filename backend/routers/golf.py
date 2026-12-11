@@ -14,7 +14,7 @@ from lib.db import db
 from lib.seasons import date_filter, resolve_season
 from models.golf import (
     Attempt, AttemptCreate, AttemptView, CoachPin, Drill, DrillBase, DrillContext, DrillUpdate, FeedOut,
-    CoachPinChange, DeletedAttemptView, LeaderRow, Notification, NudgeIn, PinSetup, NudgeOut, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
+    CoachPinChange, DeletedAttemptView, FeedEvent, LeaderRow, Notification, NudgeIn, PinSetup, NudgeOut, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
 )
 
 router = APIRouter()
@@ -321,9 +321,26 @@ async def player_stats(body: PinCheck):
 @router.get("/feed", response_model=FeedOut)
 async def feed(offset: int = 0, limit: int = Query(15, le=50)):
     players, drills = await lookups()
-    docs = await db.attempts.find(LIVE, {"_id": 0}).sort("created_at", -1).skip(offset).limit(limit + 1).to_list(None)
-    items = [v for v in (to_view(a, players, drills) for a in docs[:limit]) if v]
-    return FeedOut(items=items, has_more=len(docs) > limit)
+    # Fetch the attempt just before this page too, so celebration posts can be bucketed into the same time window.
+    start = max(offset - 1, 0)
+    docs = await db.attempts.find(LIVE, {"_id": 0}).sort("created_at", -1).skip(start).limit(limit + 1 + (offset > 0)).to_list(None)
+    prev, page = (docs[0], docs[1:]) if offset > 0 and docs else (None, docs)
+    has_more = len(page) > limit
+    page = page[:limit]
+    items = [v for v in (to_view(a, players, drills) for a in page) if v]
+    window: dict = {}
+    if prev:
+        window["$lt"] = prev["created_at"]
+    if has_more and page:
+        window["$gte"] = page[-1]["created_at"]
+    events = []
+    if page or not offset:
+        q = {"created_at": window} if window else {}
+        for e in await db.feed_events.find(q, {"_id": 0}).sort("created_at", -1).limit(50).to_list(None):
+            pl = players.get(e["player_id"])
+            if pl and pl.get("active", True):
+                events.append(FeedEvent(**e, player_name=pl["name"], team=pl["team"], photo_url=pl.get("photo_url")))
+    return FeedOut(items=items, events=events, has_more=has_more)
 
 
 @router.get("/leaderboard", response_model=list[LeaderRow])

@@ -35,6 +35,8 @@ function RematchButton({ onClick, disabled, testId }: { onClick: () => void; dis
   );
 }
 
+const LOGO_URL = "https://customer-assets-7cd3h4nn.emergentagent.net/job_carolina-links-hub--78yui1lz/artifacts/e018f22c949a2912_Logo.jpg";
+
 const ALERT = {
   dethrone: { title: "You've Been Passed!", testId: "dethrone-banner", cls: "border-[#DC2626] bg-[#FEF2F2]", tone: "text-[#DC2626]", icon: Trophy },
   nudge: { title: "Coach Reminder", testId: "coach-nudge-banner", cls: "border-carolina bg-[#E8F2FA]", tone: "text-[#1e5f8e]", icon: Megaphone },
@@ -131,8 +133,9 @@ export default function AppShell() {
       <header className="sticky top-0 z-40 text-white">
         <div className="bg-navy">
           <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
-            <div className="flex size-9 shrink-0 rotate-45 items-center justify-center rounded-md bg-carolina sm:size-10">
-              <span className="-rotate-45 text-xs font-extrabold sm:text-sm">CG</span>
+            <div className="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
+              {/* brightness lifts the baked-in grey checkerboard to white; multiply drops the white onto the tile */}
+              <img src={LOGO_URL} alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
             </div>
             <div className="min-w-0 flex-1 pl-1">
               <h1 data-testid="app-title" className="truncate text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>

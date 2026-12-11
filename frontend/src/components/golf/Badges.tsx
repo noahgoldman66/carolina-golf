@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowDown, ArrowUp, Award, ClipboardCheck, Crosshair, Crown, Flame, Lock, Rocket, Snowflake, Swords, Trophy, type LucideIcon,
+  ArrowDown, ArrowUp, Award, ClipboardCheck, Crosshair, Crown, Flame, Lock, Rocket, Snail, Snowflake, Swords, Trophy, type LucideIcon,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiGet } from "@/lib/api";
@@ -89,8 +89,9 @@ export function Avatar({ name, photo, className }: { name: string; photo?: strin
 // =====================================================================
 // Badges & Transferable Crowns
 // =====================================================================
-type AchievementKey = CrownKey | BadgeKey;
-interface AchievementDef { key: AchievementKey; label: string; kind: "crown" | "badge"; icon: LucideIcon; how: string }
+type AchievementKey = CrownKey | BadgeKey | "slacker";
+type AchievementKind = "crown" | "badge" | "negative";
+interface AchievementDef { key: AchievementKey; label: string; kind: AchievementKind; icon: LucideIcon; how: string }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "flatstick_royalty", label: "Flatstick Royalty", kind: "crown", icon: Crown, how: "Hold the most #1 leaderboard spots across all Putting drills this season." },
@@ -102,7 +103,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "cold_blooded", label: "Cold Blooded", kind: "badge", icon: Snowflake, how: "Beat a drill's goal on your very first logged attempt of the day." },
   { key: "giant_slayer", label: "Giant Slayer", kind: "badge", icon: Swords, how: "Dethrone the current #1 on any drill leaderboard." },
 ];
-const DEF = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.key, a])) as Record<AchievementKey, AchievementDef>;
+/** Temporary negative badge — not part of the 8 collectible achievements. */
+export const SLACKER: AchievementDef = {
+  key: "slacker", label: "Slacker", kind: "negative", icon: Snail, how: "No drill logged in more than 14 days. Log any drill to shake it off.",
+};
+const NEGATIVE_STYLE = "bg-[#C2410C] text-white";
+/** Icon for an achievement key (falls back to Award). */
+export const achievementIcon = (key: string): LucideIcon => (ACHIEVEMENTS.find((a) => a.key === key)?.icon ?? Award);
+
+const DEF = Object.fromEntries([...ACHIEVEMENTS, SLACKER].map((a) => [a.key, a])) as Record<AchievementKey, AchievementDef>;
 const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3 };
 const TIER_STYLE: Record<BadgeTier, string> = {
   bronze: "bg-[#B8743A] text-white",
@@ -110,7 +119,7 @@ const TIER_STYLE: Record<BadgeTier, string> = {
   gold: "bg-[#F2B705] text-navy",
 };
 
-export interface HeldAchievement { key: AchievementKey; label: string; kind: "crown" | "badge"; tier: BadgeTier | null; detail?: string }
+export interface HeldAchievement { key: AchievementKey; label: string; kind: AchievementKind; tier: BadgeTier | null; detail?: string }
 
 export function useBadgeSummary() {
   return useQuery({ queryKey: ["badges"], queryFn: () => apiGet<BadgeSummary>("/badges"), staleTime: 30_000 });
@@ -129,7 +138,33 @@ export function heldBy(summary: BadgeSummary | undefined, playerId: string): Hel
     ...(iron ? [{ key: "iron_tar_heel" as const, label: DEF.iron_tar_heel.label, kind: "badge" as const, tier: iron.tier }] : []),
     ...order.filter((k) => mine.some((e) => e.badge === k)).map((k) => ({ key: k, label: DEF[k].label, kind: "badge" as const, tier: null })),
   ];
-  return [...crowns, ...badges];
+  const slack = summary.slackers.find((s) => s.player_id === playerId);
+  const negative: HeldAchievement[] = slack ? [{ key: "slacker", label: SLACKER.label, kind: "negative", tier: null, detail: `${slack.days} days since last drill` }] : [];
+  return [...crowns, ...negative, ...badges];
+}
+
+const chipStyle = (h: HeldAchievement) =>
+  h.kind === "crown" ? "bg-[#F2B705] text-navy" : h.kind === "negative" ? NEGATIVE_STYLE : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white";
+
+/** Every badge a player holds as small round icons — quick-glance row for leaderboards. */
+export function AchievementIcons({ playerId }: { playerId: string }) {
+  const { data } = useBadgeSummary();
+  const held = heldBy(data, playerId);
+  if (!held.length) return null;
+  return (
+    <span className="inline-flex items-center gap-0.5" data-testid={`achievement-icons-${playerId}`}>
+      {held.map((h) => {
+        const Icon = DEF[h.key].icon;
+        const name = h.tier ? `${h.label} (${h.tier})` : h.label;
+        return (
+          <span key={h.key} role="img" aria-label={name} title={`${name} — ${h.detail ?? DEF[h.key].how}`} data-testid={`achievement-icon-${h.key}`}
+            className={cn("animate-pop-in inline-flex size-5 items-center justify-center rounded-full ring-1 ring-white", chipStyle(h))}>
+            <Icon className="size-3" strokeWidth={2.5} />
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
 /** Up to `max` compact pills for leaderboard rows and feed cards. */
@@ -145,7 +180,7 @@ export function AchievementPills({ playerId, max = 2 }: { playerId: string; max?
           <span key={h.key} title={DEF[h.key].how} data-testid={`achievement-pill-${h.key}`}
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap",
-              h.kind === "crown" ? "bg-[#F2B705] text-navy" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white",
+              chipStyle(h),
             )}>
             <Icon className="size-3" strokeWidth={2.5} />
             {h.label}
@@ -161,7 +196,8 @@ export function TrophyCase({ playerId }: { playerId: string }) {
   const { data, isLoading } = useBadgeSummary();
   const held = new Map(heldBy(data, playerId).map((h) => [h.key, h]));
   const holder = (k: CrownKey) => data?.crowns.find((c) => c.key === k);
-  const count = held.size;
+  const slacker = held.get("slacker");
+  const count = ACHIEVEMENTS.filter((a) => held.has(a.key)).length;
 
   return (
     <section className="rounded-2xl border bg-white p-4" data-testid="trophy-case">
@@ -169,6 +205,15 @@ export function TrophyCase({ playerId }: { playerId: string }) {
         <p className="flex items-center gap-2 font-extrabold text-navy"><Award className="size-5 text-[#F2B705]" /> Badges &amp; Crowns</p>
         <span className="tnum rounded-full bg-ice-2 px-2.5 py-0.5 text-xs font-bold text-navy" data-testid="trophy-case-count">{isLoading ? "…" : `${count} / ${ACHIEVEMENTS.length}`}</span>
       </div>
+      {slacker && (
+        <div className="animate-rise-in mb-3 flex items-center gap-3 rounded-xl border-2 border-[#C2410C] bg-[#FFF1EA] p-3" data-testid="trophy-slacker">
+          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", NEGATIVE_STYLE)}><Snail className="size-5" /></span>
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-[#9A3412]">Slacker <span className="font-semibold">· {slacker.detail}</span></p>
+            <p className="text-xs text-[#9A3412]/90">Temporary — log any drill and it disappears.</p>
+          </div>
+        </div>
+      )}
       {(["crown", "badge"] as const).map((kind) => (
         <div key={kind} className="mb-3 last:mb-0">
           <p className="mb-1.5 text-[11px] font-bold tracking-widest text-slate-ink uppercase">{kind === "crown" ? "Live Crowns · transfer when someone passes you" : "Permanent Badges"}</p>

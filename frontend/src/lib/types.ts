@@ -111,8 +111,22 @@ export interface StatsOut {
   attempts: AttemptView[];
 }
 
+export interface FeedEvent {
+  id: string;
+  player_id: string;
+  player_name: string;
+  team: Team;
+  photo_url: string | null;
+  kind: "badge" | "crown";
+  key: string;
+  label: string;
+  detail: string | null;
+  created_at: string;
+}
+
 export interface FeedOut {
   items: AttemptView[];
+  events: FeedEvent[];
   has_more: boolean;
 }
 
@@ -301,7 +315,13 @@ export interface PlayerBadge {
   earned_at: string;
 }
 
+export interface SlackerRow {
+  player_id: string;
+  days: number;
+}
+
 export interface BadgeSummary {
   crowns: CrownHolder[];
   earned: PlayerBadge[];
+  slackers: SlackerRow[];
 }
