@@ -64,7 +64,9 @@ async def get_status_checks():
     return [StatusCheck(**status_check) for status_check in status_checks]
 
 from routers.golf import router as golf_router  # noqa: E402
+from routers.extras import router as extras_router  # noqa: E402
 api_router.include_router(golf_router)
+api_router.include_router(extras_router)
 
 # Include the router in the main app
 app.include_router(api_router)

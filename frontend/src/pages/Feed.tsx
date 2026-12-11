@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
-import { deltaText, formatScore, shortName, teamShort, timeAgo } from "@/lib/golf";
+import { formatScore, shortName, teamShort, timeAgo, vsText } from "@/lib/golf";
 import type { FeedOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, BeatPill, DirectionBadge } from "@/components/golf/Badges";
@@ -32,6 +32,11 @@ export default function Feed() {
 
       {q.isLoading && <p className="text-slate-ink">Loading activity…</p>}
       {q.isError && <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">Feed is unavailable right now.</p>}
+      {!q.isLoading && !q.isError && items.length === 0 && (
+        <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink" data-testid="feed-empty">
+          No practice logged yet — scores will appear here the moment teammates submit them.
+        </p>
+      )}
 
       <ol className="space-y-2" data-testid="feed-list">
         {items.map((a) => (
@@ -45,10 +50,10 @@ export default function Feed() {
               <p className="text-sm leading-snug text-navy">
                 <b>{shortName(a.player_name)}</b>{" "}
                 <span className="text-slate-ink">({teamShort(a.team)} Team)</span> logged{" "}
-                <b className="tnum">{formatScore(a.score, a.scoring_type, a.unit)}</b> on <b>{a.drill_name}</b>
+                <b className="tnum">{formatScore(a.score, a)}</b> on <b>{a.drill_name}</b>
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <BeatPill beat={a.beat} text={`${deltaText(a.score, a.benchmark, a.scoring_type)} vs goal`} />
+                <BeatPill beat={a.beat} text={a.goal_type === "value" ? `${vsText(a)} vs goal` : vsText(a)} />
                 <DirectionBadge direction={a.direction} className="px-2 py-0.5 text-[10px]" />
                 <span className="text-xs text-slate-ink" data-testid="feed-item-time">• {timeAgo(a.created_at)}</span>
               </div>

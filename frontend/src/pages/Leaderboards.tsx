@@ -22,7 +22,7 @@ export default function Leaderboards() {
   const [team, setTeam] = useState<Team | "all">("all");
   const [mode, setMode] = useState<Mode>("drill");
   const [drillId, setDrillId] = useState("");
-  const [category, setCategory] = useState<string>(CATEGORIES[0]);
+  const [category, setCategory] = useState<string>("All");
   const drill = drills.find((d) => d.id === drillId) ?? drills[0];
 
   const params = new URLSearchParams({ mode, team });
@@ -37,7 +37,11 @@ export default function Leaderboards() {
   const rows = lb.isError ? [] : lb.data ?? [];
 
   const fmt = (v: number) =>
-    mode === "drill" && drill ? formatScore(v, drill.scoring_type, drill.unit) : `${v} pts`;
+    mode === "drill" && drill
+      ? drill.scoring_type === "pass_fail"
+        ? `${v} pass${v === 1 ? "" : "es"}`
+        : formatScore(v, drill)
+      : `${v} pts`;
 
   return (
     <div>
@@ -99,7 +103,7 @@ export default function Leaderboards() {
               <SelectValue>{(v) => String(v)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {CATEGORIES.map((c) => (
+              {["All", ...CATEGORIES].map((c) => (
                 <SelectItem key={c} value={c}>
                   {c}
                 </SelectItem>
@@ -108,7 +112,7 @@ export default function Leaderboards() {
           </Select>
         )}
         {mode !== "drill" && (
-          <p className="text-xs text-slate-ink">Points: 1 per logged drill + 2 bonus when the benchmark is beaten.</p>
+          <p className="text-xs text-slate-ink">Points: 1 per logged drill + 2 bonus when the goal is beaten (Pass, target, or new Personal Best).</p>
         )}
       </div>
 

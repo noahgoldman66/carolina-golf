@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { deltaText, formatScore, prettyDate, shortDate, useDevicePlayer } from "@/lib/golf";
+import { formatScore, goalText, prettyDate, shortDate, useDevicePlayer, vsText } from "@/lib/golf";
 import type { Player, StatsOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { BeatPill, DirectionBadge, PbBadge, TeamBadge } from "@/components/golf/Badges";
@@ -153,6 +153,16 @@ function StatsBody({ data }: { data: StatsOut }) {
   }, [rows, sort]);
 
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, asc: !s.asc } : { key, asc: false }));
+  const refLine = useMemo(() => {
+    if (!drill) return null;
+    if (drill.scoring_type === "pass_fail") return { y: 1, label: "Pass" };
+    if (drill.goal_type === "pb") {
+      const pb = rows.find((r) => r.is_pb);
+      return pb ? { y: pb.score, label: "PB" } : null;
+    }
+    return { y: drill.benchmark, label: "Goal" };
+  }, [drill, rows]);
+  const refY = refLine?.y ?? 0;
   const SortIcon = ({ k }: { k: SortKey }) =>
     sort.key !== k ? <ArrowUpDown className="size-3.5" /> : sort.asc ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />;
 
@@ -212,6 +222,7 @@ function StatsBody({ data }: { data: StatsOut }) {
                 <p className="font-extrabold text-navy">Progression</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <DirectionBadge direction={drill.direction} />
+                  <span className="text-xs font-bold text-slate-ink" data-testid="stats-goal-text">Goal: {goalText(drill)}</span>
                   <span data-testid="trend-goal-label" className="text-xs font-bold text-navy">
                     {drill.direction === "lower" ? "↓ Trending DOWN is the goal" : "↑ Trending UP is the goal"}
                   </span>
@@ -219,22 +230,22 @@ function StatsBody({ data }: { data: StatsOut }) {
               </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  {drill.scoring_type === "streak" ? (
+                  {drill.scoring_type === "pass_fail" ? (
                     <BarChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                       <CartesianGrid stroke="#E8EFF5" vertical={false} />
                       <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#4E6178" }} minTickGap={16} />
-                      <YAxis tick={{ fontSize: 11, fill: "#4E6178" }} domain={[0, (max: number) => Math.max(max, drill.benchmark)]} />
-                      <Tooltip formatter={(value: number) => [formatScore(value, drill.scoring_type, drill.unit), "Score"]} />
-                      <ReferenceLine y={drill.benchmark} stroke="#13294B" strokeDasharray="6 4" strokeWidth={2} label={{ value: "Goal", fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#4E6178" }} domain={[0, (max: number) => Math.max(max, 1)]} />
+                      <Tooltip formatter={(value: number) => [formatScore(value, drill), "Score"]} />
+                      {refLine && <ReferenceLine y={refLine.y} stroke="#13294B" strokeDasharray="6 4" strokeWidth={2} label={{ value: refLine.label, fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />}
                       <Bar dataKey="score" fill="#4B9CD3" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   ) : (
                     <LineChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                       <CartesianGrid stroke="#E8EFF5" vertical={false} />
                       <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#4E6178" }} minTickGap={16} />
-                      <YAxis tick={{ fontSize: 11, fill: "#4E6178" }} domain={[(min: number) => Math.floor(Math.min(min, drill.benchmark) * 0.9), (max: number) => Math.ceil(Math.max(max, drill.benchmark) * 1.05)]} />
-                      <Tooltip formatter={(value: number) => [formatScore(value, drill.scoring_type, drill.unit), "Score"]} />
-                      <ReferenceLine y={drill.benchmark} stroke="#13294B" strokeDasharray="6 4" strokeWidth={2} label={{ value: "Goal", fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#4E6178" }} domain={[(min: number) => Math.floor(Math.min(min, refY) * 0.9), (max: number) => Math.ceil(Math.max(max, refY) * 1.05)]} />
+                      <Tooltip formatter={(value: number) => [formatScore(value, drill), "Score"]} />
+                      {refLine && <ReferenceLine y={refLine.y} stroke="#13294B" strokeDasharray="6 4" strokeWidth={2} label={{ value: refLine.label, fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />}
                       <Line type="linear" dataKey="score" stroke="#4B9CD3" strokeWidth={3} dot={{ r: 3, fill: "#4B9CD3" }} activeDot={{ r: 6 }} />
                     </LineChart>
                   )}
@@ -266,17 +277,15 @@ function StatsBody({ data }: { data: StatsOut }) {
                       <TableCell className="tnum text-sm whitespace-nowrap">{prettyDate(a.date)}</TableCell>
                       <TableCell className="tnum font-bold whitespace-nowrap text-navy">
                         <span className="flex items-center gap-1.5">
-                          {formatScore(a.score, a.scoring_type, a.unit)}
+                          {formatScore(a.score, a)}
                           {a.is_pb && <PbBadge />}
                         </span>
                       </TableCell>
                       <TableCell>
-                        <BeatPill beat={a.beat} text={deltaText(a.score, a.benchmark, a.scoring_type)} />
+                        <BeatPill beat={a.beat} text={vsText(a)} />
                       </TableCell>
                       <TableCell className="max-w-56 truncate text-xs text-slate-ink">
-                        {a.scoring_type === "timed" && a.penalties != null
-                          ? `${a.seconds}s + ${a.penalties} pen. ${a.notes}`
-                          : a.notes || "—"}
+                        {a.notes || "—"}
                       </TableCell>
                     </TableRow>
                   ))}

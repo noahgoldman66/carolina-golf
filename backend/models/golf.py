@@ -5,9 +5,10 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 Team = Literal["Men's Team", "Women's Team"]
-Category = Literal["Putting", "Short Game/Wedges", "Full Swing/Range", "Pressure/Timed"]
-ScoringType = Literal["proximity", "timed", "points", "streak"]
+Category = Literal["Putting", "Full Swing", "Short Game"]
+ScoringType = Literal["numeric", "pass_fail", "time", "par"]
 Direction = Literal["lower", "higher"]
+GoalType = Literal["value", "pb", "pass"]
 PinStr = Field(pattern=r"^\d{4}$")
 
 
@@ -39,10 +40,15 @@ class DrillBase(BaseModel):
     category: Category
     scoring_type: ScoringType
     direction: Direction
-    unit: str
-    instructions: str
-    benchmark: float
-    max_points: Optional[int] = None
+    goal_type: GoalType = "value"
+    benchmark: float = 0
+    unit: str = ""
+    instructions: str = ""
+    timer_minutes: Optional[int] = None
+    tool: Optional[str] = None  # "line_test" | "thirty_for_ninety" | "record_time"
+    decimal: bool = False  # numeric drills: allow decimals + negatives (e.g. Strokes Gained)
+    step: float = 1
+    max_value: Optional[float] = None
 
 
 class Drill(DrillBase):
@@ -55,10 +61,14 @@ class DrillUpdate(BaseModel):
     category: Optional[Category] = None
     scoring_type: Optional[ScoringType] = None
     direction: Optional[Direction] = None
+    goal_type: Optional[GoalType] = None
+    benchmark: Optional[float] = None
     unit: Optional[str] = None
     instructions: Optional[str] = None
-    benchmark: Optional[float] = None
-    max_points: Optional[int] = None
+    timer_minutes: Optional[int] = None
+    decimal: Optional[bool] = None
+    step: Optional[float] = None
+    max_value: Optional[float] = None
     archived: Optional[bool] = None
 
 
@@ -75,10 +85,7 @@ class AttemptCreate(BaseModel):
     player_id: str
     pin: str
     drill_id: str
-    score: float  # proximity/points/streak value; for timed it is ignored and computed
-    seconds: Optional[float] = None
-    penalties: Optional[int] = None
-    attempts: Optional[int] = None
+    score: float  # pass_fail: 1 = pass, 0 = fail; time: seconds; par: signed strokes
     notes: str = ""
 
 
@@ -87,10 +94,8 @@ class Attempt(BaseModel):
     player_id: str
     drill_id: str
     score: float
-    seconds: Optional[float] = None
-    penalties: Optional[int] = None
-    attempts: Optional[int] = None
     passed: Optional[bool] = None
+    beat: bool = False
     notes: str = ""
     created_at: datetime
     date: str
@@ -103,10 +108,11 @@ class AttemptView(Attempt):
     category: str
     scoring_type: str
     direction: str
+    goal_type: str
     unit: str
     benchmark: float
-    beat: bool
     is_pb: bool = False
+    is_record: bool = False
 
 
 class StatsOut(BaseModel):
@@ -132,5 +138,65 @@ class LeaderRow(BaseModel):
     date: str
 
 
+class DrillContext(BaseModel):
+    pb: Optional[float] = None
+    record: Optional[float] = None
+
+
 class OkOut(BaseModel):
     ok: bool
+
+
+class TodayOut(BaseModel):
+    date: str
+
+
+class FavoritesOut(BaseModel):
+    drill_ids: list[str]
+
+
+class FavoriteToggle(PinCheck):
+    drill_id: str
+
+
+class PlanCreate(PinCheck):
+    drill_id: str
+    date: str
+
+
+class PlanUpdate(PinCheck):
+    completed: Optional[bool] = None
+    date: Optional[str] = None
+
+
+class CoachPlanCreate(BaseModel):
+    target: str  # player id, "Men's Team" or "Women's Team"
+    drill_id: str
+    date: str
+
+
+class PlanItem(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    player_id: str
+    drill_id: str
+    date: str
+    completed: bool = False
+    coach_assigned: bool = False
+
+
+class PlanItemView(PlanItem):
+    drill_name: str
+    category: str
+
+
+class CreatedOut(BaseModel):
+    created: int
+
+
+class Notification(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    player_id: str
+    message: str
+    drill_id: str
+    created_at: datetime
+    dismissed: bool = False

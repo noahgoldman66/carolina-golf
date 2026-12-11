@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import AppShell from "@/components/golf/AppShell";
 import Drills from "@/pages/Drills";
 import MyStats from "@/pages/MyStats";
+import Plan from "@/pages/Plan";
 import Leaderboards from "@/pages/Leaderboards";
 import Feed from "@/pages/Feed";
 import Coach from "@/pages/Coach";
@@ -12,6 +13,7 @@ export default function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route path="/" element={<Drills />} />
+        <Route path="/plan" element={<Plan />} />
         <Route path="/my-stats" element={<MyStats />} />
         <Route path="/leaderboards" element={<Leaderboards />} />
         <Route path="/feed" element={<Feed />} />

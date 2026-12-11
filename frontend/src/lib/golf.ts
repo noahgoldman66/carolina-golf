@@ -1,27 +1,64 @@
 import { useSyncExternalStore } from "react";
 import { formatDistanceToNowStrict, parseISO, format } from "date-fns";
-import type { Direction, ScoringType, Team } from "./types";
+import type { Direction, GoalType, ScoringType, Team } from "./types";
 
-// ---------- scoring-direction helpers ----------
-export const directionLabel = (d: Direction) => (d === "lower" ? "Lower is Better" : "Higher is Better");
-
-export function formatScore(score: number, type: ScoringType | string, unit: string): string {
-  if (type === "timed") {
-    const m = Math.floor(score / 60);
-    const s = Math.round(score % 60);
-    return `${m}:${String(s).padStart(2, "0")}`;
-  }
-  const n = Number.isInteger(score) ? String(score) : score.toFixed(1);
-  return `${n} ${unit}`;
+// ---------- tiny external stores ----------
+function createStore<T>(initial: () => T) {
+  let value: T | undefined;
+  const listeners = new Set<() => void>();
+  const get = () => (value === undefined ? (value = initial()) : value);
+  return {
+    get,
+    set(v: T) {
+      value = v;
+      listeners.forEach((l) => l());
+    },
+    use(): T {
+      return useSyncExternalStore(
+        (cb) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
+        get,
+        get,
+      );
+    },
+  };
 }
 
-/** Signed delta vs. benchmark, oriented so the sign is literal (score - benchmark). */
-export function deltaText(score: number, benchmark: number, type: ScoringType | string): string {
-  const diff = score - benchmark;
+// ---------- scoring helpers ----------
+type Scored = { scoring_type: ScoringType | string; unit: string };
+
+export const directionLabel = (d: Direction) => (d === "lower" ? "Lower is Better" : "Higher is Better");
+
+export const mmss = (secs: number) => {
+  const s = Math.max(0, Math.round(secs));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+export function formatScore(score: number, d: Scored): string {
+  if (d.scoring_type === "pass_fail") return score >= 1 ? "PASS" : "FAIL";
+  if (d.scoring_type === "time") return mmss(score);
+  if (d.scoring_type === "par") return score === 0 ? "E" : score > 0 ? `+${score}` : `${score}`;
+  const n = Number.isInteger(score) ? String(score) : score.toFixed(1);
+  return d.unit ? `${n} ${d.unit}` : n;
+}
+
+export function goalText(d: Scored & { goal_type: GoalType | string; benchmark: number }): string {
+  if (d.goal_type === "pb") return "Personal Best";
+  if (d.goal_type === "pass" || d.scoring_type === "pass_fail") return "Pass";
+  return formatScore(d.benchmark, d);
+}
+
+/** Text for the "vs. Goal" pill. */
+export function vsText(a: Scored & { goal_type: GoalType | string; benchmark: number; score: number; beat: boolean }): string {
+  if (a.goal_type === "pass" || a.scoring_type === "pass_fail") return a.beat ? "PASS" : "FAIL";
+  if (a.goal_type === "pb") return a.beat ? "Beat PB" : "No PB";
+  const diff = a.score - a.benchmark;
   if (diff === 0) return "±0";
   const sign = diff > 0 ? "+" : "−";
   const abs = Math.abs(diff);
-  const val = type === "timed" ? `${Math.round(abs)}s` : Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
+  const val = a.scoring_type === "time" ? mmss(abs) : Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
   return `${sign}${val}`;
 }
 
@@ -34,13 +71,6 @@ export function shortName(name: string): string {
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : name;
 }
 
-export const initials = (name: string) =>
-  name
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("");
-
 export const teamShort = (t: Team | string) => (t === "Men's Team" ? "Men's" : "Women's");
 
 // ---------- device-remembered player ----------
@@ -51,38 +81,47 @@ export interface DevicePlayer {
   pin: string;
 }
 
-const KEY = "cg-device-player";
-const listeners = new Set<() => void>();
-let cache: DevicePlayer | null | undefined;
-
-function read(): DevicePlayer | null {
-  if (cache !== undefined) return cache;
+const PLAYER_KEY = "cg-device-player";
+const playerStore = createStore<DevicePlayer | null>(() => {
   try {
-    const raw = localStorage.getItem(KEY);
-    cache = raw ? (JSON.parse(raw) as DevicePlayer) : null;
+    const raw = localStorage.getItem(PLAYER_KEY);
+    return raw ? (JSON.parse(raw) as DevicePlayer) : null;
   } catch {
-    cache = null;
+    return null;
   }
-  return cache;
-}
-
+});
 export function setDevicePlayer(p: DevicePlayer | null) {
-  cache = p;
-  if (p) localStorage.setItem(KEY, JSON.stringify(p));
-  else localStorage.removeItem(KEY);
-  listeners.forEach((l) => l());
+  if (p) localStorage.setItem(PLAYER_KEY, JSON.stringify(p));
+  else localStorage.removeItem(PLAYER_KEY);
+  playerStore.set(p);
+}
+export const useDevicePlayer = () => playerStore.use();
+
+// ---------- sound / voice mute ----------
+const MUTE_KEY = "cg-muted";
+const muteStore = createStore<boolean>(() => localStorage.getItem(MUTE_KEY) === "1");
+export const isMuted = () => muteStore.get();
+export const useMuted = () => muteStore.use();
+export function setMuted(m: boolean) {
+  localStorage.setItem(MUTE_KEY, m ? "1" : "0");
+  muteStore.set(m);
 }
 
-export function useDevicePlayer(): DevicePlayer | null {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
-    read,
-    () => null,
-  );
+// ---------- celebrations ----------
+export interface Celebration {
+  id: number;
+  banner: string;
+  sub?: string;
 }
+const celebrateStore = createStore<Celebration | null>(() => null);
+export const useCelebration = () => celebrateStore.use();
+export const celebrate = (banner: string, sub?: string) => celebrateStore.set({ id: Date.now(), banner, sub });
+export const clearCelebration = () => celebrateStore.set(null);
+
+// ---------- login dialog request ----------
+const loginStore = createStore<boolean>(() => false);
+export const useLoginOpen = () => loginStore.use();
+export const openLogin = (open = true) => loginStore.set(open);
 
 // ---------- coach session ----------
 const COACH_KEY = "cg-coach-pin";

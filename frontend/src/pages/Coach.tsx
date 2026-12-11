@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Download, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarPlus, Download, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,11 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
-import { formatScore, getCoachPin, setCoachPin } from "@/lib/golf";
+import { formatScore, getCoachPin, goalText, setCoachPin } from "@/lib/golf";
 import {
-  CATEGORIES, SCORING_TYPES, TEAMS,
-  type Category, type Direction, type Drill, type DrillBase, type DrillUpdate, type OkOut, type PlayerCoach,
-  type PlayerCreate, type PlayerUpdate, type ScoringType, type Team,
+  CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
+  type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DrillUpdate, type GoalType, type OkOut,
+  type PlayerCoach, type PlayerCreate, type PlayerUpdate, type ScoringType, type Team, type TodayOut,
 } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { DirectionBadge, TeamBadge } from "@/components/golf/Badges";
@@ -36,13 +36,15 @@ export default function Coach() {
         </Button>
       </PageHeading>
       <Tabs defaultValue="drills">
-        <TabsList className="mb-4 grid h-12 w-full grid-cols-3 bg-ice-2">
+        <TabsList className="mb-4 grid h-12 w-full grid-cols-4 bg-ice-2">
           <TabsTrigger value="drills" data-testid="coach-tab-drills" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Drills</TabsTrigger>
           <TabsTrigger value="roster" data-testid="coach-tab-roster" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Roster</TabsTrigger>
+          <TabsTrigger value="plans" data-testid="coach-tab-plans" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Plans</TabsTrigger>
           <TabsTrigger value="export" data-testid="coach-tab-export" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Export</TabsTrigger>
         </TabsList>
         <TabsContent value="drills"><DrillAdmin pin={pin} /></TabsContent>
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
+        <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="export"><ExportPanel pin={pin} /></TabsContent>
       </Tabs>
     </div>
@@ -80,17 +82,29 @@ function CoachLock({ onUnlock }: { onUnlock: (p: string) => void }) {
 
 // ---------------- Drills ----------------
 const emptyDrill: DrillBase = {
-  name: "", category: "Putting", scoring_type: "proximity", direction: "lower", unit: "ft",
-  instructions: "", benchmark: 10, max_points: null,
+  name: "", category: "Putting", scoring_type: "numeric", direction: "higher", goal_type: "value", benchmark: 0,
+  unit: "", instructions: "", timer_minutes: null, tool: null, decimal: false, step: 1, max_value: null,
+};
+
+const parseBench = (s: string, type: ScoringType) => {
+  if (type === "time") {
+    const [m, sec] = s.split(":");
+    return (parseInt(m) || 0) * 60 + (parseInt(sec) || 0);
+  }
+  return parseFloat(s);
 };
 
 function DrillForm({ initial, onSave, saving, submitLabel }: {
   initial: DrillBase; onSave: (d: DrillBase) => void; saving: boolean; submitLabel: string;
 }) {
   const [f, setF] = useState<DrillBase>(initial);
-  const [bench, setBench] = useState(String(initial.benchmark));
-  const [maxPts, setMaxPts] = useState(initial.max_points ? String(initial.max_points) : "");
+  const [bench, setBench] = useState(
+    initial.scoring_type === "time" ? formatScore(initial.benchmark, initial) : String(initial.benchmark),
+  );
+  const [timer, setTimer] = useState(initial.timer_minutes ? String(initial.timer_minutes) : "");
   const set = <K extends keyof DrillBase>(k: K, v: DrillBase[K]) => setF((s) => ({ ...s, [k]: v }));
+  const passFail = f.scoring_type === "pass_fail";
+  const goal: GoalType = passFail ? "pass" : f.goal_type === "pass" ? "value" : f.goal_type;
 
   return (
     <form
@@ -98,10 +112,18 @@ function DrillForm({ initial, onSave, saving, submitLabel }: {
       data-testid="drill-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const b = parseFloat(bench);
         if (f.name.trim().length < 2) return toast.error("Drill name is required");
-        if (Number.isNaN(b)) return toast.error("Benchmark must be a number");
-        onSave({ ...f, name: f.name.trim(), benchmark: b, max_points: maxPts ? parseInt(maxPts) : null });
+        const b = goal === "value" ? parseBench(bench, f.scoring_type) : passFail ? 1 : 0;
+        if (Number.isNaN(b)) return toast.error("Goal must be a number (MM:SS for time drills)");
+        onSave({
+          ...f,
+          name: f.name.trim(),
+          goal_type: goal,
+          benchmark: b,
+          direction: passFail ? "higher" : f.direction,
+          timer_minutes: timer ? parseInt(timer) : null,
+          step: f.decimal ? 0.1 : f.step || 1,
+        });
       }}
     >
       <div className="space-y-1.5">
@@ -124,39 +146,58 @@ function DrillForm({ initial, onSave, saving, submitLabel }: {
           </Select>
         </div>
       </div>
-      <div className="space-y-1.5">
-        <Label className="font-bold text-navy">Scoring Direction</Label>
-        <div className="grid grid-cols-2 gap-2">
-          {(["lower", "higher"] as Direction[]).map((d) => (
-            <button
-              key={d}
-              type="button"
-              data-testid={`drill-direction-${d}`}
-              onClick={() => set("direction", d)}
-              className={`h-12 rounded-xl border-2 text-sm font-extrabold transition-colors duration-150 ${f.direction === d ? "border-carolina bg-carolina text-white" : "border-hair bg-white text-navy"}`}
-            >
-              {d === "lower" ? "↓ Lower is Better" : "↑ Higher is Better"}
-            </button>
-          ))}
+      {!passFail && (
+        <div className="space-y-1.5">
+          <Label className="font-bold text-navy">Scoring Direction</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {(["lower", "higher"] as Direction[]).map((d) => (
+              <button key={d} type="button" data-testid={`drill-direction-${d}`} onClick={() => set("direction", d)}
+                className={`h-12 rounded-xl border-2 text-sm font-extrabold transition-colors duration-150 ${f.direction === d ? "border-carolina bg-carolina text-white" : "border-hair bg-white text-navy"}`}>
+                {d === "lower" ? "↓ Lower is Better" : "↑ Higher is Better"}
+              </button>
+            ))}
+          </div>
         </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="font-bold text-navy">Goal Type</Label>
+          <Select value={goal} onValueChange={(v: string) => set("goal_type", v as GoalType)} disabled={passFail}>
+            <SelectTrigger data-testid="drill-goal-type-select" className="h-12 w-full bg-white"><SelectValue>{(v) => GOAL_TYPES[v as GoalType]}</SelectValue></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="value">{GOAL_TYPES.value}</SelectItem>
+              <SelectItem value="pb">{GOAL_TYPES.pb}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {goal === "value" && (
+          <div className="space-y-1.5">
+            <Label className="font-bold text-navy">Goal / Benchmark</Label>
+            <Input data-testid="drill-benchmark-input" value={bench} onChange={(e) => setBench(e.target.value)}
+              placeholder={f.scoring_type === "time" ? "MM:SS" : "e.g. 12"} className="h-12 bg-white" />
+          </div>
+        )}
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-1.5">
-          <Label className="font-bold text-navy">Goal / Benchmark</Label>
-          <Input data-testid="drill-benchmark-input" inputMode="decimal" value={bench} onChange={(e) => setBench(e.target.value)} className="h-12 bg-white" />
-        </div>
-        <div className="space-y-1.5">
           <Label className="font-bold text-navy">Unit</Label>
-          <Input data-testid="drill-unit-input" value={f.unit} onChange={(e) => set("unit", e.target.value)} placeholder="ft, pts, sec" className="h-12 bg-white" />
+          <Input data-testid="drill-unit-input" value={f.unit} onChange={(e) => set("unit", e.target.value)} placeholder="ft, putts" className="h-12 bg-white" />
         </div>
         <div className="space-y-1.5">
-          <Label className="font-bold text-navy">Max Pts</Label>
-          <Input data-testid="drill-maxpoints-input" inputMode="numeric" value={maxPts} onChange={(e) => setMaxPts(e.target.value.replace(/\D/g, ""))} placeholder="opt." className="h-12 bg-white" />
+          <Label className="font-bold text-navy">Timer (min)</Label>
+          <Input data-testid="drill-timer-input" inputMode="numeric" value={timer} onChange={(e) => setTimer(e.target.value.replace(/\D/g, ""))} placeholder="none" className="h-12 bg-white" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="font-bold text-navy">Decimals</Label>
+          <button type="button" data-testid="drill-decimal-toggle" onClick={() => set("decimal", !f.decimal)}
+            className={`h-12 w-full rounded-xl border-2 text-sm font-bold ${f.decimal ? "border-carolina bg-carolina text-white" : "border-hair bg-white text-navy"}`}>
+            {f.decimal ? "On" : "Off"}
+          </button>
         </div>
       </div>
       <div className="space-y-1.5">
         <Label className="font-bold text-navy">Instructions</Label>
-        <Textarea data-testid="drill-instructions-input" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} className="min-h-20 bg-white" />
+        <Textarea data-testid="drill-instructions-input" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} className="min-h-24 bg-white" />
       </div>
       <Button type="submit" data-testid="drill-save-button" disabled={saving} className="h-12 w-full rounded-xl bg-carolina font-extrabold text-white hover:bg-[#3a8bc2]">
         {saving ? "Saving…" : submitLabel}
@@ -196,7 +237,7 @@ function DrillAdmin({ pin }: { pin: string }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-bold text-navy">{d.name} {d.archived && <span className="text-xs text-lose">(archived)</span>}</p>
-                <p className="text-xs text-slate-ink">{d.category} · {SCORING_TYPES[d.scoring_type]} · Goal {formatScore(d.benchmark, d.scoring_type, d.unit)}</p>
+                <p className="text-xs text-slate-ink">{d.category} · {SCORING_TYPES[d.scoring_type]} · Goal {goalText(d)}{d.timer_minutes ? ` · ${d.timer_minutes} min timer` : ""}</p>
               </div>
               <DirectionBadge direction={d.direction} className="px-2 py-0.5 text-[10px]" />
             </div>
@@ -372,6 +413,59 @@ function ExportPanel({ pin }: { pin: string }) {
       >
         <Download className="size-5" /> Export All Data (CSV)
       </a>
+    </div>
+  );
+}
+
+// ---------------- Plans ----------------
+function PlanAssign({ pin }: { pin: string }) {
+  const roster = useQuery({ queryKey: ["coach-players", pin], queryFn: () => apiGet<PlayerCoach[]>(`/coach/players?coach_pin=${pin}`) });
+  const drills = useQuery({ queryKey: ["drills"], queryFn: () => apiGet<Drill[]>("/drills") });
+  const today = useQuery({ queryKey: ["today"], queryFn: () => apiGet<TodayOut>("/today") });
+  const [target, setTarget] = useState<string>("Men's Team");
+  const [drillId, setDrillId] = useState("");
+  const [date, setDate] = useState("");
+  const day = date || today.data?.date || "";
+  const players = roster.data ?? [];
+  const targetLabel = (v: string) => (TEAMS.includes(v as Team) ? `Entire ${v}` : players.find((p) => p.id === v)?.name ?? v);
+
+  const assign = useMutation({
+    mutationFn: () => apiPost<CreatedOut>(`/coach/plans?coach_pin=${pin}`, { target, drill_id: drillId, date: day }),
+    onSuccess: (r) => toast.success(`Assigned to ${r.created} player${r.created === 1 ? "" : "s"}`),
+    onError: () => toast.error("Could not assign drill"),
+  });
+
+  return (
+    <div className="argyle-corner space-y-3 rounded-2xl border bg-white p-4" data-testid="plan-assign-panel">
+      <p className="text-lg font-extrabold text-navy">Assign Weekly Practice Plan</p>
+      <p className="text-sm text-slate-ink">Push a required drill onto a player's or a whole squad's calendar. It shows with a "Coach Assigned" badge.</p>
+      <div className="space-y-1.5">
+        <Label className="font-bold text-navy">Assign To</Label>
+        <Select value={target} onValueChange={(v: string) => setTarget(v)}>
+          <SelectTrigger data-testid="plan-target-select" className="h-12 w-full bg-white"><SelectValue>{(v) => targetLabel(String(v))}</SelectValue></SelectTrigger>
+          <SelectContent>
+            {TEAMS.map((t) => <SelectItem key={t} value={t}>Entire {t}</SelectItem>)}
+            {players.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} · {p.team}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="font-bold text-navy">Drill</Label>
+        <Select value={drillId} onValueChange={(v: string) => setDrillId(v)}>
+          <SelectTrigger data-testid="plan-assign-drill-select" className="h-12 w-full bg-white">
+            <SelectValue placeholder="Choose a drill">{(v) => (drills.data ?? []).find((d) => d.id === v)?.name ?? "Choose a drill"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>{(drills.data ?? []).map((d) => <SelectItem key={d.id} value={d.id}>{d.name} · {d.category}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="font-bold text-navy">Day</Label>
+        <Input data-testid="plan-assign-date-input" type="date" value={day} onChange={(e) => setDate(e.target.value)} className="h-12 bg-white" />
+      </div>
+      <Button data-testid="plan-assign-button" disabled={!drillId || !day || assign.isPending} onClick={() => assign.mutate()}
+        className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white hover:bg-[#3a8bc2]">
+        <CalendarPlus className="size-5" /> Assign Drill
+      </Button>
     </div>
   );
 }

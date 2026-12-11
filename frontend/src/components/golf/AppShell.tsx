@@ -1,67 +1,170 @@
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { BarChart3, ClipboardList, Rss, ShieldCheck, Trophy, UserRound } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { BarChart3, Bell, CalendarDays, ClipboardList, Rss, ShieldCheck, Trophy, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { setDevicePlayer, shortName, useDevicePlayer } from "@/lib/golf";
+import { openLogin, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
+import type { Notification as AppNotification, OkOut, Player } from "@/lib/types";
+import { PinInput, PlayerPicker } from "./PlayerPicker";
+import Fireworks from "./Fireworks";
 
 const TABS = [
   { to: "/", label: "Drills", icon: ClipboardList, id: "drills" },
+  { to: "/plan", label: "Plan", icon: CalendarDays, id: "plan" },
   { to: "/my-stats", label: "My Stats", icon: BarChart3, id: "my-stats" },
   { to: "/leaderboards", label: "Leaders", icon: Trophy, id: "leaderboards" },
-  { to: "/feed", label: "Team Feed", icon: Rss, id: "feed" },
+  { to: "/feed", label: "Feed", icon: Rss, id: "feed" },
   { to: "/coach", label: "Coach", icon: ShieldCheck, id: "coach" },
 ];
 
+function useNotifications() {
+  const me = useDevicePlayer();
+  const qc = useQueryClient();
+  const seen = useRef<Set<string> | null>(null);
+  const q = useQuery({
+    queryKey: ["notifications", me?.id],
+    queryFn: () => apiGet<AppNotification[]>(`/notifications/${me!.id}`),
+    enabled: !!me,
+    refetchInterval: 6000,
+  });
+  const items = q.isError ? [] : q.data ?? [];
+
+  useEffect(() => {
+    if (!q.data) return;
+    if (seen.current === null) {
+      seen.current = new Set(q.data.map((n) => n.id));
+      return;
+    }
+    for (const n of q.data) {
+      if (seen.current.has(n.id)) continue;
+      seen.current.add(n.id);
+      toast.warning("You've Been Passed!", { description: n.message });
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification("You've Been Passed! — Carolina Golf", { body: n.message, icon: "/apple-touch-icon.png" });
+        } catch {
+          /* some mobile browsers only allow notifications from a service worker */
+        }
+      }
+    }
+  }, [q.data]);
+  useEffect(() => {
+    seen.current = null;
+  }, [me?.id]);
+
+  const dismiss = useMutation({
+    mutationFn: (id: string) => apiPost<OkOut>(`/notifications/${id}/dismiss`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  return { items, dismiss: (id: string) => dismiss.mutate(id) };
+}
+
 export default function AppShell() {
   const me = useDevicePlayer();
+  const muted = useMuted();
+  const { items, dismiss } = useNotifications();
+  const latest = items[0];
+
   return (
-    <div className="min-h-dvh bg-ice">
-      <header className="sticky top-0 z-40 text-white shadow-[0_2px_0_rgba(19,41,75,0.08)]">
+    <div className="min-h-dvh overflow-x-hidden bg-ice">
+      <header className="sticky top-0 z-40 text-white">
         <div className="bg-navy">
-          <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-            <div className="flex size-10 shrink-0 rotate-45 items-center justify-center rounded-md bg-carolina">
-              <span className="-rotate-45 text-sm font-extrabold">CG</span>
+          <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+            <div className="flex size-9 shrink-0 rotate-45 items-center justify-center rounded-md bg-carolina sm:size-10">
+              <span className="-rotate-45 text-xs font-extrabold sm:text-sm">CG</span>
             </div>
-            <div className="min-w-0 flex-1">
-              <h1 data-testid="app-title" className="text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">
-                Carolina Golf
-              </h1>
-              <p className="text-[11px] font-medium tracking-wider text-carolina uppercase">Performance Practice</p>
+            <div className="min-w-0 flex-1 pl-1">
+              <h1 data-testid="app-title" className="truncate text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
+              <p className="truncate text-[10px] font-medium tracking-wider text-carolina uppercase sm:text-[11px]">Performance Practice</p>
             </div>
-            {me ? (
-              <div className="flex flex-col items-end" data-testid="header-active-player">
-                <span className="flex items-center gap-1.5 text-sm font-semibold">
-                  <UserRound className="size-4 text-carolina" />
-                  {shortName(me.name)}
-                </span>
-                <button
-                  type="button"
-                  data-testid="header-switch-player-link"
-                  onClick={() => setDevicePlayer(null)}
-                  className="text-xs text-carolina underline-offset-2 hover:underline"
+            <button
+              type="button"
+              data-testid="sound-mute-toggle"
+              aria-label={muted ? "Unmute sound and voice" : "Mute sound and voice"}
+              onClick={() => {
+                setMuted(!muted);
+                if (muted === false) window.speechSynthesis?.cancel();
+              }}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors duration-150 hover:bg-white/20"
+            >
+              {muted ? <VolumeX className="size-5 text-white/70" /> : <Volume2 className="size-5 text-carolina" />}
+            </button>
+            {me && (
+              <Popover>
+                <PopoverTrigger
+                  data-testid="notifications-bell"
+                  className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
                 >
+                  <Bell className="size-5" />
+                  {items.length > 0 && (
+                    <span data-testid="notifications-badge" className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-[#DC2626] text-[10px] font-extrabold">
+                      {items.length}
+                    </span>
+                  )}
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] p-0">
+                  <div className="border-b px-3 py-2 text-sm font-extrabold text-navy">Alerts</div>
+                  {items.length === 0 && <p className="p-3 text-sm text-slate-ink">No new alerts — you're holding your spots.</p>}
+                  {items.map((n) => (
+                    <div key={n.id} className="flex gap-2 border-b px-3 py-2 last:border-b-0" data-testid="notification-item">
+                      <p className="flex-1 text-sm text-navy">
+                        {n.message}
+                        <span className="block text-[11px] text-slate-ink">{timeAgo(n.created_at)}</span>
+                      </p>
+                      <button type="button" onClick={() => dismiss(n.id)} aria-label="Dismiss" className="text-slate-ink hover:text-navy">
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  ))}
+                </PopoverContent>
+              </Popover>
+            )}
+            {me ? (
+              <div className="flex shrink-0 flex-col items-end" data-testid="header-active-player">
+                <span className="flex max-w-24 items-center gap-1 truncate text-sm font-semibold sm:max-w-none">
+                  <UserRound className="size-4 shrink-0 text-carolina" />
+                  <span className="truncate">{shortName(me.name)}</span>
+                </span>
+                <button type="button" data-testid="header-switch-player-link" onClick={() => setDevicePlayer(null)} className="text-xs text-carolina underline-offset-2 hover:underline">
                   Switch Player
                 </button>
               </div>
             ) : (
-              <span className="text-xs text-white/60" data-testid="header-no-player">
-                No player saved
-              </span>
+              <button type="button" data-testid="header-select-player-button" onClick={() => openLogin()} className="h-10 shrink-0 rounded-full bg-carolina px-3 text-xs font-bold">
+                Select Player
+              </button>
             )}
           </div>
         </div>
         <div className="argyle-strip" />
+        {latest && (
+          <div data-testid="dethrone-banner" className="animate-rise-in border-b-2 border-[#DC2626] bg-[#FEF2F2] text-navy">
+            <div className="mx-auto flex max-w-5xl items-start gap-2 px-4 py-2.5">
+              <Trophy className="mt-0.5 size-5 shrink-0 text-[#DC2626]" />
+              <p className="flex-1 text-sm">
+                <b className="text-[#DC2626]">You've Been Passed!</b> {latest.message}
+              </p>
+              <button type="button" data-testid="dethrone-banner-dismiss" onClick={() => dismiss(latest.id)} aria-label="Dismiss alert" className="rounded-full p-1 hover:bg-white">
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pt-5 pb-32">
         <Outlet />
       </main>
 
-      <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-carolina bg-navy pb-[env(safe-area-inset-bottom)]"
-        data-testid="bottom-nav"
-      >
-        <div className="mx-auto grid max-w-5xl grid-cols-5">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-carolina bg-navy pb-[env(safe-area-inset-bottom)]" data-testid="bottom-nav">
+        <div className="mx-auto grid max-w-5xl grid-cols-6">
           {TABS.map(({ to, label, icon: Icon, id }) => (
             <NavLink
               key={to}
@@ -70,7 +173,7 @@ export default function AppShell() {
               data-testid={`nav-tab-${id}`}
               className={({ isActive }) =>
                 cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-150",
+                  "flex min-h-16 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors duration-150 sm:text-xs",
                   isActive ? "bg-carolina text-white" : "text-white/70 hover:text-white",
                 )
               }
@@ -81,7 +184,63 @@ export default function AppShell() {
           ))}
         </div>
       </nav>
+      <LoginDialog />
+      <Fireworks />
       <Toaster richColors offset={{ bottom: 96 }} mobileOffset={{ bottom: 96 }} />
+    </div>
+  );
+}
+
+function LoginDialog() {
+  const open = useLoginOpen();
+  return (
+    <Dialog open={open} onOpenChange={(o) => openLogin(o)}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-md" data-testid="player-login-modal">
+        <DialogHeader>
+          <DialogTitle className="text-navy">Select Your Player</DialogTitle>
+          <DialogDescription>Enter your 4-digit PIN once — this phone will remember you.</DialogDescription>
+        </DialogHeader>
+        {open && <PlayerLoginForm onDone={() => openLogin(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PlayerLoginForm({ onDone }: { onDone?: () => void }) {
+  const [picked, setPicked] = useState<Player | null>(null);
+  const [pin, setPin] = useState("");
+  const verify = useMutation({
+    mutationFn: () => apiPost<Player>("/auth/verify", { player_id: picked!.id, pin }),
+    onSuccess: (p) => {
+      setDevicePlayer({ id: p.id, name: p.name, team: p.team, pin });
+      toast.success(`Welcome, ${p.name.split(" ")[0]}!`);
+      if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
+      onDone?.();
+    },
+    onError: (e) => toast.error(e instanceof ApiError && e.status === 401 ? "Incorrect PIN" : "Could not sign in"),
+  });
+  return (
+    <div className="space-y-4" data-testid="player-login-form">
+      {picked ? (
+        <div className="flex items-center justify-between rounded-xl border-2 border-carolina bg-[#EBF4FA] p-3">
+          <span className="font-bold text-navy">{picked.name}</span>
+          <button type="button" className="text-sm font-semibold text-[#1e5f8e] underline" onClick={() => setPicked(null)}>Change</button>
+        </div>
+      ) : (
+        <PlayerPicker value="" onChange={setPicked} />
+      )}
+      <div className="space-y-1.5">
+        <Label className="font-bold text-navy">4-Digit PIN</Label>
+        <PinInput value={pin} onChange={setPin} testId="login-pin-input" />
+      </div>
+      <Button
+        data-testid="login-submit-button"
+        disabled={!picked || pin.length !== 4 || verify.isPending}
+        onClick={() => verify.mutate()}
+        className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white hover:bg-[#3a8bc2]"
+      >
+        Remember Me on This Device
+      </Button>
     </div>
   );
 }
@@ -89,7 +248,7 @@ export default function AppShell() {
 export function PageHeading({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
+      <div className="min-w-0">
         <h2 className="text-2xl font-extrabold tracking-tight text-navy">{title}</h2>
         {sub && <p className="text-sm text-slate-ink">{sub}</p>}
       </div>

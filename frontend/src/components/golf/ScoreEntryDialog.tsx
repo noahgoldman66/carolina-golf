@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Minus, Plus, Target, UserRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -7,57 +7,47 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError, apiPost } from "@/lib/api";
+import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatScore, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
-import type { AttemptCreate, AttemptView, Drill, Player } from "@/lib/types";
+import { celebrate, formatScore, goalText, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
+import { airHorn, cheer, primeAudio } from "@/lib/sound";
+import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/lib/types";
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
 import { PinInput, PlayerPicker } from "./PlayerPicker";
+import CountdownTimer from "./CountdownTimer";
+import { LineTestTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
+import { StarButton } from "./Favorites";
 
 function Stepper({
-  value,
-  onChange,
-  step = 1,
-  min = 0,
-  max,
-  testId,
-  suffix,
-  decimals = false,
+  value, onChange, step = 1, min = 0, max, testId, suffix, decimals = false,
 }: {
-  value: string;
-  onChange: (v: string) => void;
-  step?: number;
-  min?: number;
-  max?: number;
-  testId: string;
-  suffix?: string;
-  decimals?: boolean;
+  value: string; onChange: (v: string) => void; step?: number; min?: number; max?: number;
+  testId: string; suffix?: string; decimals?: boolean;
 }) {
   const num = parseFloat(value) || 0;
   const clamp = (n: number) => {
     let v = Math.max(min, n);
-    if (max !== undefined) v = Math.min(max, v);
+    if (max !== undefined && max !== null) v = Math.min(max, v);
     return decimals ? String(Math.round(v * 10) / 10) : String(Math.round(v));
   };
-  const btn =
-    "flex size-14 shrink-0 items-center justify-center rounded-xl bg-navy text-white transition-transform duration-100 active:scale-95";
+  const allowNeg = min < 0;
+  const pattern = decimals ? (allowNeg ? /[^\d.-]/g : /[^\d.]/g) : allowNeg ? /[^\d-]/g : /\D/g;
+  const btn = "flex size-14 shrink-0 items-center justify-center rounded-xl bg-navy text-white transition-transform duration-100 active:scale-95";
   return (
     <div className="flex items-center gap-2">
       <button type="button" data-testid={`${testId}-decrement`} className={btn} onClick={() => onChange(clamp(num - step))}>
         <Minus className="size-6" strokeWidth={3} />
       </button>
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <Input
           data-testid={testId}
           inputMode={decimals ? "decimal" : "numeric"}
           value={value}
-          onChange={(e) => onChange(e.target.value.replace(decimals ? /[^\d.]/g : /\D/g, ""))}
+          onChange={(e) => onChange(e.target.value.replace(pattern, ""))}
           className="tnum h-14 bg-white text-center text-2xl font-extrabold text-navy"
         />
         {suffix && (
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-slate-ink">
-            {suffix}
-          </span>
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-slate-ink">{suffix}</span>
         )}
       </div>
       <button type="button" data-testid={`${testId}-increment`} className={btn} onClick={() => onChange(clamp(num + step))}>
@@ -68,18 +58,16 @@ function Stepper({
 }
 
 function defaultScore(d: Drill) {
-  if (d.scoring_type === "points") return String(Math.round(d.benchmark));
-  if (d.scoring_type === "streak") return "10";
-  return String(d.benchmark);
+  if (d.tool) return "";
+  if (d.scoring_type === "par") return "0";
+  if (d.goal_type === "value") return String(d.benchmark);
+  return "";
 }
 
 export default function ScoreEntryDialog({ drill, onClose }: { drill: Drill | null; onClose: () => void }) {
   return (
     <Dialog open={!!drill} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        data-testid="score-entry-modal"
-        className="max-h-[92dvh] overflow-y-auto rounded-2xl p-0 sm:max-w-lg"
-      >
+      <DialogContent data-testid="score-entry-modal" className="max-h-[92dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-0 sm:max-w-lg">
         {drill && <ScoreForm key={drill.id} drill={drill} onClose={onClose} />}
       </DialogContent>
     </Dialog>
@@ -93,28 +81,38 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const [pin, setPin] = useState("");
   const [remember, setRemember] = useState(true);
   const [score, setScore] = useState(defaultScore(drill));
-  const [seconds, setSeconds] = useState(String(drill.benchmark));
-  const [penalties, setPenalties] = useState("0");
-  const [tries, setTries] = useState("20");
-  const [passed, setPassed] = useState(false);
+  const [mm, setMm] = useState("");
+  const [ss, setSs] = useState("");
+  const [passed, setPassed] = useState<boolean | null>(null);
   const [notes, setNotes] = useState("");
 
   const usingSaved = !!me && !picked;
   const playerId = usingSaved ? me.id : picked?.id ?? "";
   const effectivePin = usingSaved ? me.pin : pin;
 
+  const ctx = useQuery({
+    queryKey: ["drill-context", drill.id, playerId],
+    queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
+    enabled: !!drill.tool && !!playerId,
+  });
+  const onTrackerTotal = useCallback((t: number) => {
+    if (t > 0) setScore(String(t));
+  }, []);
+
   const submit = useMutation({
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
-      if (!usingSaved && remember && picked) {
-        setDevicePlayer({ id: picked.id, name: picked.name, team: picked.team, pin });
+      if (!usingSaved && remember && picked) setDevicePlayer({ id: picked.id, name: picked.name, team: picked.team, pin });
+      ["feed", "leaderboard", "stats", "plans", "drill-context"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      const s = formatScore(res.score, res);
+      if (res.is_record) {
+        celebrate("NEW #1 LEADERBOARD RECORD!", `${s} on ${res.drill_name}`);
+        airHorn();
+        cheer();
+      } else if (res.is_pb) {
+        celebrate("NEW PERSONAL BEST!", `${s} on ${res.drill_name}`);
       }
-      qc.invalidateQueries({ queryKey: ["feed"] });
-      qc.invalidateQueries({ queryKey: ["leaderboard"] });
-      qc.invalidateQueries({ queryKey: ["stats"] });
-      const s = formatScore(res.score, res.scoring_type, res.unit);
-      if (res.is_pb) toast.success(`New Personal Best! ${s} on ${res.drill_name}`);
-      else toast.success(`Score logged: ${s}${res.beat ? " · Beat the benchmark!" : ""}`);
+      toast.success(`Score logged: ${s}${res.beat ? " · Goal beaten!" : ""}`);
       onClose();
     },
     onError: (e) => {
@@ -126,73 +124,71 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   });
 
   const handleSubmit = () => {
+    primeAudio(); // unlock Web Audio on this tap so record air horns can play after the response
     if (!playerId) return toast.error("Select your name first");
     if (effectivePin.length !== 4) return toast.error("Enter your 4-digit PIN");
-    const body: AttemptCreate = { player_id: playerId, pin: effectivePin, drill_id: drill.id, score: 0, notes };
-    if (drill.scoring_type === "timed") {
-      const sec = parseFloat(seconds);
-      if (!(sec > 0)) return toast.error("Enter your time in seconds");
-      body.seconds = sec;
-      body.penalties = parseInt(penalties) || 0;
-    } else if (drill.scoring_type === "streak") {
-      const st = parseInt(score);
-      if (!(st >= 0)) return toast.error("Enter your best streak");
-      body.score = st;
-      body.attempts = parseInt(tries) || null;
-      body.notes = notes || `${passed ? "PASS" : "FAIL"} · best streak ${st} in ${tries} putts`;
+    let value: number;
+    if (drill.scoring_type === "pass_fail") {
+      if (passed === null) return toast.error("Choose PASS or FAIL");
+      value = passed ? 1 : 0;
+    } else if (drill.scoring_type === "time") {
+      const m = parseInt(mm || "0");
+      const sec = parseInt(ss || "0");
+      if (sec > 59) return toast.error("Seconds must be 0–59");
+      value = m * 60 + sec;
+      if (value <= 0) return toast.error("Enter your time (MM:SS)");
     } else {
-      const v = parseFloat(score);
-      if (Number.isNaN(v)) return toast.error("Enter a score");
-      body.score = v;
+      value = parseFloat(score);
+      if (Number.isNaN(value)) return toast.error("Enter a score");
     }
-    submit.mutate(body);
+    submit.mutate({ player_id: playerId, pin: effectivePin, drill_id: drill.id, score: value, notes });
   };
 
-  const timedTotal = (parseFloat(seconds) || 0) + 30 * (parseInt(penalties) || 0);
+  const recordElapsed = (secs: number) => {
+    setMm(String(Math.floor(secs / 60)));
+    setSs(String(secs % 60).padStart(2, "0"));
+    toast.success("Completion time captured");
+  };
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
         <DialogHeader className="text-left">
-          <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">{drill.category}</p>
-          <DialogTitle data-testid="score-modal-drill-name" className="text-xl font-extrabold text-white">
-            {drill.name}
-          </DialogTitle>
+          <div className="flex items-start justify-between gap-3 pr-8">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">{drill.category}</p>
+              <DialogTitle data-testid="score-modal-drill-name" className="text-xl font-extrabold text-white">{drill.name}</DialogTitle>
+            </div>
+            <StarButton drillId={drill.id} light />
+          </div>
           <DialogDescription className="sr-only">Log a score for {drill.name}</DialogDescription>
         </DialogHeader>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <DirectionBadge direction={drill.direction} className="bg-white text-navy" />
-          <span
-            data-testid="score-modal-benchmark"
-            className="tnum inline-flex items-center gap-1 rounded-full bg-carolina px-2.5 py-1 text-xs font-bold"
-          >
-            <Target className="size-3.5" /> Goal: {formatScore(drill.benchmark, drill.scoring_type, drill.unit)}
+          <span data-testid="score-modal-benchmark" className="tnum inline-flex items-center gap-1 rounded-full bg-carolina px-2.5 py-1 text-xs font-bold">
+            <Target className="size-3.5" /> Goal: {goalText(drill)}
           </span>
         </div>
       </div>
       <div className="argyle-strip" />
 
       <div className="space-y-5 p-5">
-        <p data-testid="score-modal-rules" className="rounded-xl border bg-ice p-3 text-sm leading-relaxed text-navy">
-          {drill.instructions}
-        </p>
+        {drill.timer_minutes ? (
+          <CountdownTimer minutes={drill.timer_minutes} onRecordElapsed={drill.tool === "record_time" ? recordElapsed : undefined} />
+        ) : null}
 
-        {/* Player */}
+        <p data-testid="score-modal-rules" className="rounded-xl border bg-ice p-3 text-sm leading-relaxed text-navy">{drill.instructions}</p>
+
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
             <div className="flex items-center gap-3 rounded-xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="saved-player-card">
               <Avatar name={me.name} />
-              <div className="flex-1">
-                <p className="font-bold text-navy">{me.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold text-navy">{me.name}</p>
                 <TeamBadge team={me.team} />
               </div>
-              <button
-                type="button"
-                data-testid="score-modal-switch-player-link"
-                onClick={() => setDevicePlayer(null)}
-                className="text-sm font-semibold text-[#1e5f8e] underline underline-offset-2"
-              >
+              <button type="button" data-testid="score-modal-switch-player-link" onClick={() => setDevicePlayer(null)} className="text-sm font-semibold text-[#1e5f8e] underline underline-offset-2">
                 Switch Player
               </button>
             </div>
@@ -202,12 +198,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                 <div className="flex items-center gap-3 rounded-xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="picked-player-card">
                   <UserRound className="size-5 text-carolina" />
                   <span className="flex-1 font-bold text-navy">{picked.name}</span>
-                  <button
-                    type="button"
-                    data-testid="change-picked-player-button"
-                    onClick={() => setPicked(null)}
-                    className="text-sm font-semibold text-[#1e5f8e] underline"
-                  >
+                  <button type="button" data-testid="change-picked-player-button" onClick={() => setPicked(null)} className="text-sm font-semibold text-[#1e5f8e] underline">
                     Change
                   </button>
                 </div>
@@ -218,71 +209,55 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                 <Label className="text-sm font-bold text-navy">4-Digit Player PIN</Label>
                 <PinInput value={pin} onChange={setPin} testId="score-modal-pin-input" />
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={remember}
-                data-testid="remember-me-toggle"
-                onClick={() => setRemember((r) => !r)}
-                className="flex w-full items-center justify-between rounded-xl border bg-white p-3 text-left"
-              >
-                <span>
-                  <span className="block text-sm font-bold text-navy">Remember Me on This Device</span>
-                  <span className="text-xs text-slate-ink">Pre-selects you everywhere in the app</span>
-                </span>
-                <span
-                  className={cn(
-                    "relative h-7 w-12 rounded-full transition-colors duration-200",
-                    remember ? "bg-carolina" : "bg-hair",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200",
-                      remember ? "translate-x-5.5" : "translate-x-0.5",
-                    )}
-                  />
-                </span>
-              </button>
+              <RememberToggle on={remember} onChange={setRemember} />
             </>
           )}
         </section>
 
-        {/* Score */}
         <section className="space-y-3">
-          {drill.scoring_type === "proximity" && (
+          {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
+          {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
+
+          {drill.scoring_type === "numeric" && (
             <>
-              <Label className="text-sm font-bold text-navy">Score ({drill.unit})</Label>
+              <Label className="text-sm font-bold text-navy">
+                {drill.tool ? "Total (auto-filled, or enter directly)" : `Score${drill.unit ? ` (${drill.unit})` : ""}`}
+                {drill.max_value ? ` — max ${drill.max_value}` : ""}
+              </Label>
               <Stepper
                 value={score}
                 onChange={setScore}
-                step={drill.unit === "strokes" ? 1 : 0.5}
-                decimals={drill.unit !== "strokes"}
+                step={drill.step || 1}
+                decimals={drill.decimal}
+                min={drill.unit === "SG" ? -99 : 0}
+                max={drill.max_value ?? undefined}
                 suffix={drill.unit}
                 testId="score-input"
               />
             </>
           )}
-          {drill.scoring_type === "points" && (
+          {drill.scoring_type === "par" && (
             <>
-              <Label className="text-sm font-bold text-navy">
-                Points {drill.max_points ? `(out of ${drill.max_points})` : ""}
-              </Label>
-              <Stepper value={score} onChange={setScore} max={drill.max_points ?? undefined} suffix="pts" testId="score-input" />
-            </>
-          )}
-          {drill.scoring_type === "timed" && (
-            <>
-              <Label className="text-sm font-bold text-navy">Completion Time (seconds)</Label>
-              <Stepper value={seconds} onChange={setSeconds} step={5} suffix="sec" testId="seconds-input" />
-              <Label className="text-sm font-bold text-navy">Penalty Strokes (+30 sec each)</Label>
-              <Stepper value={penalties} onChange={setPenalties} suffix="pen" testId="penalties-input" />
-              <p className="tnum text-sm text-slate-ink" data-testid="timed-total">
-                Total: <b className="text-navy">{formatScore(timedTotal, "timed", "sec")}</b> ({timedTotal}s)
+              <Label className="text-sm font-bold text-navy">Score vs. Par (negative = under par, 0 = Even)</Label>
+              <Stepper value={score} onChange={setScore} min={-18} max={18} testId="score-input" />
+              <p className="text-center text-lg font-extrabold text-navy" data-testid="par-display">
+                {formatScore(parseInt(score) || 0, drill)}
               </p>
             </>
           )}
-          {drill.scoring_type === "streak" && (
+          {drill.scoring_type === "time" && (
+            <>
+              <Label className="text-sm font-bold text-navy">Time to Achieve (MM:SS)</Label>
+              <div className="flex items-center gap-2">
+                <Input data-testid="time-mm-input" inputMode="numeric" placeholder="MM" value={mm} maxLength={3}
+                  onChange={(e) => setMm(e.target.value.replace(/\D/g, ""))} className="tnum h-14 bg-white text-center text-2xl font-extrabold" />
+                <span className="text-3xl font-extrabold text-navy">:</span>
+                <Input data-testid="time-ss-input" inputMode="numeric" placeholder="SS" value={ss} maxLength={2}
+                  onChange={(e) => setSs(e.target.value.replace(/\D/g, ""))} className="tnum h-14 bg-white text-center text-2xl font-extrabold" />
+              </div>
+            </>
+          )}
+          {drill.scoring_type === "pass_fail" && (
             <>
               <Label className="text-sm font-bold text-navy">Result</Label>
               <div className="grid grid-cols-2 gap-2">
@@ -290,46 +265,21 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                   <button
                     key={String(p)}
                     type="button"
-                    data-testid={`streak-${p ? "pass" : "fail"}-button`}
-                    onClick={() => {
-                      setPassed(p);
-                      if (p) setScore(String(drill.benchmark));
-                    }}
+                    data-testid={`result-${p ? "pass" : "fail"}-button`}
+                    onClick={() => setPassed(p)}
                     className={cn(
-                      "h-14 rounded-xl border-2 text-lg font-extrabold transition-colors duration-150",
-                      passed === p
-                        ? p
-                          ? "border-win bg-win-bg text-win"
-                          : "border-lose bg-lose-bg text-lose"
-                        : "border-hair bg-white text-navy",
+                      "h-16 rounded-xl border-2 text-xl font-extrabold transition-colors duration-150",
+                      passed === p ? (p ? "border-win bg-win-bg text-win" : "border-lose bg-lose-bg text-lose") : "border-hair bg-white text-navy",
                     )}
                   >
                     {p ? "PASS" : "FAIL"}
                   </button>
                 ))}
               </div>
-              <Label className="text-sm font-bold text-navy">Best Streak</Label>
-              <Stepper
-                value={score}
-                onChange={(v) => {
-                  setScore(v);
-                  setPassed((parseInt(v) || 0) >= drill.benchmark);
-                }}
-                max={drill.benchmark}
-                suffix={drill.unit}
-                testId="score-input"
-              />
-              <Label className="text-sm font-bold text-navy">Total Putts Attempted</Label>
-              <Stepper value={tries} onChange={setTries} testId="attempts-input" suffix="putts" />
             </>
           )}
-          <Textarea
-            data-testid="score-notes-input"
-            placeholder="Notes (optional) — wind, conditions, focus…"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="min-h-16 bg-white"
-          />
+          <Textarea data-testid="score-notes-input" placeholder="Notes (optional) — conditions, focus…" value={notes}
+            onChange={(e) => setNotes(e.target.value)} className="min-h-16 bg-white" />
         </section>
 
         <Button
@@ -342,5 +292,20 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+export function RememberToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} data-testid="remember-me-toggle" onClick={() => onChange(!on)}
+      className="flex w-full items-center justify-between rounded-xl border bg-white p-3 text-left">
+      <span>
+        <span className="block text-sm font-bold text-navy">Remember Me on This Device</span>
+        <span className="text-xs text-slate-ink">Stays logged in across the app</span>
+      </span>
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-carolina" : "bg-hair")}>
+        <span className={cn("absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200", on ? "translate-x-5.5" : "translate-x-0.5")} />
+      </span>
+    </button>
   );
 }

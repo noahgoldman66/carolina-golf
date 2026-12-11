@@ -27,6 +27,15 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("player_id", ASCENDING), ("created_at", ASCENDING)], name="player_created"),
         IndexModel([("drill_id", ASCENDING)], name="drill"),
     ],
+    "favorites": [IndexModel([("player_id", ASCENDING)], name="player", unique=True)],
+    "plans": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("player_id", ASCENDING), ("date", ASCENDING)], name="player_date"),
+    ],
+    "notifications": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("player_id", ASCENDING), ("dismissed", ASCENDING), ("created_at", DESCENDING)], name="player_open"),
+    ],
 }
 
 
