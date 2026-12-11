@@ -38,3 +38,4 @@ Coach (?coach_pin=9999): GET/POST /coach/players, PATCH/DELETE /coach/players/{i
 - Startup runs seed_defaults() + one-time migrations (settings migration:*), e.g. RaRa timer 45.
 - Score Edit History: deletions store deleted_by (player|coach) + deleted_at. Coach Admin > More > Score Edit History: GET /coach/deleted-scores?coach_pin, POST /coach/attempts/{id}/restore?coach_pin.
 - Season Recap ("Wrapped"): My Stats > Season Recap button → full-screen story slides (auto-advance 5.5s, tap right/left) + summary share card (Web Share or clipboard). POST /recap {player_id, pin (player or coach)} → totals, days, longest streak, PBs, goals beaten, go-to drill, top category, busiest weekday, #1 leaderboards held, season rank/points.
+- Coach PIN can't equal an active player's PIN and vice versa (422). Startup awaits seed_defaults()+migrations before serving. My Stats resets unlocked override on Switch Player.

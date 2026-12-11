@@ -26,8 +26,16 @@ interface Creds {
 
 export default function MyStats() {
   const me = useDevicePlayer();
+  const qc = useQueryClient();
   const [override, setOverride] = useState<Creds | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  // Switching the device player must drop any stats unlocked for someone else (shared phones).
+  const [ownerId, setOwnerId] = useState(me?.id);
+  if (ownerId !== me?.id) {
+    setOwnerId(me?.id);
+    setOverride(null);
+    setUnlocking(false);
+  }
   const creds: Creds | null = override ?? (me && !unlocking ? { id: me.id, pin: me.pin } : null);
 
   const stats = useQuery({
@@ -41,6 +49,7 @@ export default function MyStats() {
     return (
       <Unlock
         onUnlock={(c) => {
+          qc.removeQueries({ queryKey: ["stats", c.id, c.pin] }); // allow retrying the same PIN (e.g. after a lockout ends)
           setOverride(c);
           setUnlocking(false);
         }}

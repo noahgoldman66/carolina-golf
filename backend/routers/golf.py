@@ -25,7 +25,7 @@ LIVE = {"deleted": {"$ne": True}}  # soft-deleted attempts are hidden everywhere
 MAX_FAILS, LOCK_MINUTES = 5, 5
 
 
-async def coach_pin() -> str:
+async def current_coach_pin() -> str:
     doc = await db.settings.find_one({"key": "coach_pin"})
     return doc["value"] if doc else os.environ.get("COACH_PIN", "9999")
 
@@ -55,7 +55,7 @@ async def _ok(key: str) -> None:
 
 async def require_coach(pin: str) -> None:
     await _guard("coach")
-    if pin != await coach_pin():
+    if pin != await current_coach_pin():
         await _fail("coach", 403)
     await _ok("coach")
 
@@ -132,7 +132,7 @@ async def check_player_pin(player_id: str, pin: str, allow_coach: bool = False) 
         raise HTTPException(status_code=404, detail="Player not found")
     key = f"player:{player_id}"
     await _guard(key)
-    if p["pin"] != pin and not (allow_coach and pin == await coach_pin()):
+    if p["pin"] != pin and not (allow_coach and pin == await current_coach_pin()):
         await _fail(key, 401)
     await _ok(key)
     return p
@@ -323,6 +323,8 @@ async def coach_players(coach_pin: str):
 @router.post("/coach/players", response_model=PlayerCoach)
 async def coach_add_player(body: PlayerCreate, coach_pin: str):
     await require_coach(coach_pin)
+    if body.pin == await current_coach_pin():
+        raise HTTPException(status_code=422, detail="That PIN is reserved — choose a different player PIN")
     p = PlayerCoach(name=body.name.strip(), team=body.team, pin=body.pin)
     await db.players.insert_one(p.model_dump())
     return p
@@ -331,6 +333,8 @@ async def coach_add_player(body: PlayerCreate, coach_pin: str):
 @router.patch("/coach/players/{id}", response_model=PlayerCoach)
 async def coach_update_player(id: str, body: PlayerUpdate, coach_pin: str):
     await require_coach(coach_pin)
+    if body.pin and body.pin == await current_coach_pin():
+        raise HTTPException(status_code=422, detail="That PIN is reserved — choose a different player PIN")
     doc = await db.players.find_one_and_update({"id": id}, {"$set": body.model_dump(exclude_none=True)},
                                                projection={"_id": 0}, return_document=True)
     if not doc:
@@ -426,6 +430,8 @@ async def coach_restore_attempt(id: str, coach_pin: str):
 @router.post("/coach/pin", response_model=OkOut)
 async def change_coach_pin(body: CoachPinChange, coach_pin: str):
     await require_coach(coach_pin)
+    if await db.players.find_one({"pin": body.new_pin, "active": True}):
+        raise HTTPException(status_code=422, detail="That PIN belongs to a player — choose a different Coach PIN")
     await db.settings.update_one({"key": "coach_pin"}, {"$set": {"value": body.new_pin}}, upsert=True)
     return OkOut(ok=True)
 

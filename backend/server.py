@@ -24,7 +24,10 @@ from lib.db import client, db, ensure_indexes
 async def lifespan(app: FastAPI):
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
     from seed import seed_defaults
-    app.state.seed_task = asyncio.create_task(seed_defaults())  # fresh deployments get the roster + drill library
+    try:  # finish roster/library seeding + one-time migrations (e.g. RaRa 45 min) before serving requests
+        await asyncio.wait_for(seed_defaults(), timeout=20)
+    except Exception as e:  # never block boot on seeding
+        logging.getLogger(__name__).warning("seed_defaults failed: %s", e)
     yield
     app.state.index_task.cancel()  # stop a build still running before its client closes
     with suppress(asyncio.CancelledError):
