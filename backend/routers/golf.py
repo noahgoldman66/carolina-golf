@@ -13,7 +13,7 @@ from lib.dates import today_iso
 from lib.db import db
 from models.golf import (
     Attempt, AttemptCreate, AttemptView, CoachPin, Drill, DrillBase, DrillContext, DrillUpdate, FeedOut,
-    CoachPinChange, LeaderRow, Notification, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
+    CoachPinChange, DeletedAttemptView, LeaderRow, Notification, OkOut, PinCheck, PulseOut, PulseRow, Player, PlayerCoach, PlayerCreate, PlayerUpdate, StatsOut, TodayOut,
 )
 
 router = APIRouter()
@@ -393,8 +393,33 @@ async def delete_attempt(id: str, body: PinCheck):
     a = await db.attempts.find_one({**LIVE, "id": id, "player_id": body.player_id})
     if not a:
         raise HTTPException(status_code=404, detail="Score not found")
-    await check_player_pin(body.player_id, body.pin, allow_coach=True)
-    await db.attempts.update_one({"id": id}, {"$set": {"deleted": True, "deleted_at": datetime.now(timezone.utc)}})
+    p = await check_player_pin(body.player_id, body.pin, allow_coach=True)
+    by = "player" if body.pin == p["pin"] else "coach"
+    await db.attempts.update_one({"id": id}, {"$set": {"deleted": True, "deleted_at": datetime.now(timezone.utc),
+                                                       "deleted_by": by}})
+    return OkOut(ok=True)
+
+
+@router.get("/coach/deleted-scores", response_model=list[DeletedAttemptView])
+async def coach_deleted_scores(coach_pin: str):
+    await require_coach(coach_pin)
+    players, drills = await lookups()
+    docs = await db.attempts.find({"deleted": True}, {"_id": 0}).sort("deleted_at", -1).limit(200).to_list(None)
+    out = []
+    for a in docs:
+        v = to_view(a, players, drills)
+        if v:
+            out.append(DeletedAttemptView(**v.model_dump(), deleted_at=aware(a["deleted_at"]) if a.get("deleted_at") else None,
+                                          deleted_by=a.get("deleted_by", "player")))
+    return out
+
+
+@router.post("/coach/attempts/{id}/restore", response_model=OkOut)
+async def coach_restore_attempt(id: str, coach_pin: str):
+    await require_coach(coach_pin)
+    res = await db.attempts.update_one({"id": id, "deleted": True}, {"$set": {"deleted": False}})
+    if not res.matched_count:
+        raise HTTPException(status_code=404, detail="Removed score not found")
     return OkOut(ok=True)
 
 

@@ -36,3 +36,5 @@ Coach (?coach_pin=9999): GET/POST /coach/players, PATCH/DELETE /coach/players/{i
 - Delete mistyped score: My Stats history trash icon → POST /attempts/{id}/delete {player_id, pin (owner or coach)}; soft delete (deleted: true), hidden from stats/leaderboards/feed/export.
 - Practice Pulse: Coach Admin > Pulse — GET /coach/pulse?coach_pin&start (Monday) → per-player coach-assigned done/overdue, own plan, drills logged, days practiced, last practice, status behind/on_track/no_assignments.
 - Startup runs seed_defaults() + one-time migrations (settings migration:*), e.g. RaRa timer 45.
+- Score Edit History: deletions store deleted_by (player|coach) + deleted_at. Coach Admin > More > Score Edit History: GET /coach/deleted-scores?coach_pin, POST /coach/attempts/{id}/restore?coach_pin.
+- Season Recap ("Wrapped"): My Stats > Season Recap button → full-screen story slides (auto-advance 5.5s, tap right/left) + summary share card (Web Share or clipboard). POST /recap {player_id, pin (player or coach)} → totals, days, longest streak, PBs, goals beaten, go-to drill, top category, busiest weekday, #1 leaderboards held, season rank/points.

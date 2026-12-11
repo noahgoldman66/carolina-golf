@@ -184,3 +184,8 @@
   100% { transform: translateY(0); opacity: 1; }
 }
 .animate-rise-in { animation: rise-in 320ms ease-out both; }
+
+@keyframes recap-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}

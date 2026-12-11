@@ -2,7 +2,7 @@ import { useState } from "react";
 import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Archive, ArchiveRestore, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Download, KeyRound, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Download, History, KeyRound, RotateCcw, Lock, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -11,10 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
-import { errMsg, formatScore, getCoachPin, goalText, setCoachPin } from "@/lib/golf";
+import { errMsg, formatScore, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
-  type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DrillUpdate, type GoalType, type OkOut,
+  type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DeletedAttemptView, type DrillUpdate, type GoalType, type OkOut,
   type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type ScoringType, type Team, type TodayOut,
 } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
@@ -48,7 +48,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-        <TabsContent value="export" className="space-y-4"><ExportPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+        <TabsContent value="export" className="space-y-4"><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -606,6 +606,48 @@ function CoachPinPanel({ pin, onChanged }: { pin: string; onChanged: (p: string)
         className="h-12 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
         Save New Coach PIN
       </Button>
+    </div>
+  );
+}
+
+// ---------------- Score edit history ----------------
+function ScoreHistoryPanel({ pin }: { pin: string }) {
+  const qc = useQueryClient();
+  const hist = useQuery({ queryKey: ["deleted-scores", pin], queryFn: () => apiGet<DeletedAttemptView[]>(`/coach/deleted-scores?coach_pin=${pin}`) });
+  const restore = useMutation({
+    mutationFn: (id: string) => apiPost<OkOut>(`/coach/attempts/${id}/restore?coach_pin=${pin}`, {}),
+    onSuccess: () => {
+      ["deleted-scores", "stats", "leaderboard", "feed", "recap"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      toast.success("Score restored");
+    },
+    onError: (e) => toast.error(errMsg(e, "Could not restore score")),
+  });
+  const rows = hist.isError ? [] : hist.data ?? [];
+  return (
+    <div className="argyle-corner space-y-3 rounded-2xl border bg-white p-6" data-testid="score-history-panel">
+      <p className="flex items-center gap-2 text-lg font-extrabold text-navy"><History className="size-5 text-carolina" /> Score Edit History</p>
+      <p className="text-sm text-slate-ink">Every score removed from stats and leaderboards — who removed it and when. Restore any mistake with one tap.</p>
+      {hist.isLoading && <p className="text-sm text-slate-ink">Loading…</p>}
+      {!hist.isLoading && rows.length === 0 && <p className="rounded-xl bg-ice p-3 text-sm text-slate-ink" data-testid="score-history-empty">No scores have been removed.</p>}
+      <div className="space-y-2">
+        {rows.map((a) => (
+          <div key={a.id} data-testid={`score-history-row-${a.id}`} className="flex items-start gap-3 rounded-xl border bg-ice p-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-navy">
+                <b>{a.player_name}</b> · {a.drill_name}: <b className="tnum">{formatScore(a.score, a)}</b>
+              </p>
+              <p className="text-xs text-slate-ink">
+                Logged {prettyDate(a.date)} · removed by{" "}
+                <span className={`font-bold ${a.deleted_by === "coach" ? "text-navy" : "text-[#1e5f8e]"}`}>{a.deleted_by === "coach" ? "Coach" : "Player"}</span>
+                {a.deleted_at ? ` ${timeAgo(a.deleted_at)}` : ""}
+              </p>
+            </div>
+            <Button size="sm" variant="outline" data-testid={`score-restore-${a.id}`} disabled={restore.isPending} onClick={() => restore.mutate(a.id)} className="h-9 shrink-0 bg-white">
+              <RotateCcw className="size-3.5" /> Restore
+            </Button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

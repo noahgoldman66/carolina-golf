@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowUpDown, Flame, ListChecks, Lock, Medal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Flame, ListChecks, Lock, Medal, Sparkles, Trash2 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -17,6 +17,7 @@ import { PageHeading } from "@/components/golf/AppShell";
 import { BeatPill, DirectionBadge, PbBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput, PlayerPicker } from "@/components/golf/PlayerPicker";
 import { useDrills } from "./Drills";
+import SeasonRecap from "@/components/golf/SeasonRecap";
 
 interface Creds {
   id: string;
@@ -133,10 +134,11 @@ type SortKey = "date" | "score";
 function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
   const { data: drills = [] } = useDrills();
   const qc = useQueryClient();
+  const [recapOpen, setRecapOpen] = useState(false);
   const del = useMutation({
     mutationFn: (id: string) => apiPost<OkOut>(`/attempts/${id}/delete`, { player_id: data.player.id, pin }),
     onSuccess: () => {
-      ["stats", "leaderboard", "feed", "drill-context"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["stats", "leaderboard", "feed", "drill-context", "recap"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.success("Score removed");
     },
     onError: (e) => toast.error(errMsg(e, "Could not remove score")),
@@ -183,10 +185,19 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3" data-testid="stats-player-header">
+      <div className="flex flex-wrap items-center gap-3" data-testid="stats-player-header">
         <span className="text-xl font-extrabold text-navy">{data.player.name}</span>
         <TeamBadge team={data.player.team} />
+        <button
+          type="button"
+          data-testid="open-season-recap-button"
+          onClick={() => setRecapOpen(true)}
+          className="ml-auto flex h-11 items-center gap-1.5 rounded-xl bg-navy px-4 text-sm font-extrabold text-white transition-transform duration-100 active:scale-95"
+        >
+          <Sparkles className="size-4 text-[#F2B705]" /> Season Recap
+        </button>
       </div>
+      {recapOpen && <SeasonRecap playerId={data.player.id} pin={pin} onClose={() => setRecapOpen(false)} />}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {cards.map(({ label, value, icon: Icon, id }, i) => (
           <div

@@ -190,3 +190,26 @@ export interface PulseOut {
   end: string;
   rows: PulseRow[];
 }
+
+export interface DeletedAttemptView extends AttemptView {
+  deleted_at: string | null;
+  deleted_by: "player" | "coach";
+}
+
+export interface RecapOut {
+  player: Player;
+  total: number;
+  days_practiced: number;
+  longest_streak: number;
+  pbs: number;
+  goals_beaten: number;
+  favorite_drill: string | null;
+  favorite_drill_count: number;
+  top_category: string | null;
+  busiest_day: string | null;
+  first_date: string | null;
+  number_ones: string[];
+  season_rank: number | null;
+  season_points: number;
+  roster_size: number;
+}

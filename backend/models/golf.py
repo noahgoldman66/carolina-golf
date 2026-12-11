@@ -225,3 +225,26 @@ class PulseOut(BaseModel):
     start: str
     end: str
     rows: list[PulseRow]
+
+
+class DeletedAttemptView(AttemptView):
+    deleted_at: Optional[datetime] = None
+    deleted_by: str = "player"  # "player" | "coach"
+
+
+class RecapOut(BaseModel):
+    player: Player
+    total: int
+    days_practiced: int
+    longest_streak: int
+    pbs: int
+    goals_beaten: int
+    favorite_drill: Optional[str] = None
+    favorite_drill_count: int = 0
+    top_category: Optional[str] = None
+    busiest_day: Optional[str] = None
+    first_date: Optional[str] = None
+    number_ones: list[str]
+    season_rank: Optional[int] = None
+    season_points: int = 0
+    roster_size: int
