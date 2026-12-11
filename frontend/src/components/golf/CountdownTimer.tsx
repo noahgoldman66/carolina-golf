@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import { mmss } from "@/lib/golf";
 import { beep } from "@/lib/sound";
 
-/** Large countdown that auto-starts on mount. onElapsed lets a drill capture elapsed time. */
+/** Large countdown that auto-starts on mount. Based on wall-clock time, so it stays accurate
+ *  even if the phone sleeps or the tab is backgrounded. */
 export default function CountdownTimer({
   minutes,
   onRecordElapsed,
@@ -13,24 +14,54 @@ export default function CountdownTimer({
   onRecordElapsed?: (seconds: number) => void;
 }) {
   const total = minutes * 60;
+  const endAt = useRef<number | null>(Date.now() + total * 1000); // null while paused
+  const pausedLeft = useRef(total);
   const [left, setLeft] = useState(total);
   const [running, setRunning] = useState(true);
   const alerted = useRef(false);
 
+  const compute = () =>
+    endAt.current === null ? pausedLeft.current : Math.max(0, Math.ceil((endAt.current - Date.now()) / 1000));
+
   useEffect(() => {
     if (!running) return;
-    const t = window.setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
-    return () => clearInterval(t);
+    const sync = () => setLeft(compute());
+    const t = window.setInterval(sync, 250);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [running]);
 
   useEffect(() => {
     if (left === 0 && !alerted.current) {
       alerted.current = true;
+      pausedLeft.current = 0;
+      endAt.current = null;
       setRunning(false);
       beep(4);
       navigator.vibrate?.([300, 150, 300, 150, 600]);
     }
   }, [left]);
+
+  const pause = () => {
+    pausedLeft.current = compute();
+    endAt.current = null;
+    setLeft(pausedLeft.current);
+    setRunning(false);
+  };
+  const resume = () => {
+    endAt.current = Date.now() + pausedLeft.current * 1000;
+    setRunning(true);
+  };
+  const reset = () => {
+    alerted.current = false;
+    pausedLeft.current = total;
+    endAt.current = Date.now() + total * 1000;
+    setLeft(total);
+    setRunning(true);
+  };
 
   const done = left === 0;
   const low = left <= 60 && !done;
@@ -49,19 +80,10 @@ export default function CountdownTimer({
         {mmss(left)}
       </p>
       <div className="mt-3 flex gap-2">
-        <button type="button" data-testid="timer-pause-button" disabled={done} onClick={() => setRunning((r) => !r)} className={cn(btn, "bg-navy text-white disabled:opacity-40")}>
+        <button type="button" data-testid="timer-pause-button" disabled={done} onClick={running ? pause : resume} className={cn(btn, "bg-navy text-white disabled:opacity-40")}>
           {running ? <><Pause className="size-4" /> Pause</> : <><Play className="size-4" /> Resume</>}
         </button>
-        <button
-          type="button"
-          data-testid="timer-reset-button"
-          onClick={() => {
-            alerted.current = false;
-            setLeft(total);
-            setRunning(true);
-          }}
-          className={cn(btn, "border-2 border-navy bg-white text-navy")}
-        >
+        <button type="button" data-testid="timer-reset-button" onClick={reset} className={cn(btn, "border-2 border-navy bg-white text-navy")}>
           <RotateCcw className="size-4" /> Reset
         </button>
       </div>
@@ -70,8 +92,9 @@ export default function CountdownTimer({
           type="button"
           data-testid="record-completion-time-button"
           onClick={() => {
-            setRunning(false);
-            onRecordElapsed(total - left);
+            const l = compute();
+            pause();
+            onRecordElapsed(total - l);
           }}
           className={cn(btn, "mt-2 w-full bg-carolina text-white")}
         >

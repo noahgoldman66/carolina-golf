@@ -95,8 +95,15 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
     enabled: !!drill.tool && !!playerId,
   });
-  const onTrackerTotal = useCallback((t: number) => {
-    if (t > 0) setScore(String(t));
+  const [trackerShots, setTrackerShots] = useState(0);
+  const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : 0;
+  // Tracker owns the total while shots are logged; undoing back to 0 shots clears it.
+  const onTrackerTotal = useCallback((t: number, shots: number) => {
+    setTrackerShots((prev) => {
+      if (shots > 0) setScore(String(t));
+      else if (prev > 0) setScore("");
+      return shots;
+    });
   }, []);
 
   const submit = useMutation({
@@ -140,6 +147,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     } else {
       value = parseFloat(score);
       if (Number.isNaN(value)) return toast.error("Enter a score");
+      if (trackerTarget && trackerShots > 0 && trackerShots < trackerTarget &&
+          !window.confirm(`Only ${trackerShots} of ${trackerTarget} shots logged. Submit ${value} as your final total anyway?`)) return;
     }
     submit.mutate({ player_id: playerId, pin: effectivePin, drill_id: drill.id, score: value, notes });
   };

@@ -35,7 +35,7 @@ DRILLS = [
     N("Clock Face + Lag Drill", PU, "lower", 1, "attempts", "12 putts on a clock face from 4 ft around a hole. However many putts you make is how many attempts you have on lag putts to holes (25-40 ft). Lag putts must end up in a 2 ft circle or in the hole to count. Have to get all 7 lag putts to complete. If you don't make it, start over."),
     P("The Impossible Drill", PU, "Find a breaking putt (3 degrees or more). Use 6 golf balls. Put a tee down at 10 ft from your golf ball. Create six 1 ft zones with tees (10-16 ft away). Roll one putt through each of the six zones in a row. If you miss one, start over. You only get 30 minutes to complete it. Good luck!", timer_minutes=30),
     N("4 Credit Putting Drill", PU, "higher", 13, "ft", "Random putts (different hole each time) in order 4-5-6-7-8-9 ft, etc. When you miss your 4th putt, game over. Score = distance of your 4th miss. Whether you make or miss, move to the next foot back (unless it's your 4th miss). DP World Tour avg score is 12 ft."),
-    P("Roll It Like RaRa", PU, "Set 8 tees up in a circle around a hole, all at 4 ft. Make all eight 4-footers in a row to advance to the outer circle (miss = start over). Outer circle tees are at 7, 12, 8, 14, 6, 9, 10, 8 ft. Make = move up, miss = move back. If you miss the 7-footer, go back to the inside circle and make eight 4-footers in a row again. Complete the outer circle to finish.", timer_minutes=30),
+    P("Roll It Like RaRa", PU, "Set 8 tees up in a circle around a hole, all at 4 ft. Make all eight 4-footers in a row to advance to the outer circle (miss = start over). Outer circle tees are at 7, 12, 8, 14, 6, 9, 10, 8 ft. Make = move up, miss = move back. If you miss the 7-footer, go back to the inside circle and make eight 4-footers in a row again. Complete the outer circle to finish.", timer_minutes=45),
     dict(name="20-33 Ft Drill", category=PU, scoring_type="par", direction="lower", goal_type="value", benchmark=0, unit="vs par",
          instructions="Place tees at 20, 27, 33 ft on both sides of the hole. Hit 3 putts in a row from 20 ft, then 3 from opposite 20 ft; repeat at 27 ft and 33 ft (18 total putts). Make = birdie (-1), miss past hole within 3 ft = par (0), short or >3 ft long = bogey (+1). Tour avg is +0.64; all-time record is -9."),
     N("4-7 Ft Completion Drill", PU, "lower", 16, "putts", "Random putts for every putt. Complete 4 challenges: (1) 3 x 4-footers in a row, (2) 3 x 5-footers in a row, (3) 2 x 6-footers in a row, (4) 2 x 7-footers in a row. Score = total putts needed to complete all 4. DP World Tour players usually take 16-20 putts."),
@@ -73,8 +73,8 @@ DRILLS = [
 ]
 
 
-async def main():
-    await ensure_indexes()
+async def seed_defaults():
+    """Idempotent: inserts the roster (only into an empty DB) and any missing library drills. Runs at app startup."""
     if await db.players.count_documents({}) == 0:
         players = [PlayerCoach(name=n, team="Men's Team" if i < 15 else "Women's Team", pin=str(1001 + i))
                    for i, n in enumerate(MEN + WOMEN)]
@@ -87,6 +87,11 @@ async def main():
             await db.drills.insert_one({**Drill(id=did, **d).model_dump(), "order": order})
             added += 1
     print(f"Drill library: {len(DRILLS)} drills ({added} added)")
+
+
+async def main():
+    await ensure_indexes()
+    await seed_defaults()
 
 
 if __name__ == "__main__":

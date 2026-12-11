@@ -65,12 +65,12 @@ function ShotInput({ onAdd, placeholder, testId }: { onAdd: (v: number) => void;
   );
 }
 
-export function LineTestTracker({ ctx, onTotal }: { ctx?: DrillContext; onTotal: (total: number) => void }) {
+export function LineTestTracker({ ctx, onTotal }: { ctx?: DrillContext; onTotal: (total: number, shots: number) => void }) {
   const [shots, setShots] = useState<number[]>([]);
   const total = shots.reduce((a, b) => a + b, 0);
   const idx = shots.length;
   const done = idx >= LINE_TEST_CLUBS.length;
-  useEffect(() => onTotal(Math.round(total * 10) / 10), [total, onTotal]);
+  useEffect(() => onTotal(Math.round(total * 10) / 10, idx), [total, idx, onTotal]);
   useEightyPercent(idx, 16, () => paceMessage((total / idx) * 20, "feet", ctx));
 
   return (
@@ -113,14 +113,14 @@ export function LineTestTracker({ ctx, onTotal }: { ctx?: DrillContext; onTotal:
 
 const randTarget = () => 75 + Math.floor(Math.random() * 76);
 
-export function ThirtyForNinetyTracker({ ctx, onTotal }: { ctx?: DrillContext; onTotal: (total: number) => void }) {
+export function ThirtyForNinetyTracker({ ctx, onTotal }: { ctx?: DrillContext; onTotal: (total: number, shots: number) => void }) {
   const [shots, setShots] = useState<{ target: number; off: number }[]>([]);
   const [target, setTarget] = useState<number | null>(null);
   const total = shots.reduce((a, s) => a + s.off, 0);
   const n = shots.length;
   const pace = n ? Math.round(((total / n) * 30) * 10) / 10 : 0;
   const done = n >= 30;
-  useEffect(() => onTotal(Math.round(total * 10) / 10), [total, onTotal]);
+  useEffect(() => onTotal(Math.round(total * 10) / 10, n), [total, n, onTotal]);
   useEightyPercent(n, 24, () => paceMessage(pace, "yards", ctx));
 
   return (

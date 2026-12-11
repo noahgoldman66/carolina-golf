@@ -23,6 +23,8 @@ from lib.db import client, db, ensure_indexes
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+    from seed import seed_defaults
+    app.state.seed_task = asyncio.create_task(seed_defaults())  # fresh deployments get the roster + drill library
     yield
     app.state.index_task.cancel()  # stop a build still running before its client closes
     with suppress(asyncio.CancelledError):

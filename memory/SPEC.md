@@ -23,7 +23,7 @@ Coach (?coach_pin=9999): GET/POST /coach/players, PATCH/DELETE /coach/players/{i
 
 ## Frontend features
 - Drills: pills All / ★ Favorites / Putting / Full Swing / Short Game, search, Surprise Me 🎲 (shuffle overlay → opens modal), My Starred Drills strip, gold star on cards + modal.
-- Modal: auto-start countdown for drills with timer_minutes (Impossible 30, RaRa 30, Hell 60, 5 Drives 20 + Record Completion Time), Pause/Reset, beep + vibrate at 0:00. Line Test 20-club stepper with running total; 30 for 90 target generator + Total/Projected Pace (green ≤90, red >90). Speech pace update at shot 16/20 and 24/30.
+- Modal: auto-start countdown for drills with timer_minutes (Impossible 30, RaRa 45, Hell 60, 5 Drives 20 + Record Completion Time), Pause/Reset, beep + vibrate at 0:00. Line Test 20-club stepper with running total; 30 for 90 target generator + Total/Projected Pace (green ≤90, red >90). Speech pace update at shot 16/20 and 24/30.
 - Celebrations: PB → fireworks + "NEW PERSONAL BEST!"; record → fireworks + air horn + cheering (Web Audio). Header mute toggle (localStorage cg-muted) silences audio + speech.
 - Remember Me: localStorage cg-device-player {id,name,team,pin}; header Select Player / Switch Player.
 
