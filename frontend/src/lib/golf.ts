@@ -72,7 +72,10 @@ export function shortName(name: string): string {
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : name;
 }
 
-export const teamShort = (t: Team | string) => (t === "Men's Team" ? "Men's" : "Women's");
+export const teamShort = (t: Team | string) => (t === "Men's Team" ? "Men's" : t === "Women's Team" ? "Women's" : "Alumni");
+export const teamSlug = (t: Team | string) => (t === "Men's Team" ? "men" : t === "Women's Team" ? "women" : "alumni");
+/** Badge / chip label: "Men's Team", "Women's Team", "Alumni". */
+export const teamLabel = (t: Team | string) => (t === "Alumni" ? "Alumni" : `${teamShort(t)} Team`);
 
 // ---------- device-remembered player ----------
 export interface DevicePlayer {

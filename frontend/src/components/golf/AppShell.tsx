@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errMsg, openLogin, openPinSetup, openProfile, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
-import type { Notification as AppNotification, OkOut, Player } from "@/lib/types";
+import type { ChallengeOut, Notification as AppNotification, OkOut, Player } from "@/lib/types";
 import { PinInput, PlayerPicker, usePlayers } from "./PlayerPicker";
 import { Avatar } from "./Badges";
 import { PinSetupDialog, ProfileDialog } from "./AccountDialogs";
@@ -25,6 +25,15 @@ const TABS = [
   { to: "/feed", label: "Feed", icon: Rss, id: "feed" },
   { to: "/coach", label: "Coach", icon: ShieldCheck, id: "coach" },
 ];
+
+function RematchButton({ onClick, disabled, testId }: { onClick: () => void; disabled: boolean; testId: string }) {
+  return (
+    <button type="button" data-testid={testId} onClick={onClick} disabled={disabled}
+      className="mt-1.5 ml-0 flex h-9 items-center gap-1.5 rounded-lg bg-navy px-3 text-xs font-extrabold text-white transition-transform duration-100 hover:bg-[#1c3a69] active:scale-95 disabled:opacity-60">
+      <Swords className="size-3.5 text-[#F2B705]" /> Rematch
+    </button>
+  );
+}
 
 const ALERT = {
   dethrone: { title: "You've Been Passed!", testId: "dethrone-banner", cls: "border-[#DC2626] bg-[#FEF2F2]", tone: "text-[#DC2626]", icon: Trophy },
@@ -93,13 +102,25 @@ function useNotifications() {
     mutationFn: (id: string) => apiPost<OkOut>(`/notifications/${id}/dismiss`, {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
   });
-  return { items, dismiss: (id: string) => dismiss.mutate(id) };
+  const rematch = useMutation({
+    mutationFn: (n: AppNotification) => apiPost<ChallengeOut>(`/challenges/${n.challenge_id}/rematch`, { player_id: me!.id, pin: me!.pin }),
+    onSuccess: (_r, n) => {
+      dismiss.mutate(n.id);
+      qc.invalidateQueries({ queryKey: ["challenge-board"] });
+      toast.success("Rematch on! Beat their score within 7 days");
+    },
+    onError: (e, n) => {
+      if (e instanceof ApiError && e.status === 409) dismiss.mutate(n.id);
+      toast.error(errMsg(e, "Could not send rematch"));
+    },
+  });
+  return { items, dismiss: (id: string) => dismiss.mutate(id), rematch: (n: AppNotification) => rematch.mutate(n), rematching: rematch.isPending };
 }
 
 export default function AppShell() {
   const me = useDevicePlayer();
   const muted = useMuted();
-  const { items, dismiss } = useNotifications();
+  const { items, dismiss, rematch, rematching } = useNotifications();
   useDeviceCheck();
   const { data: roster = [] } = usePlayers();
   const myPhoto = roster.find((p) => p.id === me?.id)?.photo_url;
@@ -147,10 +168,13 @@ export default function AppShell() {
                   {items.length === 0 && <p className="p-3 text-sm text-slate-ink">No new alerts — you're holding your spots.</p>}
                   {items.map((n) => (
                     <div key={n.id} className="flex gap-2 border-b px-3 py-2 last:border-b-0" data-testid="notification-item">
-                      <p className="flex-1 text-sm text-navy">
+                      <div className="flex-1 text-sm text-navy">
                         {n.message}
                         <span className="block text-[11px] text-slate-ink">{timeAgo(n.created_at)}</span>
-                      </p>
+                        {n.action === "rematch" && n.challenge_id && (
+                          <RematchButton onClick={() => rematch(n)} disabled={rematching} testId={`notification-rematch-${n.id}`} />
+                        )}
+                      </div>
                       <button type="button" onClick={() => dismiss(n.id)} aria-label="Dismiss" className="text-slate-ink hover:text-navy">
                         <X className="size-4" />
                       </button>
@@ -184,6 +208,9 @@ export default function AppShell() {
               {(() => { const I = ALERT[latest.kind].icon; return <I className={`mt-0.5 size-5 shrink-0 ${ALERT[latest.kind].tone}`} />; })()}
               <p className="flex-1 text-sm" data-testid="alert-banner-message">
                 <b className={ALERT[latest.kind].tone}>{ALERT[latest.kind].title}</b> {latest.message}
+                {latest.action === "rematch" && latest.challenge_id && (
+                  <RematchButton onClick={() => rematch(latest)} disabled={rematching} testId="banner-rematch-button" />
+                )}
               </p>
               <button type="button" data-testid="dethrone-banner-dismiss" onClick={() => dismiss(latest.id)} aria-label="Dismiss alert" className="rounded-full p-1 hover:bg-white">
                 <X className="size-4" />

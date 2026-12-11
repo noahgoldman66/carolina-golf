@@ -1,11 +1,11 @@
 // Hand-written mirrors of backend/models/golf.py — keep in sync.
-export type Team = "Men's Team" | "Women's Team";
+export type Team = "Men's Team" | "Women's Team" | "Alumni";
 export type Category = "Putting" | "Full Swing" | "Short Game";
 export type ScoringType = "numeric" | "pass_fail" | "time" | "par";
 export type Direction = "lower" | "higher";
 export type GoalType = "value" | "pb" | "pass";
 
-export const TEAMS: Team[] = ["Men's Team", "Women's Team"];
+export const TEAMS: Team[] = ["Men's Team", "Women's Team", "Alumni"];
 export const CATEGORIES: Category[] = ["Putting", "Full Swing", "Short Game"];
 export const SCORING_TYPES: Record<ScoringType, string> = {
   numeric: "Numeric",
@@ -167,6 +167,8 @@ export interface Notification {
   message: string;
   kind: "dethrone" | "nudge" | "challenge";
   drill_id: string | null;
+  challenge_id: string | null;
+  action: "rematch" | null;
   created_at: string;
   dismissed: boolean;
 }
@@ -268,4 +270,14 @@ export interface ChallengeCreate {
 
 export interface ChallengeOut {
   sent: number;
+}
+
+export interface ChallengeRow {
+  player_id: string;
+  name: string;
+  team: Team;
+  photo_url: string | null;
+  wins: number;
+  losses: number;
+  pending: number;
 }

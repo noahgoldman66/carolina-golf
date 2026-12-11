@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-Team = Literal["Men's Team", "Women's Team"]
+Team = Literal["Men's Team", "Women's Team", "Alumni"]
 Category = Literal["Putting", "Full Swing", "Short Game"]
 ScoringType = Literal["numeric", "pass_fail", "time", "par"]
 Direction = Literal["lower", "higher"]
@@ -174,7 +174,7 @@ class PlanUpdate(PinCheck):
 
 
 class CoachPlanCreate(BaseModel):
-    target: str  # player id, "Men's Team" or "Women's Team"
+    target: str  # player id or a team name
     drill_id: str
     date: str
 
@@ -203,6 +203,8 @@ class Notification(BaseModel):
     message: str
     kind: Literal["dethrone", "nudge", "challenge"] = "dethrone"
     drill_id: Optional[str] = None
+    challenge_id: Optional[str] = None
+    action: Optional[Literal["rematch"]] = None  # "beat your challenge" alerts offer a one-tap rematch
     created_at: datetime
     dismissed: bool = False
 
@@ -304,3 +306,13 @@ class ChallengeCreate(PinCheck):
 
 class ChallengeOut(BaseModel):
     sent: int
+
+
+class ChallengeRow(BaseModel):
+    player_id: str
+    name: str
+    team: Team
+    photo_url: Optional[str] = None
+    wins: int
+    losses: int
+    pending: int

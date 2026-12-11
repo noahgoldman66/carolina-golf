@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUpload } from "@/lib/api";
-import { compressImage, errMsg, formatScore, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
+import { compressImage, errMsg, formatScore, teamShort, teamSlug, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
   type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DeletedAttemptView, type DrillUpdate, type GoalType, type OkOut,
@@ -352,7 +352,7 @@ function RosterAdmin({ pin }: { pin: string }) {
           <button
             key={t}
             type="button"
-            data-testid={`roster-filter-${t === "all" ? "all" : t.startsWith("Men") ? "men" : "women"}`}
+            data-testid={`roster-filter-${t === "all" ? "all" : teamSlug(t)}`}
             onClick={() => setTeamFilter(t)}
             className={`h-10 rounded-full px-4 text-sm font-bold transition-colors duration-150 ${teamFilter === t ? "bg-navy text-white" : "border bg-white text-navy"}`}
           >
@@ -558,11 +558,11 @@ function PracticePulse({ pin }: { pin: string }) {
           Next <ChevronRight className="size-5" />
         </Button>
       </div>
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-ice-2 p-1">
+      <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
         {(["all", ...TEAMS] as const).map((t) => (
-          <button key={t} type="button" data-testid={`pulse-team-${t === "all" ? "all" : t.startsWith("Men") ? "men" : "women"}`} onClick={() => setTeam(t)}
+          <button key={t} type="button" data-testid={`pulse-team-${t === "all" ? "all" : teamSlug(t)}`} onClick={() => setTeam(t)}
             className={`h-10 rounded-lg text-xs font-bold transition-colors duration-150 ${team === t ? "bg-navy text-white" : "text-navy hover:bg-white"}`}>
-            {t === "all" ? "All Players" : t}
+            {t === "all" ? "All" : teamShort(t)}
           </button>
         ))}
       </div>

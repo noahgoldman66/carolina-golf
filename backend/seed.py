@@ -7,6 +7,7 @@ from lib.db import db, ensure_indexes
 from models.golf import Drill, PlayerCoach
 
 MEN = ["Andrew DiBitetto", "Noah Goldman", "Niall Sheils Donegan", "Sihan Sandhu", "Ethan Paschal", "Grant Roscich", "Misha Golod", "Carson Bertagnole", "Mack Edwards", "Preston Hage", "Asher Vargas", "Coltrane Mittag"]
+ALUMNI = ["Keaton Vo", "Maxwell Ford", "Austin Greaser"]
 WOMEN = ["Aimee Neff", "Katherine Hamski", "Justine Fournand", "Ing Iadpluem", "Romane Poissonnier", "Marie Prats-Rigual", "Grace Ridenour", "Reagan Southerland", "Mila Tamisier", "Katie Vu", "Helen Yeung"]
 
 
@@ -73,7 +74,8 @@ async def seed_defaults():
     """Idempotent: inserts the roster (only into an empty DB) and any missing library drills. Runs at app startup."""
     if await db.players.count_documents({}) == 0:
         players = [PlayerCoach(name=n, team="Men's Team", pin=str(1001 + i)) for i, n in enumerate(MEN)] + \
-                  [PlayerCoach(name=n, team="Women's Team", pin=str(1016 + i)) for i, n in enumerate(WOMEN)]
+                  [PlayerCoach(name=n, team="Women's Team", pin=str(1016 + i)) for i, n in enumerate(WOMEN)] + \
+                  [PlayerCoach(name=n, team="Alumni", pin=str(1031 + i)) for i, n in enumerate(ALUMNI)]
         await db.players.insert_many([p.model_dump() for p in players])
         print(f"Seeded {len(players)} players")
     added = 0

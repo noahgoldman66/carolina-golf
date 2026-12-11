@@ -91,7 +91,7 @@ async def coach_assign_plan(body: CoachPlanCreate, coach_pin: str):
     await require_coach(coach_pin)
     if not await db.drills.find_one({"id": body.drill_id}):
         raise HTTPException(status_code=404, detail="Drill not found")
-    q = {"team": body.target} if body.target in ("Men's Team", "Women's Team") else {"id": body.target}
+    q = {"team": body.target} if body.target in ("Men's Team", "Women's Team", "Alumni") else {"id": body.target}
     players = await db.players.find({**q, "active": True}, {"id": 1}).to_list(None)
     if not players:
         raise HTTPException(status_code=404, detail="No matching players")

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { directionLabel, teamShort } from "@/lib/golf";
+import { directionLabel, teamLabel } from "@/lib/golf";
 import type { Direction, Team } from "@/lib/types";
 
 export function DirectionBadge({ direction, className }: { direction: Direction; className?: string }) {
@@ -27,11 +27,13 @@ export function TeamBadge({ team, className }: { team: Team | string; className?
       data-testid="team-badge"
       className={cn(
         "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap",
-        team === "Men's Team" ? "border-navy/30 bg-ice-2 text-navy" : "border-carolina/40 bg-[#EBF4FA] text-[#1e5f8e]",
+        team === "Men's Team" ? "border-navy/30 bg-ice-2 text-navy"
+          : team === "Women's Team" ? "border-carolina/40 bg-[#EBF4FA] text-[#1e5f8e]"
+          : "border-[#F2B705]/50 bg-[#FFF8E1] text-[#7A5500]",
         className,
       )}
     >
-      {teamShort(team)} Team
+      {teamLabel(team)}
     </span>
   );
 }

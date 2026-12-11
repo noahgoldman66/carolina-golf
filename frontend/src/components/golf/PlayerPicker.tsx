@@ -4,6 +4,7 @@ import { Check, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { teamSlug } from "@/lib/golf";
 import { TEAMS, type Player, type Team } from "@/lib/types";
 import { Avatar, TeamBadge } from "./Badges";
 
@@ -41,7 +42,7 @@ export function PlayerPicker({ value, onChange }: { value: string; onChange: (p:
           <button
             key={t}
             type="button"
-            data-testid={`player-team-filter-${t === "all" ? "all" : t.startsWith("Men") ? "men" : "women"}`}
+            data-testid={`player-team-filter-${t === "all" ? "all" : teamSlug(t)}`}
             onClick={() => setTeam(t)}
             className={cn(
               "h-9 rounded-full px-3 text-xs font-semibold transition-colors duration-150",

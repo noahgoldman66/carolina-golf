@@ -9,8 +9,8 @@ from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from lib.db import db
-from models.golf import ChallengeCreate, ChallengeOut, Notification, Player
-from routers.golf import LIVE, check_player_pin, fmt_score, require_coach
+from models.golf import ChallengeCreate, ChallengeOut, ChallengeRow, Notification, PinCheck, Player
+from routers.golf import CHALLENGE_WINDOW, LIVE, aware, check_player_pin, fmt_score, require_coach
 from storage import APP_NAME, get_object, put_object
 
 router = APIRouter()
@@ -96,7 +96,58 @@ async def send_challenge(body: ChallengeCreate):
                                         "drill_id": d["id"], "score": att["score"], "status": "open", "created_at": now})
         await db.notifications.insert_one(Notification(
             player_id=tid, kind="challenge", drill_id=d["id"], created_at=now,
-            message=f"{me['name']} challenged you to beat {score} on {d['name']}. Think you can?",
+            message=f"{me['name']} challenged you to beat {score} on {d['name']}. You have 7 days — think you can?",
         ).model_dump())
         sent += 1
     return ChallengeOut(sent=sent)
+
+
+@router.post("/challenges/{id}/rematch", response_model=ChallengeOut)
+async def rematch(id: str, body: PinCheck):
+    """The beaten challenger takes on the winner's new score."""
+    me = await check_player_pin(body.player_id, body.pin)
+    ch = await db.challenges.find_one({"id": id, "from_id": me["id"], "status": "beaten"}, {"_id": 0})
+    if not ch:
+        raise HTTPException(status_code=404, detail="Challenge not found")
+    if ch.get("rematched"):
+        raise HTTPException(status_code=409, detail="Rematch already sent")
+    winner = await db.players.find_one({"id": ch["to_id"], "active": True}, {"_id": 0})
+    d = await db.drills.find_one({"id": ch["drill_id"]}, {"_id": 0})
+    if not winner or not d:
+        raise HTTPException(status_code=404, detail="That player or drill is no longer available")
+    now = datetime.now(timezone.utc)
+    await db.challenges.insert_one({"id": str(uuid.uuid4()), "from_id": winner["id"], "to_id": me["id"],
+                                    "attempt_id": ch["beaten_attempt_id"], "drill_id": d["id"], "score": ch["beaten_score"],
+                                    "status": "open", "created_at": now, "rematch_of": ch["id"]})
+    await db.challenges.update_one({"id": id}, {"$set": {"rematched": True}})
+    await db.notifications.insert_one(Notification(
+        player_id=winner["id"], kind="challenge", drill_id=d["id"], created_at=now,
+        message=f"{me['name']} wants a rematch on {d['name']} — they're coming for your {fmt_score(ch['beaten_score'], d)} in the next 7 days.",
+    ).model_dump())
+    return ChallengeOut(sent=1)
+
+
+@router.get("/challenges/scoreboard", response_model=list[ChallengeRow])
+async def challenge_scoreboard(team: str = "all"):
+    """Win = you beat a challenge, or nobody beat yours within 7 days. Loss = the reverse. Open ones are pending."""
+    q: dict = {"active": True} | ({} if team == "all" else {"team": team})
+    players = {p["id"]: p for p in await db.players.find(q, {"_id": 0, "pin": 0}).to_list(None)}
+    rec = {pid: {"wins": 0, "losses": 0, "pending": 0} for pid in players}
+    cutoff = datetime.now(timezone.utc) - CHALLENGE_WINDOW
+
+    def bump(pid: str, key: str):
+        if pid in rec:
+            rec[pid][key] += 1
+
+    async for c in db.challenges.find({}, {"_id": 0}):
+        if c["status"] == "beaten":
+            bump(c["to_id"], "wins"), bump(c["from_id"], "losses")
+        elif aware(c["created_at"]) < cutoff:
+            bump(c["from_id"], "wins"), bump(c["to_id"], "losses")
+        else:
+            bump(c["from_id"], "pending"), bump(c["to_id"], "pending")
+    rows = [ChallengeRow(player_id=pid, name=players[pid]["name"], team=players[pid]["team"],
+                         photo_url=players[pid].get("photo_url"), **r)
+            for pid, r in rec.items() if r["wins"] or r["losses"] or r["pending"]]
+    rows.sort(key=lambda r: (-r.wins, r.losses, -r.pending, r.name))
+    return rows

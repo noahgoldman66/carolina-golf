@@ -4,18 +4,20 @@ import { Crown } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatScore, prettyDate, shortDate, useDevicePlayer } from "@/lib/golf";
+import { formatScore, prettyDate, shortDate, teamShort, teamSlug, useDevicePlayer } from "@/lib/golf";
 import { CATEGORIES, TEAMS, type LeaderRow, type Team } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { useDrills } from "./Drills";
 import { SeasonPicker } from "@/components/golf/SeasonPicker";
+import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 
-type Mode = "drill" | "category" | "season";
+type Mode = "drill" | "category" | "season" | "challenges";
 const MODES: { id: Mode; label: string }[] = [
   { id: "drill", label: "Individual Drill" },
   { id: "category", label: "Category" },
   { id: "season", label: "Season Points" },
+  { id: "challenges", label: "Challenges" },
 ];
 
 export default function Leaderboards() {
@@ -36,7 +38,7 @@ export default function Leaderboards() {
   const lb = useQuery({
     queryKey: ["leaderboard", params.toString()],
     queryFn: () => apiGet<LeaderRow[]>(`/leaderboard?${params.toString()}`),
-    enabled: mode !== "drill" || !!drill,
+    enabled: mode !== "challenges" && (mode !== "drill" || !!drill),
   });
   const rows = lb.isError ? [] : lb.data ?? [];
 
@@ -52,24 +54,24 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Ranked by each drill's scoring direction" />
 
       <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
-        <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-ice-2 p-1">
+        {mode !== "challenges" && <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />}
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
           {(["all", ...TEAMS] as const).map((t) => (
             <button
               key={t}
               type="button"
-              data-testid={`lb-team-${t === "all" ? "all" : t.startsWith("Men") ? "men" : "women"}`}
+              data-testid={`lb-team-${t === "all" ? "all" : teamSlug(t)}`}
               onClick={() => setTeam(t)}
               className={cn(
                 "h-11 rounded-lg text-xs font-bold transition-colors duration-150 sm:text-sm",
                 team === t ? "bg-navy text-white" : "text-navy hover:bg-white",
               )}
             >
-              {t === "all" ? "All Players" : t}
+              {t === "all" ? "All" : teamShort(t)}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -116,11 +118,12 @@ export default function Leaderboards() {
             </SelectContent>
           </Select>
         )}
-        {mode !== "drill" && (
+        {(mode === "category" || mode === "season") && (
           <p className="text-xs text-slate-ink">Points: 1 per logged drill + 2 bonus when the goal is beaten (Pass, target, or new Personal Best).</p>
         )}
       </div>
 
+      {mode === "challenges" ? <ChallengeBoard team={team} /> : <>
       {lb.isLoading && <p className="text-slate-ink">Loading leaderboard…</p>}
       {!lb.isLoading && rows.length === 0 && (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">No scores logged for this view yet.</p>
@@ -193,6 +196,7 @@ export default function Leaderboards() {
           </div>
         </>
       )}
+      </>}
     </div>
   );
 }

@@ -128,6 +128,7 @@ def ranked(agg: dict[str, dict], direction: str, pass_mode: bool, allowed: set[s
 
 
 PIN_SETUP_REQUIRED = "Choose your private PIN first"
+CHALLENGE_WINDOW = timedelta(days=7)  # unbeaten after 7 days = challenger wins
 
 
 async def check_player_pin(player_id: str, pin: str, allow_coach: bool = False, setup_ok: bool = False) -> dict:
@@ -162,7 +163,7 @@ async def verify_pin(body: PinCheck):
     return Player(**await check_player_pin(body.player_id, body.pin, setup_ok=True))
 
 
-DEFAULT_PINS = {str(n) for n in range(1001, 1031)}
+DEFAULT_PINS = {str(n) for n in range(1001, 1041)}
 
 
 @router.post("/auth/set-pin", response_model=Player)
@@ -259,13 +260,16 @@ async def log_attempt(body: AttemptCreate):
                                {"$set": {"completed": True}})
 
     # Challenges this player just beat → tell whoever sent them.
-    async for ch in db.challenges.find({"to_id": p["id"], "drill_id": d["id"], "status": "open"}, {"_id": 0}):
+    async for ch in db.challenges.find({"to_id": p["id"], "drill_id": d["id"], "status": "open",
+                                        "created_at": {"$gte": now - CHALLENGE_WINDOW}}, {"_id": 0}):
         won = bool(passed) if pass_mode else better(d["direction"], score, ch["score"])
         if not won:
             continue
-        await db.challenges.update_one({"id": ch["id"]}, {"$set": {"status": "beaten", "beaten_at": now}})
+        await db.challenges.update_one({"id": ch["id"]}, {"$set": {"status": "beaten", "beaten_at": now,
+                                                                   "beaten_score": score, "beaten_attempt_id": att.id}})
         await db.notifications.insert_one(Notification(
             player_id=ch["from_id"], kind="challenge", drill_id=d["id"], created_at=now,
+            challenge_id=ch["id"], action="rematch",
             message=f"{p['name']} beat your challenge on {d['name']} with {fmt_score(score, d)} (you set {fmt_score(ch['score'], d)}). Run it back?",
         ).model_dump())
 
