@@ -71,6 +71,9 @@ async def update_plan(id: str, body: PlanUpdate):
                                              projection={"_id": 0}, return_document=True)
     if not doc:
         raise HTTPException(status_code=404, detail="Plan item not found")
+    if doc.get("completed") and doc.get("coach_assigned"):
+        from routers.badges import check_coachs_pet  # local import avoids a cycle
+        await check_coachs_pet(doc["player_id"], doc["date"])
     return doc
 
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, Swords } from "lucide-react";
+import { Award, Check, Swords } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,16 @@ export function ChallengePanel({ attempt, pin, onDone }: { attempt: AttemptView;
         <p className="text-[11px] font-bold tracking-widest text-carolina uppercase">Score logged</p>
         <p className="tnum text-3xl font-extrabold" data-testid="challenge-logged-score">{score}</p>
         <p className="text-sm text-white/80">{attempt.drill_name}{attempt.beat ? " · Goal beaten!" : ""}</p>
+        {attempt.new_badges.length > 0 && (
+          <div className="animate-pop-in mt-3 rounded-xl border-2 border-[#F2B705] bg-[#F2B705]/15 p-2.5" data-testid="badge-unlocked-banner">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-[#F2B705] uppercase"><Award className="size-4" /> Badge Unlocked!</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {attempt.new_badges.map((b) => (
+                <span key={b} className="rounded-full bg-[#F2B705] px-2 py-0.5 text-[11px] font-extrabold text-navy" data-testid="badge-unlocked-item">{b}</span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       <div>
         <p className="flex items-center gap-2 font-extrabold text-navy"><Swords className="size-5 text-carolina" /> Challenge a teammate</p>

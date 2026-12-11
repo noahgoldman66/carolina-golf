@@ -234,6 +234,8 @@ async def log_attempt(body: AttemptCreate):
     else:
         beat = score <= d["benchmark"] if d["direction"] == "lower" else score >= d["benchmark"]
 
+    from routers.badges import compute_crowns, evaluate_after_attempt  # local import: badges imports this module
+    crowns_before = await compute_crowns()
     now = datetime.now(timezone.utc)
     att = Attempt(player_id=p["id"], drill_id=d["id"], score=score, passed=passed, beat=beat,
                   notes=body.notes.strip(), created_at=now, date=now.astimezone(ZoneInfo(TZ)).strftime("%Y-%m-%d"))
@@ -264,7 +266,8 @@ async def log_attempt(body: AttemptCreate):
     # Challenges this player just beat → tell whoever sent them.
     async for ch in db.challenges.find({"to_id": p["id"], "drill_id": d["id"], "status": "open",
                                         "created_at": {"$gte": now - CHALLENGE_WINDOW}}, {"_id": 0}):
-        won = bool(passed) if pass_mode else better(d["direction"], score, ch["score"])
+        # Must strictly beat the challenge score; on pass/fail a pass only beats a fail (a tie is not a win).
+        won = better("higher" if pass_mode else d["direction"], score, ch["score"])
         if not won:
             continue
         await db.challenges.update_one({"id": ch["id"]}, {"$set": {"status": "beaten", "beaten_at": now,
@@ -278,6 +281,7 @@ async def log_attempt(body: AttemptCreate):
     view = to_view(att.model_dump(), {p["id"]: p}, {d["id"]: d})
     assert view
     view.is_pb, view.is_record = is_pb, is_record
+    view.new_badges = await evaluate_after_attempt(p["id"], att.date, beat, bool(dethroned), crowns_before)
     return view
 
 

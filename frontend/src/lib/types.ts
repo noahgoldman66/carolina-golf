@@ -100,6 +100,7 @@ export interface AttemptView extends Attempt {
   photo_url: string | null;
   is_pb: boolean;
   is_record: boolean;
+  new_badges: string[];
 }
 
 export interface StatsOut {
@@ -280,4 +281,27 @@ export interface ChallengeRow {
   wins: number;
   losses: number;
   pending: number;
+}
+
+export type CrownKey = "flatstick_royalty" | "bmw_badge" | "wedge_sniper" | "program_one";
+export type BadgeKey = "iron_tar_heel" | "coachs_pet" | "cold_blooded" | "giant_slayer";
+export type BadgeTier = "bronze" | "silver" | "gold";
+
+export interface CrownHolder {
+  key: CrownKey;
+  label: string;
+  player_id: string | null;
+  count: number;
+}
+
+export interface PlayerBadge {
+  player_id: string;
+  badge: BadgeKey;
+  tier: BadgeTier | null;
+  earned_at: string;
+}
+
+export interface BadgeSummary {
+  crowns: CrownHolder[];
+  earned: PlayerBadge[];
 }

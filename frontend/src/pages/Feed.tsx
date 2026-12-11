@@ -1,10 +1,10 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
-import { formatScore, shortName, teamShort, timeAgo, vsText } from "@/lib/golf";
+import { formatScore, shortName, teamLabel, timeAgo, vsText } from "@/lib/golf";
 import type { FeedOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
-import { Avatar, BeatPill, DirectionBadge } from "@/components/golf/Badges";
+import { AchievementPills, Avatar, BeatPill, DirectionBadge } from "@/components/golf/Badges";
 
 const PAGE = 15;
 
@@ -49,7 +49,7 @@ export default function Feed() {
             <div className="min-w-0 flex-1">
               <p className="text-sm leading-snug text-navy">
                 <b>{shortName(a.player_name)}</b>{" "}
-                <span className="text-slate-ink">({teamShort(a.team)} Team)</span> logged{" "}
+                <span className="text-slate-ink">({teamLabel(a.team)})</span> <AchievementPills playerId={a.player_id} /> logged{" "}
                 <b className="tnum">{formatScore(a.score, a)}</b> on <b>{a.drill_name}</b>
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

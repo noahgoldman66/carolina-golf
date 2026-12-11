@@ -64,3 +64,11 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 - Teams: "Men's Team", "Women's Team", "Alumni" (Keaton Vo 1031, Maxwell Ford 1032, Austin Greaser 1033 — starting PINs). All team filters (leaderboard, pulse, roster, player picker) show All / Men's / Women's / Alumni. Coach can assign plans to "Entire Alumni". Alumni challenge only Alumni.
 - Challenges have a 7-day window. Scoreboard GET /api/challenges/scoreboard?team= → rows {wins, losses, pending}: target beats it = target win / challenger loss; unbeaten after 7 days = challenger win / target loss; otherwise pending. Shown as Leaderboards → "Challenges" mode (season picker hidden there).
 - "Beat your challenge" notifications carry challenge_id + action "rematch". POST /api/challenges/{id}/rematch {player_id, pin} (only the beaten challenger, once → 409 after) creates a new challenge from the winner to the beaten player at the winner's score and alerts the winner. Rematch button in the alert banner and the bell list.
+
+## Badges & Transferable Crowns (routers/badges.py, components/golf/Badges.tsx)
+- Live crowns (current season, recomputed on read): Flatstick Royalty = most #1 spots on Putting drills; BMW Badge = most #1 on Full Swing (excl. wedge drills); Wedge Sniper = most #1 on Short Game + "Wedge Windows on Quad" + "30 for 90 on Quad"; Program #1 = #1 in Season Points. Ties → more #1 spots overall, then name.
+- Permanent badges (player_badges, unique player+badge+tier): Iron Tar Heel bronze/silver/gold at 7/14/30-day streaks; Coach's Pet = all coach-assigned drills in a Mon–Sun week completed (checked on score log + plan check-off); Cold Blooded = goal beaten on the first logged attempt of the day; Giant Slayer = dethroned a #1 (overall or team).
+- GET /api/badges → {crowns[], earned[]}. POST /api/attempts returns new_badges[] → "BADGE UNLOCKED!" celebration + gold banner in the post-score panel.
+- UI: My Stats "Badges & Crowns" trophy case (locked = muted, tap for how-to-unlock); up to 2 pills next to names on leaderboard rows and feed cards.
+- Challenges: must strictly beat the score; pass/fail — a pass only beats a fail (pass vs pass is not a win; unbeaten after 7 days = challenger win).
+- Season points: 1 per drill (no goal bonus).

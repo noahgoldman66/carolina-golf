@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatScore, prettyDate, shortDate, teamShort, teamSlug, useDevicePlayer } from "@/lib/golf";
 import { CATEGORIES, TEAMS, type LeaderRow, type Team } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
-import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
+import { AchievementPills, Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { useDrills } from "./Drills";
 import { SeasonPicker } from "@/components/golf/SeasonPicker";
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
@@ -185,7 +185,10 @@ export default function Leaderboards() {
                 </span>
                 <Avatar name={r.name} photo={r.photo_url} className="size-9 text-xs" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold text-navy">{r.name}</p>
+                  <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-bold text-navy">
+                    <span className="truncate">{r.name}</span>
+                    <AchievementPills playerId={r.player_id} />
+                  </p>
                   <div className="flex items-center gap-2">
                     <TeamBadge team={r.team} />
                     <span className="text-[11px] text-slate-ink">{prettyDate(r.date)}</span>

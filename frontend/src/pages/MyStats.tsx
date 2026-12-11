@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { errMsg, formatScore, goalText, isPinError, prettyDate, shortDate, useDevicePlayer, vsText } from "@/lib/golf";
 import type { AttemptView, OkOut, Player, StatsOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
-import { BeatPill, DirectionBadge, PbBadge, TeamBadge } from "@/components/golf/Badges";
+import { TeamBadge, TrophyCase } from "@/components/golf/Badges";
 import { PinInput, PlayerPicker } from "@/components/golf/PlayerPicker";
 import { useDrills } from "./Drills";
 import SeasonRecap from "@/components/golf/SeasonRecap";
@@ -180,6 +180,7 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
         </button>
         </div>
       </div>
+      <TrophyCase playerId={data.player.id} />
       {recapOpen && <SeasonRecap playerId={data.player.id} pin={pin} seasonId={recapSeason} onClose={() => setRecapOpen(false)} />}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {cards.map(({ label, value, icon: Icon, id }, i) => (

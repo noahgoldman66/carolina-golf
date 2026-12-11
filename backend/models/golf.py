@@ -116,6 +116,7 @@ class AttemptView(Attempt):
     photo_url: Optional[str] = None
     is_pb: bool = False
     is_record: bool = False
+    new_badges: list[str] = []  # badges unlocked / crowns captured by this score (only on POST /attempts)
 
 
 class StatsOut(BaseModel):
@@ -316,3 +317,22 @@ class ChallengeRow(BaseModel):
     wins: int
     losses: int
     pending: int
+
+
+class CrownHolder(BaseModel):
+    key: Literal["flatstick_royalty", "bmw_badge", "wedge_sniper", "program_one"]
+    label: str
+    player_id: Optional[str] = None
+    count: int = 0  # #1 spots held (season points for Program #1)
+
+
+class PlayerBadge(BaseModel):
+    player_id: str
+    badge: Literal["iron_tar_heel", "coachs_pet", "cold_blooded", "giant_slayer"]
+    tier: Optional[Literal["bronze", "silver", "gold"]] = None
+    earned_at: datetime
+
+
+class BadgeSummary(BaseModel):
+    crowns: list[CrownHolder]
+    earned: list[PlayerBadge]
