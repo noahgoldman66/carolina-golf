@@ -92,3 +92,4 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 - 21 Champion crown (twenty_one_champ, Medal icon): most 21 wins (passed scores on tool "h2h" drills) in the current season; tie → earliest to reach the count. 9 achievements total in the trophy case.
 - Each saved 21 result posts ONE feed_events row (kind "match", label "A and B beat C and D") shown as a blue "21 Result" card; the per-player 21 score rows are excluded from the feed list. logH2H probes h2h_matches first and fails cleanly (503) if h2h.sql hasn't been run.
 - Drill "21" was inserted directly into Supabase drills (id "21", Short Game, tool h2h) — h2h.sql still needed for the h2h_matches table.
+- iOS Home-Screen PWA: index.html has viewport-fit=cover + black-translucent; header navy layer pads by env(safe-area-inset-top) (+left/right), bottom nav by safe-area bottom/left/right, main content bottom padding adds the bottom inset, Season Recap overlay pads top/bottom.

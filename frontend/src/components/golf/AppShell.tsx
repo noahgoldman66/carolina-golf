@@ -132,8 +132,10 @@ export default function AppShell() {
 
   return (
     <div className="min-h-dvh overflow-x-hidden bg-ice">
-      <header className="sticky top-0 z-40 text-white">
-        <div className="bg-navy">
+      <header className="sticky top-0 z-40 text-white" data-testid="app-header">
+        {/* Home-Screen (standalone) iOS: viewport-fit=cover + black-translucent draws under the notch /
+            Dynamic Island, so the navy bar pads itself down by the safe-area inset (0 in normal browsers). */}
+        <div className="bg-navy pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]" data-testid="app-header-safe-area">
           <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
             <div className="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
               {/* brightness lifts the baked-in grey checkerboard to white; multiply drops the white onto the tile */}
@@ -225,11 +227,11 @@ export default function AppShell() {
         )}
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pt-5 pb-32">
+      <main className="mx-auto max-w-5xl px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-carolina bg-navy pb-[env(safe-area-inset-bottom)]" data-testid="bottom-nav">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-carolina bg-navy pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]" data-testid="bottom-nav">
         <div className="mx-auto grid max-w-5xl grid-cols-6">
           {TABS.map(({ to, label, icon: Icon, id }) => (
             <NavLink

@@ -103,7 +103,7 @@ export default function SeasonRecap({ playerId, pin, seasonId, onClose }: { play
 
   const slide = slides[i];
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80" data-testid="season-recap">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" data-testid="season-recap">
       <div className={cn("relative flex h-dvh w-full max-w-md flex-col overflow-hidden text-white sm:h-[90dvh] sm:rounded-3xl", onSummary ? "bg-ice text-navy" : slide?.bg ?? "argyle-bg")}>
         <div className="absolute inset-x-0 top-0 z-10 flex gap-1 px-3 pt-3">
           {Array.from({ length: count }, (_, n) => (
