@@ -16,9 +16,9 @@ import { H2HBoard } from "@/components/golf/HeadToHead";
 
 type Mode = "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
+  { id: "season", label: "Season Points" },
   { id: "drill", label: "Individual Drill" },
   { id: "category", label: "Category" },
-  { id: "season", label: "Season Points" },
   { id: "challenges", label: "Challenges" },
   { id: "h2h", label: "21 Head-to-Head" },
 ];
@@ -28,7 +28,7 @@ export default function Leaderboards() {
   const me = useDevicePlayer();
   // Players see their own team first; "All Players" shows everyone.
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
-  const [mode, setMode] = useState<Mode>("drill");
+  const [mode, setMode] = useState<Mode>("season");
   const [drillId, setDrillId] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [season, setSeason] = useState("current");
