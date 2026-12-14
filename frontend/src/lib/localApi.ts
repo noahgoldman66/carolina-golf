@@ -586,7 +586,8 @@ async function sendChallenge(b: R) {
   if (!att) fail(404, "Score not found");
   const d = (await one("drills", (q) => q.eq("id", att.drill_id)))!;
   const targetIds: string[] = Array.isArray(b.target_ids) ? b.target_ids.slice(0, 15) : [];
-  const ids = (await rows("players", (q) => q.in("id", targetIds.length ? targetIds : ["-"]).eq("active", true).eq("team", me.team)))
+  // Alumni can challenge anyone; Men's / Women's players challenge their own team.
+  const ids = (await rows("players", (q) => { const b = q.in("id", targetIds.length ? targetIds : ["-"]).eq("active", true); return me.team === "Alumni" ? b : b.eq("team", me.team); }))
     .map((t) => t.id).filter((id) => id !== me.id);
   if (!ids.length) fail(422, "Pick at least one teammate");
   const now = nowIso();

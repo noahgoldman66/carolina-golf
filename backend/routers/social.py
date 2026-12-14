@@ -81,7 +81,8 @@ async def send_challenge(body: ChallengeCreate):
     if not att:
         raise HTTPException(status_code=404, detail="Score not found")
     d = await db.drills.find_one({"id": att["drill_id"]}, {"_id": 0})
-    targets = await db.players.find({"id": {"$in": body.target_ids}, "active": True, "team": me["team"]},
+    team_q = {} if me["team"] == "Alumni" else {"team": me["team"]}  # Alumni can challenge anyone
+    targets = await db.players.find({"id": {"$in": body.target_ids}, "active": True, **team_q},
                                     {"_id": 0, "id": 1}).to_list(None)
     ids = [t["id"] for t in targets if t["id"] != me["id"]]
     if not ids:

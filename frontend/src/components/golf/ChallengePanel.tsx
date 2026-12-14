@@ -13,7 +13,8 @@ import { usePlayers } from "./PlayerPicker";
 /** Shown after a score is logged: pick teammates (same team) to challenge to beat it. */
 export function ChallengePanel({ attempt, pin, onDone }: { attempt: AttemptView; pin: string; onDone: () => void }) {
   const { data: players = [] } = usePlayers();
-  const mates = players.filter((p) => p.team === attempt.team && p.id !== attempt.player_id);
+  // Alumni can challenge anyone; everyone else challenges their own team.
+  const mates = players.filter((p) => p.id !== attempt.player_id && (attempt.team === "Alumni" || p.team === attempt.team));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setPicked((s) => {
     const n = new Set(s);
@@ -51,7 +52,9 @@ export function ChallengePanel({ attempt, pin, onDone }: { attempt: AttemptView;
       </div>
       <div>
         <p className="flex items-center gap-2 font-extrabold text-navy"><Swords className="size-5 text-carolina" /> Challenge a teammate</p>
-        <p className="text-sm text-slate-ink">They get an alert to beat {score}. You'll hear about it if they do.</p>
+        <p className="text-sm text-slate-ink">
+          {attempt.team === "Alumni" ? "Alumni can challenge anyone on the roster. " : ""}They get an alert to beat {score}. You'll hear about it if they do.
+        </p>
       </div>
       <div className="grid max-h-64 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2" data-testid="challenge-teammate-list">
         {mates.map((p) => {
