@@ -12,13 +12,15 @@ import { useDrills } from "./Drills";
 import { SeasonPicker } from "@/components/golf/SeasonPicker";
 import { DateRangeFilter, bounds, useDateRange, useToday } from "@/components/golf/StatsViews";
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
+import { H2HBoard } from "@/components/golf/HeadToHead";
 
-type Mode = "drill" | "category" | "season" | "challenges";
+type Mode = "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
   { id: "drill", label: "Individual Drill" },
   { id: "category", label: "Category" },
   { id: "season", label: "Season Points" },
   { id: "challenges", label: "Challenges" },
+  { id: "h2h", label: "21 Head-to-Head" },
 ];
 
 export default function Leaderboards() {
@@ -46,7 +48,7 @@ export default function Leaderboards() {
   const lb = useQuery({
     queryKey: ["leaderboard", params.toString()],
     queryFn: () => apiGet<LeaderRow[]>(`/leaderboard?${params.toString()}`),
-    enabled: mode !== "challenges" && (mode !== "drill" || !!drill),
+    enabled: mode !== "challenges" && mode !== "h2h" && (mode !== "drill" || !!drill),
   });
   const rows = lb.isError ? [] : lb.data ?? [];
 
@@ -93,7 +95,7 @@ export default function Leaderboards() {
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-5">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -145,7 +147,7 @@ export default function Leaderboards() {
         )}
       </div>
 
-      {mode === "challenges" ? <ChallengeBoard team={team} /> : <>
+      {mode === "challenges" ? <ChallengeBoard team={team} /> : mode === "h2h" ? <H2HBoard qs={params.toString()} /> : <>
       {lb.isLoading && <p className="text-slate-ink">Loading leaderboard…</p>}
       {!lb.isLoading && rows.length === 0 && (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">No scores logged for this view yet.</p>

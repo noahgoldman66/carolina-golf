@@ -325,3 +325,41 @@ export interface BadgeSummary {
   earned: PlayerBadge[];
   slackers: SlackerRow[];
 }
+
+export interface H2HCreate {
+  player_id: string;
+  pin: string;
+  drill_id: string;
+  winners: string[];
+  losers: string[];
+}
+
+export interface H2HOut {
+  match_id: string;
+  recorded: number;
+  new_badges: string[];
+}
+
+export interface H2HRow {
+  player_id: string;
+  name: string;
+  team: Team;
+  photo_url: string | null;
+  wins: number;
+  losses: number;
+  matches: number;
+}
+
+export interface H2HOpponent {
+  player_id: string;
+  name: string;
+  photo_url: string | null;
+  wins: number;
+  losses: number;
+}
+
+export interface H2HPlayerOut {
+  wins: number;
+  losses: number;
+  opponents: H2HOpponent[];
+}

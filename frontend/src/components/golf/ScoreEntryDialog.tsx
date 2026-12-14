@@ -11,6 +11,7 @@ import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { celebrate, errMsg, formatScore, goalText, isPinSetupError, openPinSetup, setDevicePlayer, useDevicePlayer } from "@/lib/golf";
 import { ChallengePanel } from "./ChallengePanel";
+import { H2HForm } from "./HeadToHead";
 import { airHorn, cheer, primeAudio } from "@/lib/sound";
 import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/lib/types";
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
@@ -69,7 +70,7 @@ export default function ScoreEntryDialog({ drill, onClose }: { drill: Drill | nu
   return (
     <Dialog open={!!drill} onOpenChange={(o) => !o && onClose()}>
       <DialogContent data-testid="score-entry-modal" className="max-h-[92dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-0 sm:max-w-lg">
-        {drill && <ScoreForm key={drill.id} drill={drill} onClose={onClose} />}
+        {drill && (drill.tool === "h2h" ? <H2HForm key={drill.id} drill={drill} onClose={onClose} /> : <ScoreForm key={drill.id} drill={drill} onClose={onClose} />)}
       </DialogContent>
     </Dialog>
   );

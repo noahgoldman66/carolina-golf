@@ -11,6 +11,7 @@ import { errMsg, formatScore, goalText, isPinError, prettyDate, shortDate, useDe
 import type { AttemptView, OkOut, Player, StatsOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { TeamBadge, TrophyCase } from "@/components/golf/Badges";
+import { H2HCard } from "@/components/golf/HeadToHead";
 import { PinInput, PlayerPicker } from "@/components/golf/PlayerPicker";
 import { useDrills } from "./Drills";
 import SeasonRecap from "@/components/golf/SeasonRecap";
@@ -181,6 +182,7 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
         </div>
       </div>
       <TrophyCase playerId={data.player.id} />
+      <H2HCard playerId={data.player.id} />
       {recapOpen && <SeasonRecap playerId={data.player.id} pin={pin} seasonId={recapSeason} onClose={() => setRecapOpen(false)} />}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {cards.map(({ label, value, icon: Icon, id }, i) => (

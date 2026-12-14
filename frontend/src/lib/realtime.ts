@@ -12,6 +12,7 @@ const TABLE_KEYS: Record<string, string[]> = {
   challenges: ["challenge-board"],
   practice_plans: ["plans", "coach-pulse"],
   players: ["players", "coach-players", "leaderboard", "feed"],
+  h2h_matches: ["h2h"],
 };
 
 type Status = "off" | "connecting" | "live";

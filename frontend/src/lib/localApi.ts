@@ -644,6 +644,68 @@ async function uploadPhoto(id: string, form: FormData) {
   return publicPlayer(p);
 }
 
+// ---------------- 21 head-to-head ----------------
+async function logH2H(b: R) {
+  const winners: string[] = [...new Set<string>(Array.isArray(b.winners) ? b.winners : [])];
+  const losers: string[] = [...new Set<string>(Array.isArray(b.losers) ? b.losers : [])];
+  if (!winners.includes(b.player_id)) fail(422, "The winner records the result — you must be on the winning side");
+  if (!losers.length) fail(422, "Pick at least one player who lost");
+  if (winners.some((w) => losers.includes(w))) fail(422, "A player can't both win and lose");
+  if (winners.length + losers.length < 2 || winners.length + losers.length > 4) fail(422, "21 is for 2–4 players");
+  const L = await lookups();
+  const d = L.drills.get(b.drill_id);
+  if (!d || d.tool !== "h2h") fail(404, "Drill not found");
+  for (const id of [...winners, ...losers]) if (!L.players.get(id)?.active) fail(404, "One of those players isn't on the roster");
+  const name = (id: string) => L.players.get(id)!.name;
+  const list = (ids: string[]) => ids.map(name).join(", ");
+  // The recorder goes through the normal score flow (PIN check, records, badges, crowns, challenges).
+  const mine = await logAttempt({ player_id: b.player_id, pin: b.pin, drill_id: d.id, score: 1, notes: `21 — beat ${list(losers)}` });
+  const now = nowIso(), date = today();
+  const others = [...winners.filter((w) => w !== b.player_id).map((id) => ({ id, win: true })), ...losers.map((id) => ({ id, win: false }))];
+  await insert("scores", others.map(({ id, win }) => ({
+    id: uuid(), player_id: id, drill_id: d.id, score: win ? 1 : 0, passed: win, beat: win, created_at: now, date, deleted: false,
+    notes: win ? `21 — beat ${list(losers)} (recorded by ${name(b.player_id)})` : `21 — lost to ${list(winners)} (recorded by ${name(b.player_id)})`,
+  })));
+  const match = { id: uuid(), drill_id: d.id, date, created_at: now, recorded_by: b.player_id, winners, losers };
+  await insert("h2h_matches", match);
+  return { match_id: match.id, recorded: winners.length + losers.length, new_badges: mine.new_badges };
+}
+
+async function h2hMatches(qs: URLSearchParams) {
+  const start = qs.get("start"), end = qs.get("end");
+  if ((start && !isDate(start)) || (end && !isDate(end))) fail(422, "Dates must be YYYY-MM-DD");
+  const within = start || end ? (m: R) => (!start || m.date >= start) && (!end || m.date <= end) : inSeason(await resolveSeason(qs.get("season")));
+  return (await rows("h2h_matches")).filter(within);
+}
+
+async function h2hRecords(qs: URLSearchParams) {
+  const team = qs.get("team") ?? "all";
+  const { players } = await lookups();
+  const allowed = activeIds(players, team);
+  const rec = new Map<string, { wins: number; losses: number }>();
+  const bump = (id: string, k: "wins" | "losses") => { if (!allowed.has(id)) return; const r = rec.get(id) ?? { wins: 0, losses: 0 }; r[k] += 1; rec.set(id, r); };
+  for (const m of await h2hMatches(qs)) { m.winners.forEach((id: string) => bump(id, "wins")); m.losers.forEach((id: string) => bump(id, "losses")); }
+  return [...rec.entries()].map(([id, r]) => {
+    const p = players.get(id)!;
+    return { player_id: id, name: p.name, team: p.team, photo_url: p.photo_url ?? null, ...r, matches: r.wins + r.losses };
+  }).sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
+}
+
+async function h2hPlayer(id: string, qs: URLSearchParams) {
+  const { players } = await lookups();
+  const opp = new Map<string, { wins: number; losses: number }>();
+  let wins = 0, losses = 0;
+  const bump = (o: string, k: "wins" | "losses") => { const r = opp.get(o) ?? { wins: 0, losses: 0 }; r[k] += 1; opp.set(o, r); };
+  for (const m of await h2hMatches(qs)) {
+    if (m.winners.includes(id)) { wins += 1; m.losers.forEach((o: string) => bump(o, "wins")); }
+    else if (m.losers.includes(id)) { losses += 1; m.winners.forEach((o: string) => bump(o, "losses")); }
+  }
+  const opponents = [...opp.entries()].filter(([o]) => players.has(o))
+    .map(([o, r]) => ({ player_id: o, name: players.get(o)!.name, photo_url: players.get(o)!.photo_url ?? null, ...r }))
+    .sort((a, b) => b.wins + b.losses - (a.wins + a.losses) || a.name.localeCompare(b.name));
+  return { wins, losses, opponents };
+}
+
 // ---------------- router ----------------
 type Handler = (m: string[], qs: URLSearchParams, body: R) => Promise<unknown>;
 const routes: [string, RegExp, Handler][] = [
@@ -826,6 +888,9 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/challenges$/, async (_m, _q, b) => sendChallenge(b)],
   ["POST", /^\/challenges\/([^/]+)\/rematch$/, async ([, id], _q, b) => rematch(id, b)],
   ["GET", /^\/challenges\/scoreboard$/, async (_m, qs) => scoreboard(qs)],
+  ["POST", /^\/h2h$/, async (_m, _q, b) => logH2H(b)],
+  ["GET", /^\/h2h\/records$/, async (_m, qs) => h2hRecords(qs)],
+  ["GET", /^\/h2h\/player\/([^/]+)$/, async ([, id], qs) => h2hPlayer(id, qs)],
 ];
 
 /** Same contract as the HTTP API: path like "/api/leaderboard?mode=drill". Throws ApiError on failure. */

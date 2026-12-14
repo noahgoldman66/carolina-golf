@@ -84,3 +84,8 @@ Real roster: 23 players — Men's 12 (PINs 1001–1012, Andrew DiBitetto … Col
 - Headshots in Supabase mode are stored as compressed JPEG data URLs in players.photo_url (no storage bucket). CSV export generated in the browser.
 - Existing MongoDB data is NOT migrated (no real scores existed at switch time); roster, drills, seasons, coach PIN are seeded by the SQL.
 - Live updates: src/lib/realtime.ts (useRealtimeSync in AppShell) subscribes to Supabase Realtime postgres_changes on scores, dethrone_alerts, feed_events, player_badges, challenges, practice_plans, players and invalidates the matching TanStack Query keys (batched 250 ms). Requires /app/supabase/realtime.sql (adds tables to the supabase_realtime publication). Polling (alerts 6 s, feed 30 s) stays as a fallback. Feed header shows LIVE when the channel is subscribed, AUTO-REFRESH otherwise.
+
+## 21 (Short Game head-to-head)
+- Drill id "21", Short Game, pass_fail (win = pass), tool "h2h" (seeded by /app/supabase/h2h.sql, which also creates h2h_matches {id, drill_id, date, created_at, recorded_by, winners[], losers[]} + RLS + realtime).
+- Opening 21 shows H2HForm (components/golf/HeadToHead.tsx): signed-in recorder is a winner; mark teammates W (team comp) and losers L; 2–4 players. POST /api/h2h (localApi) runs the recorder's score through the normal logAttempt flow (PIN, records, badges, crowns, challenges) and inserts win/loss score rows for everyone else + an h2h_matches row.
+- Records: GET /api/h2h/records?team&season|start&end → Leaderboards "21 Head-to-Head" mode (W, L, Win%); GET /api/h2h/player/{id} → My Stats "21 Head-to-Head" card (total W–L + per-opponent). The 21 drill leaderboard ranks by total wins (pass count).
