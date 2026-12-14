@@ -682,6 +682,10 @@ async function logH2H(b: R) {
     id: uuid(), player_id: id, drill_id: d.id, score: win ? 1 : 0, passed: win, beat: win, created_at: now, date, deleted: false,
     notes: win ? `21 — beat ${list(losers)} (recorded by ${name(b.player_id)})` : `21 — lost to ${list(winners)} (recorded by ${name(b.player_id)})`,
   })));
+  // Everyone who played gets their planned / coach-assigned 21 for today ticked off (the recorder's is done by logAttempt).
+  const otherIds = others.map((o) => o.id);
+  await update("practice_plans", { completed: true }, (q) => q.in("player_id", otherIds).eq("drill_id", d.id).eq("date", date).eq("completed", false));
+  for (const id of otherIds) await checkCoachsPet(id, date);
   const match = { id: uuid(), drill_id: d.id, date, created_at: now, recorded_by: b.player_id, winners, losers };
   await insert("h2h_matches", match);
   await postEvent(b.player_id, "match", "21", `${and(winners)} beat ${and(losers)}`,
