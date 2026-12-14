@@ -13,6 +13,7 @@ import { SeasonPicker } from "@/components/golf/SeasonPicker";
 import { DateRangeFilter, bounds, useDateRange, useToday } from "@/components/golf/StatsViews";
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 import { H2HBoard } from "@/components/golf/HeadToHead";
+import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
 
 type Mode = "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
@@ -148,6 +149,7 @@ export default function Leaderboards() {
       </div>
 
       {mode === "challenges" ? <ChallengeBoard team={team} /> : mode === "h2h" ? <H2HBoard qs={params.toString()} /> : <>
+      {mode === "season" && <WeeklyLeader team={team} />}
       {lb.isLoading && <p className="text-slate-ink">Loading leaderboard…</p>}
       {!lb.isLoading && rows.length === 0 && (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">No scores logged for this view yet.</p>
