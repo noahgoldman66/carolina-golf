@@ -183,8 +183,16 @@ async function checkPlayer(playerId: unknown, pin: unknown, opts: { allowCoach?:
 const isPin = (s: unknown) => typeof s === "string" && /^\d{4}$/.test(s);
 
 // ---------------- seasons ----------------
+const dayBefore = (d: string) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+/** Seasons newest-first. Each gets `count_end`: off-season practice (after a season ends, before the next starts)
+ *  still counts toward the season that just ended, so no logged drill falls into a gap and vanishes from the boards. */
 async function listSeasons() {
-  return (await rows("seasons", (q) => q.eq("archived", false))).sort((a, b) => b.start.localeCompare(a.start));
+  const list = (await rows("seasons", (q) => q.eq("archived", false))).sort((a, b) => b.start.localeCompare(a.start));
+  list.forEach((s, i) => {
+    const next = list[i - 1]; // newer season (list is newest-first)
+    s.count_end = next ? (dayBefore(next.start) < s.end ? s.end : dayBefore(next.start)) : "9999-12-31";
+  });
+  return list;
 }
 function pickCurrent(seasons: R[], t: string) {
   const live = seasons.filter((s) => s.start <= t && t <= s.end);
@@ -194,12 +202,12 @@ function pickCurrent(seasons: R[], t: string) {
 async function resolveSeason(id: unknown): Promise<R | null> {
   if (id === "all") return null;
   if (id && id !== "current") {
-    const s = await one("seasons", (q) => q.eq("id", String(id)).eq("archived", false));
+    const s = (await listSeasons()).find((x) => x.id === String(id));
     return s ?? fail(404, "Season not found");
   }
   return pickCurrent(await listSeasons(), today());
 }
-const inSeason = (s: R | null) => (a: R) => !s || (a.date >= s.start && a.date <= s.end);
+const inSeason = (s: R | null) => (a: R) => !s || (a.date >= s.start && a.date <= (s.count_end ?? s.end));
 const seasonOut = (s: R | null) => (s ? { id: s.id, name: s.name, start: s.start, end: s.end, archived: !!s.archived } : null);
 async function validateSeason(b: R, excludeId?: string) {
   if (!b?.name?.trim() || b.name.length > 40) fail(422, "Season name is required (max 40 characters)");
