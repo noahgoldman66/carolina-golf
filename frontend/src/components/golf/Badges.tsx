@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowDown, ArrowUp, Award, ClipboardCheck, Crosshair, Crown, Flame, Lock, Rocket, Snail, Snowflake, Swords, Trophy, type LucideIcon,
+  ArrowDown, ArrowUp, Award, ClipboardCheck, Crosshair, Crown, Flame, Lock, Medal, Rocket, Snail, Snowflake, Swords, Trophy, type LucideIcon,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiGet } from "@/lib/api";
@@ -98,6 +98,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "bmw_badge", label: "BMW Badge", kind: "crown", icon: Rocket, how: "Hold the most #1 leaderboard spots across all Full Swing drills this season." },
   { key: "wedge_sniper", label: "Wedge Sniper", kind: "crown", icon: Crosshair, how: "Hold the most #1 spots across Short Game and wedge drills (Wedge Windows, 30 for 90)." },
   { key: "program_one", label: "Program #1", kind: "crown", icon: Trophy, how: "Sit #1 overall in Season Points across the whole program." },
+  { key: "twenty_one_champ", label: "21 Champion", kind: "crown", icon: Medal, how: "Have the most 21 wins this season (ties go to whoever got there first)." },
   { key: "iron_tar_heel", label: "Iron Tar Heel", kind: "badge", icon: Flame, how: "Log at least one drill every day for 7 (Bronze), 14 (Silver) or 30 (Gold) straight days." },
   { key: "coachs_pet", label: "Coach's Pet", kind: "badge", icon: ClipboardCheck, how: "Complete 100% of your coach-assigned drills for a full week." },
   { key: "cold_blooded", label: "Cold Blooded", kind: "badge", icon: Snowflake, how: "Beat a drill's goal on your very first logged attempt of the day." },
@@ -109,7 +110,7 @@ export const SLACKER: AchievementDef = {
 };
 const NEGATIVE_STYLE = "bg-[#C2410C] text-white";
 /** Icon for an achievement key (falls back to Award). */
-export const achievementIcon = (key: string): LucideIcon => (ACHIEVEMENTS.find((a) => a.key === key)?.icon ?? Award);
+export const achievementIcon = (key: string): LucideIcon => (key === "21" ? Swords : ACHIEVEMENTS.find((a) => a.key === key)?.icon ?? Award);
 
 const DEF = Object.fromEntries([...ACHIEVEMENTS, SLACKER].map((a) => [a.key, a])) as Record<AchievementKey, AchievementDef>;
 const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3 };
@@ -130,7 +131,7 @@ export function heldBy(summary: BadgeSummary | undefined, playerId: string): Hel
   if (!summary) return [];
   const crowns: HeldAchievement[] = summary.crowns
     .filter((c) => c.player_id === playerId)
-    .map((c) => ({ key: c.key, label: c.label, kind: "crown", tier: null, detail: c.key === "program_one" ? `${c.count} season pts` : `${c.count} #1 spot${c.count === 1 ? "" : "s"}` }));
+    .map((c) => ({ key: c.key, label: c.label, kind: "crown", tier: null, detail: c.key === "program_one" ? `${c.count} season pts` : c.key === "twenty_one_champ" ? `${c.count} 21 win${c.count === 1 ? "" : "s"}` : `${c.count} #1 spot${c.count === 1 ? "" : "s"}` }));
   const mine = summary.earned.filter((e) => e.player_id === playerId);
   const iron = mine.filter((e) => e.badge === "iron_tar_heel").sort((a, b) => TIER_RANK[b.tier ?? "bronze"] - TIER_RANK[a.tier ?? "bronze"])[0];
   const order: BadgeKey[] = ["giant_slayer", "cold_blooded", "coachs_pet"];
@@ -254,7 +255,7 @@ export function TrophyCase({ playerId }: { playerId: string }) {
                     <p className="mt-1 text-xs leading-relaxed text-slate-ink">{a.how}</p>
                     {h?.detail && <p className="mt-1 text-xs font-bold text-navy">You hold it with {h.detail}.</p>}
                     {a.kind === "crown" && !h && (
-                      <p className="mt-1 text-xs font-semibold text-navy">{crownInfo?.player_id ? `Current holder has ${crownInfo.count}${a.key === "program_one" ? " season pts" : " #1 spots"} — go take it.` : "Nobody holds it yet — first to claim it wins."}</p>
+                      <p className="mt-1 text-xs font-semibold text-navy">{crownInfo?.player_id ? `Current holder has ${crownInfo.count}${a.key === "program_one" ? " season pts" : a.key === "twenty_one_champ" ? " 21 wins" : " #1 spots"} — go take it.` : "Nobody holds it yet — first to claim it wins."}</p>
                     )}
                   </PopoverContent>
                 </Popover>

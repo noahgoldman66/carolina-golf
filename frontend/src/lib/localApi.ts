@@ -17,6 +17,7 @@ const DEFAULT_PINS = new Set(Array.from({ length: 40 }, (_, i) => String(1001 + 
 const TEAMS = ["Men's Team", "Women's Team", "Alumni"];
 const CROWNS: Record<string, string> = {
   flatstick_royalty: "Flatstick Royalty", bmw_badge: "BMW Badge", wedge_sniper: "Wedge Sniper", program_one: "Program #1",
+  twenty_one_champ: "21 Champion",
 };
 const BADGES: Record<string, string> = { iron_tar_heel: "Iron Tar Heel", coachs_pet: "Coach's Pet", cold_blooded: "Cold Blooded", giant_slayer: "Giant Slayer" };
 const WEDGE_DRILLS = new Set(["Wedge Windows on Quad", "30 for 90 on Quad"]);
@@ -236,9 +237,18 @@ function computeCrowns(docs: R[], L: Lookups) {
     if (!last.has(a.player_id) || a.date > last.get(a.player_id)!) last.set(a.player_id, a.date);
   }
   const prog = [...points.keys()].sort((a, b) => (points.get(b)! - points.get(a)!) || last.get(a)!.localeCompare(last.get(b)!))[0] ?? null;
+  // 21 Champion: most 21 wins (passed h2h-drill scores) this season; tie → earliest to reach it.
+  const wins21 = new Map<string, number>(), reached = new Map<string, string>();
+  for (const a of docs) {
+    if (!a.passed || !active.has(a.player_id) || L.drills.get(a.drill_id)?.tool !== "h2h") continue;
+    bump(wins21, a.player_id);
+    reached.set(a.player_id, a.created_at);
+  }
+  const champ = [...wins21.keys()].sort((a, b) => (wins21.get(b)! - wins21.get(a)!) || ts(reached.get(a)!) - ts(reached.get(b)!))[0] ?? null;
   return {
     flatstick_royalty: leader(putting), bmw_badge: leader(full), wedge_sniper: leader(wedge),
     program_one: [prog, prog ? points.get(prog)! : 0] as [string | null, number],
+    twenty_one_champ: [champ, champ ? wins21.get(champ)! : 0] as [string | null, number],
   } as Record<string, [string | null, number]>;
 }
 async function award(pid: string, badge: string, tier: string | null = null) {
@@ -380,15 +390,17 @@ async function feed(qs: URLSearchParams) {
   const offset = Number(qs.get("offset") ?? 0), limit = Math.min(Number(qs.get("limit") ?? 15), 50);
   const L = await lookups();
   const start = Math.max(offset - 1, 0);
-  const { data, error } = await db().from("scores").select("*").eq("deleted", false).order("created_at", { ascending: false })
-    .range(start, start + limit + (offset > 0 ? 1 : 0));
+  const h2hIds = [...L.drills.values()].filter((d) => d.tool === "h2h").map((d) => d.id);
+  let fq: Q = db().from("scores").select("*").eq("deleted", false);
+  if (h2hIds.length) fq = fq.not("drill_id", "in", `(${h2hIds.map((i) => `"${i}"`).join(",")})`);
+  const { data, error } = await fq.order("created_at", { ascending: false }).range(start, start + limit + (offset > 0 ? 1 : 0));
   if (error) dbErr(error);
   const docs = data ?? [];
   const prev = offset > 0 ? docs[0] : null;
   let page = offset > 0 ? docs.slice(1) : docs;
   const hasMore = page.length > limit;
   page = page.slice(0, limit);
-  const items = page.map((a) => toView(a, L)).filter(Boolean);
+  const items = page.map((a: R) => toView(a, L)).filter(Boolean);
   let events: R[] = [];
   if (page.length || !offset) {
     let q: Q = db().from("feed_events").select("*").order("created_at", { ascending: false }).limit(50);
@@ -658,6 +670,9 @@ async function logH2H(b: R) {
   for (const id of [...winners, ...losers]) if (!L.players.get(id)?.active) fail(404, "One of those players isn't on the roster");
   const name = (id: string) => L.players.get(id)!.name;
   const list = (ids: string[]) => ids.map(name).join(", ");
+  const and = (ids: string[]) => { const n = ids.map(name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0]; };
+  const probe = await db().from("h2h_matches").select("id").limit(1);
+  if (probe.error) fail(503, "Head-to-head results aren't set up yet — run supabase/h2h.sql in the Supabase SQL Editor");
   // The recorder goes through the normal score flow (PIN check, records, badges, crowns, challenges).
   const mine = await logAttempt({ player_id: b.player_id, pin: b.pin, drill_id: d.id, score: 1, notes: `21 — beat ${list(losers)}` });
   const now = nowIso(), date = today();
@@ -668,6 +683,8 @@ async function logH2H(b: R) {
   })));
   const match = { id: uuid(), drill_id: d.id, date, created_at: now, recorded_by: b.player_id, winners, losers };
   await insert("h2h_matches", match);
+  await postEvent(b.player_id, "match", "21", `${and(winners)} beat ${and(losers)}`,
+    winners.length > 1 ? "21 · team competition" : `21 · ${winners.length + losers.length}-player competition`);
   return { match_id: match.id, recorded: winners.length + losers.length, new_badges: mine.new_badges };
 }
 

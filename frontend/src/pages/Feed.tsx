@@ -88,6 +88,23 @@ export default function Feed() {
 function CelebrationPost({ e }: { e: FeedEvent }) {
   const Icon = achievementIcon(e.key);
   const crown = e.kind === "crown";
+  if (e.kind === "match") {
+    return (
+      <li data-testid="feed-match-card" className="animate-rise-in flex items-start gap-3 rounded-xl border-2 border-carolina bg-[#EBF4FA] p-3 text-navy">
+        <div className="relative shrink-0">
+          <Avatar name={e.player_name} photo={e.photo_url} />
+          <span className="absolute -right-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-navy text-[#F2B705] ring-2 ring-white">
+            <Icon className="size-3.5" strokeWidth={2.5} />
+          </span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-extrabold tracking-widest text-[#1e5f8e] uppercase">21 Result</p>
+          <p className="text-sm leading-snug font-bold" data-testid="feed-match-text">{e.label}</p>
+          <p className="mt-0.5 text-xs text-slate-ink">{e.detail && <span>{e.detail} </span>}• recorded by {shortName(e.player_name)} • {timeAgo(e.created_at)}</p>
+        </div>
+      </li>
+    );
+  }
   return (
     <li
       data-testid={`feed-celebration-${e.kind}`}

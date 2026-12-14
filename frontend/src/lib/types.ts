@@ -117,7 +117,7 @@ export interface FeedEvent {
   player_name: string;
   team: Team;
   photo_url: string | null;
-  kind: "badge" | "crown";
+  kind: "badge" | "crown" | "match";
   key: string;
   label: string;
   detail: string | null;
@@ -297,7 +297,7 @@ export interface ChallengeRow {
   pending: number;
 }
 
-export type CrownKey = "flatstick_royalty" | "bmw_badge" | "wedge_sniper" | "program_one";
+export type CrownKey = "flatstick_royalty" | "bmw_badge" | "wedge_sniper" | "program_one" | "twenty_one_champ";
 export type BadgeKey = "iron_tar_heel" | "coachs_pet" | "cold_blooded" | "giant_slayer";
 export type BadgeTier = "bronze" | "silver" | "gold";
 
