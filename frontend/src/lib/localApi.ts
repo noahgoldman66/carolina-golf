@@ -54,6 +54,16 @@ async function insert(table: string, row: R | R[]) {
   const { error } = await db().from(table).insert(row);
   if (error) dbErr(error);
 }
+/** Queue a phone push (OneSignal via the Supabase "send-push" Edge Function, fired by a DB webhook on insert).
+ *  target = a players.id (= the player's OneSignal External ID) or "ALL". Never blocks or fails the action itself. */
+async function queuePush(target: string, title: string, message: string) {
+  try {
+    const { error } = await db().from("push_queue").insert({ id: uuid(), target_player_id: target, title, message, created_at: nowIso() });
+    if (error) console.warn("push_queue:", error.message);
+  } catch (e) {
+    console.warn("push_queue:", e);
+  }
+}
 async function update(table: string, patch: R, build: (q: Q) => Q): Promise<R[]> {
   const { data, error } = await build(db().from(table).update(patch)).select();
   if (error) dbErr(error);
@@ -325,6 +335,7 @@ async function logAttempt(b: R) {
   for (const [victim, scopes] of dethroned) {
     await insert("dethrone_alerts", { id: uuid(), player_id: victim, kind: "dethrone", drill_id: d.id, created_at: now, dismissed: false,
       message: `Alert: ${p.name} just took your #1 spot on ${d.name} (${scopes.join(" & ")}) with ${fmtScore(score, d)}!` });
+    await queuePush(victim, "Leaderboard Alert!", `${p.name} just took your #1 spot on ${d.name}!`);
   }
   await update("practice_plans", { completed: true }, (q) => q.eq("player_id", p.id).eq("drill_id", d.id).eq("date", att.date).eq("completed", false));
 
@@ -346,6 +357,10 @@ async function logAttempt(b: R) {
           message: `${p.name} beat your challenge on ${d.name} with ${fmtScore(score, d)} (you set ${fmtScore(ch.score, d)}). Run it back?` }
       : { id: uuid(), player_id: ch.from_id, kind: "challenge", drill_id: d.id, challenge_id: ch.id, action: null, created_at: now, dismissed: false,
           message: `You defended your challenge! ${p.name} posted ${fmtScore(score, d)} on ${d.name} and couldn't beat your ${fmtScore(ch.score, d)}. That's a W.` });
+    const sc = (v: number) => fmtScore(v, d).replace(/^a /, "");
+    await queuePush(ch.from_id, "Challenge Complete!", `${p.name} finished your ${d.name} challenge (${won
+      ? `they beat it: ${sc(score)} vs your ${sc(ch.score)}`
+      : `you defended it: they posted ${sc(score)} vs your ${sc(ch.score)}`}).`);
   }
 
   // badges & crowns
@@ -617,6 +632,7 @@ async function sendChallenge(b: R) {
     await insert("challenges", { id: cid, from_id: me.id, to_id: tid, attempt_id: att.id, drill_id: d.id, score: att.score, status: "open", created_at: now });
     await insert("dethrone_alerts", { id: uuid(), player_id: tid, kind: "challenge", drill_id: d.id, challenge_id: cid, action: "play", created_at: now, dismissed: false,
       message: `${me.name} challenged you to beat ${fmtScore(att.score, d)} on ${d.name}. You have 7 days — think you can?` });
+    await queuePush(tid, "New 1v1 Challenge!", `${me.name} challenged you on ${d.name} — beat ${fmtScore(att.score, d).replace(/^a /, "")}!`);
     sent += 1;
   }
   return { sent };
@@ -836,6 +852,7 @@ const routes: [string, RegExp, Handler][] = [
     const d = { goal_type: "value", benchmark: 0, unit: "", instructions: "", timer_minutes: null, tool: null, decimal: false, step: 1, max_value: null,
       ...b, id: uuid(), archived: false, sort_order: count + 1 };
     await insert("drills", d);
+    await queuePush("ALL", "New Drill Added", `Coach added ${b.name} (${b.category})`);
     return cleanDrill(d);
   }],
   ["PATCH", /^\/coach\/drills\/([^/]+)$/, async ([, id], qs, b) => {

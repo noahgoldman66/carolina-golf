@@ -19,6 +19,8 @@ import { PinSetupDialog, ProfileDialog } from "./AccountDialogs";
 import Fireworks from "./Fireworks";
 import ScoreEntryDialog from "./ScoreEntryDialog";
 import { PlayDrillButton } from "./ChallengeBoard";
+import { PushBanner } from "./PushBanner";
+import { usePushIdentity } from "@/lib/onesignal";
 
 const TABS = [
   { to: "/", label: "Drills", icon: ClipboardList, id: "drills" },
@@ -139,6 +141,7 @@ export default function AppShell() {
   const { items, dismiss, rematch, rematching } = useNotifications();
   useDeviceCheck();
   useRealtimeSync();
+  usePushIdentity(me?.id); // OneSignal External ID = Supabase players.id
   const { data: roster = [] } = usePlayers();
   const myPhoto = roster.find((p) => p.id === me?.id)?.photo_url;
   const latest = items[0];
@@ -243,6 +246,7 @@ export default function AppShell() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))]">
+        <PushBanner />
         <Outlet />
       </main>
 

@@ -41,6 +41,7 @@
     "react-day-picker": "10.0.1",
     "react-dom": "19.2.8",
     "react-is": "19.2.8",
+    "react-onesignal": "^3.6.0",
     "react-router-dom": "7.18.4",
     "recharts": "3.10.1",
     "sonner": "2.0.7",
