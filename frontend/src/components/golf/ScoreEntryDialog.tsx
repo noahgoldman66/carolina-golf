@@ -113,7 +113,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
       if (!usingSaved && remember && picked) setDevicePlayer({ id: picked.id, name: picked.name, team: picked.team, pin });
-      ["feed", "leaderboard", "stats", "plans", "drill-context", "badges", "challenge-board"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["feed", "leaderboard", "stats", "plans", "drill-context", "badges", "challenge-board", "challenges-incoming", "notifications"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       const s = formatScore(res.score, res);
       if (res.new_badges.length) {
         const extra = res.is_record ? " · NEW #1 RECORD" : res.is_pb ? " · NEW PB" : "";

@@ -1,9 +1,52 @@
 import { useQuery } from "@tanstack/react-query";
-import { Swords } from "lucide-react";
+import { Play, Swords } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { ChallengeRow, Team } from "@/lib/types";
+import { playDrill, timeAgo, useDevicePlayer } from "@/lib/golf";
+import type { ChallengeRow, IncomingChallenge, Team } from "@/lib/types";
 import { Avatar, TeamBadge } from "./Badges";
+
+/** Carolina Blue one-tap launcher: opens the score dialog for that drill from anywhere. */
+export function PlayDrillButton({ drillId, testId, className }: { drillId: string; testId: string; className?: string }) {
+  return (
+    <button type="button" data-testid={testId} onClick={() => playDrill(drillId)}
+      className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-carolina px-3 text-xs font-extrabold text-white shadow-[0_4px_12px_-6px_rgba(75,156,211,0.9)] transition-[transform,background-color] duration-100 hover:bg-[#3d8bc0] active:scale-95", className)}>
+      <Play className="size-3.5 fill-white" /> Play Drill Now
+    </button>
+  );
+}
+
+/** The signed-in player's open challenges received — score to beat + one-tap play. */
+function IncomingChallenges() {
+  const me = useDevicePlayer();
+  const q = useQuery({
+    queryKey: ["challenges-incoming", me?.id],
+    queryFn: () => apiGet<IncomingChallenge[]>(`/challenges/incoming/${me!.id}`),
+    enabled: !!me,
+  });
+  const list = q.isError ? [] : q.data ?? [];
+  if (!me || list.length === 0) return null;
+  return (
+    <div className="space-y-2" data-testid="incoming-challenges">
+      <p className="text-xs font-extrabold tracking-wide text-navy uppercase">Your open challenges ({list.length})</p>
+      {list.map((c, i) => (
+        <div key={c.id} data-testid={`incoming-challenge-${c.id}`} style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}
+          className="animate-rise-in flex items-center gap-3 rounded-2xl border-2 border-[#F2B705] bg-[#FFF8E1] p-3">
+          <Avatar name={c.from_name} photo={c.from_photo} className="size-10 text-xs" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-extrabold text-navy" data-testid={`incoming-challenge-from-${c.id}`}>{c.from_name}</p>
+            <p className="truncate text-xs text-slate-ink" data-testid={`incoming-challenge-drill-${c.id}`}>{c.drill_name}</p>
+            <p className="text-xs text-navy">
+              Beat <b className="tnum" data-testid={`incoming-challenge-score-${c.id}`}>{c.score_label}</b>
+              <span className="text-slate-ink"> · ends {timeAgo(c.expires_at)}</span>
+            </p>
+          </div>
+          <PlayDrillButton drillId={c.drill_id} testId={`incoming-challenge-play-${c.id}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** Who backs up their trash talk: challenge wins / losses / still open. */
 export function ChallengeBoard({ team }: { team: Team | "all" }) {
@@ -16,9 +59,11 @@ export function ChallengeBoard({ team }: { team: Team | "all" }) {
   return (
     <div className="space-y-3" data-testid="challenge-board">
       <p className="rounded-xl border bg-white p-3 text-xs text-slate-ink">
-        <b className="text-navy">Win</b> = you beat a teammate's challenge, or nobody beat yours within 7 days.{" "}
-        <b className="text-navy">Loss</b> = the reverse. Open challenges count as pending.
+        Your next score on the drill settles it. <b className="text-navy">Win</b> = you beat a challenge you received, or the
+        player you challenged tied or fell short (or didn't play within 7 days). <b className="text-navy">Loss</b> = the reverse.
+        Open challenges count as pending.
       </p>
+      <IncomingChallenges />
       {q.isLoading && <p className="text-slate-ink">Loading challenges…</p>}
       {!q.isLoading && rows.length === 0 && (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink" data-testid="challenge-board-empty">

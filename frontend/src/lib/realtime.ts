@@ -9,7 +9,7 @@ const TABLE_KEYS: Record<string, string[]> = {
   dethrone_alerts: ["notifications", "coach-pulse"],
   feed_events: ["feed", "badges"],
   player_badges: ["badges"],
-  challenges: ["challenge-board"],
+  challenges: ["challenge-board", "challenges-incoming"],
   practice_plans: ["plans", "coach-pulse"],
   players: ["players", "coach-players", "leaderboard", "feed"],
   h2h_matches: ["h2h"],

@@ -183,7 +183,7 @@ export interface Notification {
   kind: "dethrone" | "nudge" | "challenge";
   drill_id: string | null;
   challenge_id: string | null;
-  action: "rematch" | null;
+  action: "rematch" | "play" | null;
   created_at: string;
   dismissed: boolean;
 }
@@ -285,6 +285,20 @@ export interface ChallengeCreate {
 
 export interface ChallengeOut {
   sent: number;
+}
+
+/** An open challenge someone sent me (GET /challenges/incoming/{player_id}). */
+export interface IncomingChallenge {
+  id: string;
+  from_id: string;
+  from_name: string;
+  from_photo: string | null;
+  drill_id: string;
+  drill_name: string;
+  score: number;
+  score_label: string;
+  created_at: string;
+  expires_at: string;
 }
 
 export interface ChallengeRow {

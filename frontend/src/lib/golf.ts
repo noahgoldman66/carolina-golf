@@ -127,6 +127,11 @@ const loginStore = createStore<boolean>(() => false);
 export const useLoginOpen = () => loginStore.use();
 export const openLogin = (open = true) => loginStore.set(open);
 
+// ---------- "Play Drill Now": open the score dialog for a drill from anywhere ----------
+const playStore = createStore<string | null>(() => null);
+export const usePlayDrill = () => playStore.use();
+export const playDrill = (drillId: string | null) => playStore.set(drillId);
+
 // ---------- coach session ----------
 const COACH_KEY = "cg-coach-pin";
 export const getCoachPin = () => sessionStorage.getItem(COACH_KEY) ?? "";

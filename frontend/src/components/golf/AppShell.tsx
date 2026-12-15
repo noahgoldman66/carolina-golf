@@ -10,13 +10,15 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errMsg, openLogin, openPinSetup, openProfile, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted } from "@/lib/golf";
-import type { ChallengeOut, Notification as AppNotification, OkOut, Player } from "@/lib/types";
+import { errMsg, openLogin, openPinSetup, openProfile, playDrill, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted, usePlayDrill } from "@/lib/golf";
+import type { ChallengeOut, Drill, Notification as AppNotification, OkOut, Player } from "@/lib/types";
 import { PinInput, PlayerPicker, usePlayers } from "./PlayerPicker";
 import { Avatar } from "./Badges";
 import { useRealtimeSync } from "@/lib/realtime";
 import { PinSetupDialog, ProfileDialog } from "./AccountDialogs";
 import Fireworks from "./Fireworks";
+import ScoreEntryDialog from "./ScoreEntryDialog";
+import { PlayDrillButton } from "./ChallengeBoard";
 
 const TABS = [
   { to: "/", label: "Drills", icon: ClipboardList, id: "drills" },
@@ -34,6 +36,17 @@ function RematchButton({ onClick, disabled, testId }: { onClick: () => void; dis
       <Swords className="size-3.5 text-[#F2B705]" /> Rematch
     </button>
   );
+}
+
+/** "X challenged you" alerts (new ones carry action "play"; older ones have no challenge link at all). */
+const isIncomingChallenge = (n: AppNotification) =>
+  n.kind === "challenge" && !!n.drill_id && (n.action === "play" || (!n.action && !n.challenge_id));
+
+/** One app-wide score dialog for "Play Drill Now" taps (banner, alert drawer, Challenges board). */
+function PlayDrillDialog() {
+  const drillId = usePlayDrill();
+  const { data: drills = [] } = useQuery({ queryKey: ["drills"], queryFn: () => apiGet<Drill[]>("/drills") });
+  return <ScoreEntryDialog drill={drills.find((d) => d.id === drillId) ?? null} onClose={() => playDrill(null)} />;
 }
 
 const LOGO_URL = "https://customer-assets-7cd3h4nn.emergentagent.net/job_carolina-links-hub--78yui1lz/artifacts/e018f22c949a2912_Logo.jpg";
@@ -181,6 +194,7 @@ export default function AppShell() {
                         {n.action === "rematch" && n.challenge_id && (
                           <RematchButton onClick={() => rematch(n)} disabled={rematching} testId={`notification-rematch-${n.id}`} />
                         )}
+                        {isIncomingChallenge(n) && <PlayDrillButton drillId={n.drill_id!} testId={`notification-play-${n.id}`} className="mt-1.5" />}
                       </div>
                       <button type="button" onClick={() => dismiss(n.id)} aria-label="Dismiss" className="text-slate-ink hover:text-navy">
                         <X className="size-4" />
@@ -218,6 +232,7 @@ export default function AppShell() {
                 {latest.action === "rematch" && latest.challenge_id && (
                   <RematchButton onClick={() => rematch(latest)} disabled={rematching} testId="banner-rematch-button" />
                 )}
+                {isIncomingChallenge(latest) && <PlayDrillButton drillId={latest.drill_id!} testId="banner-play-drill-button" className="mt-1.5" />}
               </p>
               <button type="button" data-testid="dethrone-banner-dismiss" onClick={() => dismiss(latest.id)} aria-label="Dismiss alert" className="rounded-full p-1 hover:bg-white">
                 <X className="size-4" />
@@ -253,6 +268,7 @@ export default function AppShell() {
         </div>
       </nav>
       <LoginDialog />
+      <PlayDrillDialog />
       <PinSetupDialog />
       <ProfileDialog />
       <Fireworks />

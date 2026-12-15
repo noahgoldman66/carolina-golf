@@ -328,13 +328,24 @@ async function logAttempt(b: R) {
   }
   await update("practice_plans", { completed: true }, (q) => q.eq("player_id", p.id).eq("drill_id", d.id).eq("date", att.date).eq("completed", false));
 
-  // challenges this player just beat (strictly better; pass only beats fail)
+  // Open challenges on this drill are settled by the challenged player's next attempt:
+  // strictly better → "beaten" (their win); tie or worse → "defended" (challenger's win). Pass only beats fail.
   const cutoff = new Date(Date.now() - CHALLENGE_DAYS * 86400000).toISOString();
   for (const ch of await rows("challenges", (q) => q.eq("to_id", p.id).eq("drill_id", d.id).eq("status", "open").gte("created_at", cutoff))) {
-    if (!better(pass ? "higher" : d.direction, score, ch.score)) continue;
-    await update("challenges", { status: "beaten", beaten_at: now, beaten_score: score, beaten_attempt_id: att.id }, (q) => q.eq("id", ch.id));
-    await insert("dethrone_alerts", { id: uuid(), player_id: ch.from_id, kind: "challenge", drill_id: d.id, challenge_id: ch.id, action: "rematch", created_at: now, dismissed: false,
-      message: `${p.name} beat your challenge on ${d.name} with ${fmtScore(score, d)} (you set ${fmtScore(ch.score, d)}). Run it back?` });
+    const won = better(pass ? "higher" : d.direction, score, ch.score);
+    // only settle it if still open (guards against two devices settling the same challenge)
+    const { data: claimed, error } = await db().from("challenges")
+      .update({ status: won ? "beaten" : "defended", beaten_at: now, beaten_score: score, beaten_attempt_id: att.id })
+      .eq("id", ch.id).eq("status", "open").select("id");
+    if (error) dbErr(error);
+    if (!claimed?.length) continue;
+    // the challenged player's "you've been challenged" alert is done with
+    await update("dethrone_alerts", { dismissed: true }, (q) => q.eq("challenge_id", ch.id).eq("player_id", p.id).eq("dismissed", false));
+    await insert("dethrone_alerts", won
+      ? { id: uuid(), player_id: ch.from_id, kind: "challenge", drill_id: d.id, challenge_id: ch.id, action: "rematch", created_at: now, dismissed: false,
+          message: `${p.name} beat your challenge on ${d.name} with ${fmtScore(score, d)} (you set ${fmtScore(ch.score, d)}). Run it back?` }
+      : { id: uuid(), player_id: ch.from_id, kind: "challenge", drill_id: d.id, challenge_id: ch.id, action: null, created_at: now, dismissed: false,
+          message: `You defended your challenge! ${p.name} posted ${fmtScore(score, d)} on ${d.name} and couldn't beat your ${fmtScore(ch.score, d)}. That's a W.` });
   }
 
   // badges & crowns
@@ -602,8 +613,9 @@ async function sendChallenge(b: R) {
   let sent = 0;
   for (const tid of ids) {
     if (await one("challenges", (q) => q.eq("from_id", me.id).eq("to_id", tid).eq("attempt_id", att.id))) continue;
-    await insert("challenges", { id: uuid(), from_id: me.id, to_id: tid, attempt_id: att.id, drill_id: d.id, score: att.score, status: "open", created_at: now });
-    await insert("dethrone_alerts", { id: uuid(), player_id: tid, kind: "challenge", drill_id: d.id, created_at: now, dismissed: false,
+    const cid = uuid();
+    await insert("challenges", { id: cid, from_id: me.id, to_id: tid, attempt_id: att.id, drill_id: d.id, score: att.score, status: "open", created_at: now });
+    await insert("dethrone_alerts", { id: uuid(), player_id: tid, kind: "challenge", drill_id: d.id, challenge_id: cid, action: "play", created_at: now, dismissed: false,
       message: `${me.name} challenged you to beat ${fmtScore(att.score, d)} on ${d.name}. You have 7 days — think you can?` });
     sent += 1;
   }
@@ -619,6 +631,7 @@ async function rematch(id: string, b: R) {
   const d = await one("drills", (q) => q.eq("id", ch.drill_id));
   if (!winner || !d) fail(404, "That player or drill is no longer available");
   const now = nowIso();
+  // the rematch challenges ME (the loser) to beat the winner's score; the winner is told it's coming
   await insert("challenges", { id: uuid(), from_id: winner.id, to_id: me.id, attempt_id: ch.beaten_attempt_id, drill_id: d.id,
     score: ch.beaten_score, status: "open", created_at: now, rematch_of: ch.id });
   await update("challenges", { rematched: true }, (q) => q.eq("id", id));
@@ -635,13 +648,27 @@ async function scoreboard(qs: URLSearchParams) {
   const bump = (pid: string, k: "wins" | "losses" | "pending") => { const r = rec.get(pid); if (r) r[k] += 1; };
   for (const c of await rows("challenges")) {
     if (c.status === "beaten") { bump(c.to_id, "wins"); bump(c.from_id, "losses"); }
-    else if (ts(c.created_at) < cutoff) { bump(c.from_id, "wins"); bump(c.to_id, "losses"); }
+    else if (c.status === "defended" || ts(c.created_at) < cutoff) { bump(c.from_id, "wins"); bump(c.to_id, "losses"); }
     else { bump(c.from_id, "pending"); bump(c.to_id, "pending"); }
   }
   return players.flatMap((p) => {
     const r = rec.get(p.id)!;
     return r.wins || r.losses || r.pending ? [{ player_id: p.id, name: p.name, team: p.team, photo_url: p.photo_url ?? null, ...r }] : [];
   }).sort((a, b) => b.wins - a.wins || a.losses - b.losses || b.pending - a.pending || a.name.localeCompare(b.name));
+}
+
+/** Open (unsettled, < 7 days old) challenges a player has received, newest first. */
+async function incomingChallenges(pid: string) {
+  const cutoff = new Date(Date.now() - CHALLENGE_DAYS * 86400000).toISOString();
+  const L = await lookups();
+  return (await rows("challenges", (q) => q.eq("to_id", pid).eq("status", "open").gte("created_at", cutoff).order("created_at", { ascending: false })))
+    .flatMap((c) => {
+      const from = L.players.get(c.from_id), d = L.drills.get(c.drill_id);
+      if (!from || !d) return [];
+      return [{ id: c.id, from_id: from.id, from_name: from.name, from_photo: from.photo_url ?? null, drill_id: d.id, drill_name: d.name,
+        score: c.score, score_label: fmtScore(c.score, d).replace(/^a /, ""), created_at: c.created_at,
+        expires_at: new Date(ts(c.created_at) + CHALLENGE_DAYS * 86400000).toISOString() }];
+    });
 }
 
 async function uploadPhoto(id: string, form: FormData) {
@@ -918,6 +945,7 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/challenges$/, async (_m, _q, b) => sendChallenge(b)],
   ["POST", /^\/challenges\/([^/]+)\/rematch$/, async ([, id], _q, b) => rematch(id, b)],
   ["GET", /^\/challenges\/scoreboard$/, async (_m, qs) => scoreboard(qs)],
+  ["GET", /^\/challenges\/incoming\/([^/]+)$/, async ([, pid]) => incomingChallenges(pid)],
   ["POST", /^\/h2h$/, async (_m, _q, b) => logH2H(b)],
   ["GET", /^\/h2h\/records$/, async (_m, qs) => h2hRecords(qs)],
   ["GET", /^\/h2h\/player\/([^/]+)$/, async ([, id], qs) => h2hPlayer(id, qs)],
