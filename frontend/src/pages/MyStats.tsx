@@ -11,6 +11,7 @@ import { errMsg, formatScore, goalText, isPinError, prettyDate, shortDate, useDe
 import type { AttemptView, OkOut, Player, StatsOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { TeamBadge, TrophyCase } from "@/components/golf/Badges";
+import { StreakBadge } from "@/components/StreakBadge";
 import { H2HCard } from "@/components/golf/HeadToHead";
 import { PinInput, PlayerPicker } from "@/components/golf/PlayerPicker";
 import { useDrills } from "./Drills";
@@ -146,7 +147,7 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
   const del = useMutation({
     mutationFn: (id: string) => apiPost<OkOut>(`/attempts/${id}/delete`, { player_id: data.player.id, pin }),
     onSuccess: () => {
-      ["stats", "leaderboard", "feed", "drill-context", "recap"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+            ["stats", "leaderboard", "feed", "drill-context", "recap", "streak-logs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.success("Score removed");
     },
     onError: (e) => toast.error(errMsg(e, "Could not remove score")),
@@ -166,9 +167,10 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3" data-testid="stats-player-header">
+            <div className="flex flex-wrap items-center gap-3" data-testid="stats-player-header">
         <span className="text-xl font-extrabold text-navy">{data.player.name}</span>
         <TeamBadge team={data.player.team} />
+        <StreakBadge playerId={data.player.id} streak={data.streak} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
         <SeasonPicker value={recapSeason} onChange={setRecapSeason} testId="recap-season-select" className="h-11 w-48" />
         <button
