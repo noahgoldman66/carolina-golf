@@ -55,13 +55,13 @@ interface StreakBadgeProps {
 }
 
 export function StreakBadge({ playerId }: StreakBadgeProps) {
-  const { data: logs = [] } = useQuery({
+    const { data } = useQuery({
     queryKey: ['streak-logs'],
-    queryFn: () => apiGet<any[]>('/scores?limit=500'),
+    queryFn: () => apiGet<{ items: any[] }>('/feed?offset=0&limit=500'),
     staleTime: 60_000,
   });
 
-  const streak = getPlayerStreak(logs, playerId);
+  const streak = getPlayerStreak(data?.items ?? [], playerId);
 
   if (streak < 3) return null;
 
