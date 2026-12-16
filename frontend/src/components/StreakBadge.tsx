@@ -1,15 +1,16 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { apiGet } from '@/lib/api';
 
 export function getPlayerStreak(drillLogs: any[] = [], playerId?: string): number {
   if (!playerId || !Array.isArray(drillLogs)) return 0;
 
-  // Extract unique YYYY-MM-DD dates in Eastern Time for this player
   const uniqueDates = Array.from(
     new Set(
       drillLogs
         .filter((log) => (log.player_id || log.user_id) === playerId)
         .map((log) => {
-          const rawDate = log.created_at || log.completed_at || log.date;
+          const rawDate = log.created_at || log.completed_at || log.date || log.timestamp;
           if (!rawDate) return null;
           return new Date(rawDate).toLocaleDateString('en-CA', {
             timeZone: 'America/New_York',
@@ -17,7 +18,7 @@ export function getPlayerStreak(drillLogs: any[] = [], playerId?: string): numbe
         })
         .filter((d): d is string => Boolean(d))
     )
-  ).sort((a, b) => (a < b ? 1 : -1)); // Sort newest to oldest
+  ).sort((a, b) => (a < b ? 1 : -1));
 
   if (uniqueDates.length === 0) return 0;
 
@@ -28,7 +29,6 @@ export function getPlayerStreak(drillLogs: any[] = [], playerId?: string): numbe
     timeZone: 'America/New_York',
   });
 
-  // Streak must be active today or yesterday
   if (uniqueDates[0] !== today && uniqueDates[0] !== yesterday) {
     return 0;
   }
@@ -51,14 +51,18 @@ export function getPlayerStreak(drillLogs: any[] = [], playerId?: string): numbe
 }
 
 interface StreakBadgeProps {
-  drillLogs?: any[];
   playerId?: string;
 }
 
-export function StreakBadge({ drillLogs, playerId }: StreakBadgeProps) {
-  const streak = getPlayerStreak(drillLogs, playerId);
+export function StreakBadge({ playerId }: StreakBadgeProps) {
+  const { data: logs = [] } = useQuery({
+    queryKey: ['streak-logs'],
+    queryFn: () => apiGet<any[]>('/scores?limit=500'),
+    staleTime: 60_000,
+  });
 
-  // Only show the flame for 3+ consecutive days
+  const streak = getPlayerStreak(logs, playerId);
+
   if (streak < 3) return null;
 
   const isSevenPlus = streak >= 7;
@@ -66,10 +70,10 @@ export function StreakBadge({ drillLogs, playerId }: StreakBadgeProps) {
   return (
     <span
       title={`${streak}-day practice streak`}
-      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 ml-1.5 text-xs font-semibold rounded-full ${
+      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-bold ${
         isSevenPlus
-          ? 'bg-[#4B9CD3]/20 text-[#13294B] border border-[#4B9CD3]'
-          : 'bg-amber-500/15 text-amber-700 border border-amber-400/40'
+          ? 'border border-carolina bg-carolina/20 text-navy'
+          : 'border border-amber-400/50 bg-amber-500/15 text-amber-700'
       }`}
     >
       🔥 {streak}
