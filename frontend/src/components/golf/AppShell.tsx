@@ -151,15 +151,24 @@ export default function AppShell() {
       <header className="sticky top-0 z-40 text-white" data-testid="app-header">
         {/* Home-Screen (standalone) iOS: viewport-fit=cover + black-translucent draws under the notch /
             Dynamic Island, so the navy bar pads itself down by the safe-area inset (0 in normal browsers). */}
-        <div className="bg-navy pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]" data-testid="app-header-safe-area">
-          <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
-            <div className="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
+               <div
+          className="bg-navy"
+          style={{
+            paddingTop: "max(env(safe-area-inset-top, 0px), 0px)",
+            paddingRight: "env(safe-area-inset-right, 0px)",
+            paddingLeft: "env(safe-area-inset-left, 0px)",
+          }}
+          data-testid="app-header-safe-area"
+        >
+          <div className="mx-auto flex max-w-5xl items-center gap-1.5 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
               {/* brightness lifts the baked-in grey checkerboard to white; multiply drops the white onto the tile */}
               <img src={LOGO_URL} alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
             </div>
-            <div className="min-w-0 flex-1 pl-1">
-              <h1 data-testid="app-title" className="truncate text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
-              <p className="truncate text-[10px] font-medium tracking-wider text-carolina uppercase sm:text-[11px]">Performance Practice</p>
+            <div className="min-w-0 flex-1 pl-0.5">
+              <h1 data-testid="app-title" className="truncate text-base leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
+              <p className="truncate text-[9px] font-medium tracking-wider text-carolina uppercase sm:text-[11px]">Performance Practice</p>
+            </div>
             </div>
             <button
               type="button"
