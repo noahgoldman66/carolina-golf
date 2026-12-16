@@ -52,16 +52,18 @@ export function getPlayerStreak(drillLogs: any[] = [], playerId?: string): numbe
 
 interface StreakBadgeProps {
   playerId?: string;
+  streak?: number;
 }
 
-export function StreakBadge({ playerId }: StreakBadgeProps) {
-    const { data } = useQuery({
+export function StreakBadge({ playerId, streak: explicitStreak }: StreakBadgeProps) {
+  const { data } = useQuery({
     queryKey: ['streak-logs'],
     queryFn: () => apiGet<{ items: any[] }>('/feed?offset=0&limit=500'),
     staleTime: 60_000,
+    enabled: explicitStreak === undefined,
   });
 
-  const streak = getPlayerStreak(data?.items ?? [], playerId);
+  const streak = explicitStreak ?? getPlayerStreak(data?.items ?? [], playerId);
 
   if (streak < 3) return null;
 
