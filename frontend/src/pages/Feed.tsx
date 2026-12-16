@@ -6,6 +6,7 @@ import type { AttemptView, FeedEvent, FeedOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { useRealtimeStatus } from "@/lib/realtime";
 import { AchievementPills, Avatar, BeatPill, DirectionBadge, achievementIcon } from "@/components/golf/Badges";
+import { StreakBadge } from "@/components/StreakBadge";
 
 const PAGE = 15;
 
@@ -58,7 +59,7 @@ export default function Feed() {
             <div className="min-w-0 flex-1">
               <p className="text-sm leading-snug text-navy">
                 <b>{shortName(a.player_name)}</b>{" "}
-                <span className="text-slate-ink">({teamLabel(a.team)})</span> <AchievementPills playerId={a.player_id} /> logged{" "}
+                <span className="text-slate-ink">({teamLabel(a.team)})</span> <AchievementPills playerId={a.player_id} /> <StreakBadge playerId={a.player_id} /> logged{" "}
                 <b className="tnum">{formatScore(a.score, a)}</b> on <b>{a.drill_name}</b>
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
