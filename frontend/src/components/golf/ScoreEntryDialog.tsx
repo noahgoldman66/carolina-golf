@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Minus, Plus, Target, UserRound } from "lucide-react";
+import { Minus, Plus, Target, UserRound, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,7 +70,7 @@ function defaultScore(d: Drill) {
 export default function ScoreEntryDialog({ drill, onClose }: { drill: Drill | null; onClose: () => void }) {
   return (
     <Dialog open={!!drill} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent data-testid="score-entry-modal" className="max-h-[92dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-0 sm:max-w-lg">
+            <DialogContent data-testid="score-entry-modal" className="max-h-[92dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-0 sm:max-w-lg [&>button:last-child]:hidden">
         {drill && (drill.tool === "h2h" ? <H2HForm key={drill.id} drill={drill} onClose={onClose} /> : <ScoreForm key={drill.id} drill={drill} onClose={onClose} />)}
       </DialogContent>
     </Dialog>
@@ -178,12 +178,24 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     <div className="min-w-0">
       <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
         <DialogHeader className="text-left">
-          <div className="flex items-start justify-between gap-3 pr-8">
-            <div className="min-w-0">
+                   <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">{drill.category}</p>
               <DialogTitle data-testid="score-modal-drill-name" className="text-xl font-extrabold text-white">{drill.name}</DialogTitle>
             </div>
-            <StarButton drillId={drill.id} light />
+            <div className="flex shrink-0 items-center gap-2">
+              <StarButton drillId={drill.id} light />
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close drill"
+                data-testid="score-modal-close-btn"
+                className="flex h-10 items-center gap-1 rounded-xl bg-white/15 px-3 text-xs font-extrabold text-white transition-colors hover:bg-white/25 active:scale-95"
+              >
+                <X className="size-4" strokeWidth={2.5} />
+                Close
+              </button>
+            </div>
           </div>
           <DialogDescription className="sr-only">Log a score for {drill.name}</DialogDescription>
         </DialogHeader>
