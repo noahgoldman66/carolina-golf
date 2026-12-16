@@ -19,6 +19,7 @@ import { PinInput, PlayerPicker } from "./PlayerPicker";
 import CountdownTimer from "./CountdownTimer";
 import { LineTestTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
 import { StarButton } from "./Favorites";
+import { GhostModeBar } from "./GhostModeBar";
 
 function Stepper({
   value, onChange, step = 1, min = 0, max, testId, suffix, decimals = false,
@@ -237,7 +238,16 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           )}
         </section>
 
-        <section className="space-y-3">
+                <section className="space-y-3">
+          <GhostModeBar
+            drill={drill}
+            playerId={playerId}
+            currentScore={score}
+            mm={mm}
+            ss={ss}
+            trackerShots={trackerShots}
+            trackerTarget={trackerTarget}
+          />
           {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
 
