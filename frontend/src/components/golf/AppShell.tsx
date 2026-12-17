@@ -148,10 +148,8 @@ export default function AppShell() {
 
   return (
     <div className="min-h-dvh overflow-x-hidden bg-ice">
-      <header className="sticky top-0 z-40 text-white" data-testid="app-header">
-        {/* Home-Screen (standalone) iOS: viewport-fit=cover + black-translucent draws under the notch /
-            Dynamic Island, so the navy bar pads itself down by the safe-area inset (0 in normal browsers). */}
-               <div
+            <header className="sticky top-0 z-40 text-white" data-testid="app-header">
+        <div
           className="bg-navy"
           style={{
             paddingTop: "max(env(safe-area-inset-top, 0px), 0px)",
@@ -162,13 +160,11 @@ export default function AppShell() {
         >
           <div className="mx-auto flex max-w-5xl items-center gap-1.5 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
             <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
-              {/* brightness lifts the baked-in grey checkerboard to white; multiply drops the white onto the tile */}
               <img src={LOGO_URL} alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
             </div>
             <div className="min-w-0 flex-1 pl-0.5">
               <h1 data-testid="app-title" className="truncate text-base leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
               <p className="truncate text-[9px] font-medium tracking-wider text-carolina uppercase sm:text-[11px]">Performance Practice</p>
-            </div>
             </div>
             <button
               type="button"
@@ -253,7 +249,6 @@ export default function AppShell() {
           </div>
         )}
       </header>
-
       <main className="mx-auto max-w-5xl px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))]">
         <PushBanner />
         <Outlet />
