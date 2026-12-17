@@ -811,8 +811,10 @@ function SeasonsPanel({ pin }: { pin: string }) {
   );
 }
 // ---------------- Men's Power Rankings Admin ----------------
+// ---------------- Men's Power Rankings Admin ----------------
 function PowerRankingsAdmin() {
   const [rounds, setRounds] = useState<PowerRound[]>(() => loadPowerRounds());
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [roundName, setRoundName] = useState("");
   const [roundDate, setRoundDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [roundType, setRoundType] = useState<RoundType>("Qualifying");
@@ -820,6 +822,15 @@ function PowerRankingsAdmin() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const playerNames = Array.from(new Set(rounds.flatMap((r) => Object.keys(r.scores))));
+  const sortedRounds = [...rounds].sort((a, b) => b.date.localeCompare(a.date));
+
+  const clearForm = () => {
+    setEditingId(null);
+    setRoundName("");
+    setRoundDate(new Date().toISOString().slice(0, 10));
+    setRoundType("Qualifying");
+    setScoresText("");
+  };
 
   const handleCsvUpload = async (file: File) => {
     const text = await file.text();
@@ -830,10 +841,11 @@ function PowerRankingsAdmin() {
     }
     savePowerRounds(parsed);
     setRounds(parsed);
+    clearForm();
     toast.success(`Imported ${parsed.length} Men's rounds into Power Rankings!`);
   };
 
-  const handleAddRound = (e: React.FormEvent) => {
+  const handleSaveRound = (e: React.FormEvent) => {
     e.preventDefault();
     if (!roundName.trim()) return toast.error("Enter a round name (e.g., Q 11.2.26 or UNC Invite Rd 1)");
     const scores: Record<string, number> = {};
@@ -845,22 +857,51 @@ function PowerRankingsAdmin() {
     if (Object.keys(scores).length < 2) {
       return toast.error("Enter at least 2 player scores (e.g., Carson Bertagnole: 69)");
     }
-    const next: PowerRound[] = [
-      ...rounds,
-      { id: `r_${Date.now()}`, name: roundName.trim(), date: roundDate, type: roundType, scores },
-    ];
+
+    const updatedRound: PowerRound = {
+      id: editingId ?? `r_${Date.now()}`,
+      name: roundName.trim(),
+      date: roundDate,
+      type: roundType,
+      scores,
+    };
+
+    const next = editingId
+      ? rounds.map((r) => (r.id === editingId ? updatedRound : r))
+      : [...rounds, updatedRound];
+
     savePowerRounds(next);
     setRounds(next);
-    setRoundName("");
-    setScoresText("");
-    toast.success(`Added ${roundName.trim()} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`);
+    clearForm();
+    toast.success(`${editingId ? "Updated" : "Added"} ${updatedRound.name} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`);
+  };
+
+  const handleEditClick = (r: PowerRound) => {
+    setEditingId(r.id);
+    setRoundName(r.name);
+    setRoundDate(r.date);
+    setRoundType(r.type);
+    setScoresText(
+      Object.entries(r.scores)
+        .map(([player, score]) => `${player}: ${score}`)
+        .join("\n"),
+    );
+  };
+
+  const handleDeleteClick = (r: PowerRound) => {
+    if (!window.confirm(`Delete "${r.name}"? Power Rankings will recalculate immediately.`)) return;
+    const next = rounds.filter((item) => item.id !== r.id);
+    savePowerRounds(next);
+    setRounds(next);
+    if (editingId === r.id) clearForm();
+    toast.success(`Deleted ${r.name}`);
   };
 
   return (
     <div className="argyle-corner space-y-4 rounded-2xl border bg-white p-6" data-testid="power-rankings-admin">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-lg font-extrabold text-navy">Men&apos;s Power Rankings & Rounds</p>
+          <p className="text-lg font-extrabold text-navy">Men&apos;s Power Rankings &amp; Rounds</p>
           <p className="text-sm text-slate-ink">
             {rounds.length} rounds active · Tournaments 1.5x · Qualifying 1.0x · 4-week time decay
           </p>
@@ -887,6 +928,7 @@ function PowerRankingsAdmin() {
             onClick={() => {
               const reset = resetPowerRounds();
               setRounds(reset);
+              clearForm();
               toast.success("Reset to default spreadsheet data");
             }}
           >
@@ -895,8 +937,19 @@ function PowerRankingsAdmin() {
         </div>
       </div>
 
-      <form onSubmit={handleAddRound} className="space-y-3 rounded-xl border border-dashed p-3">
-        <p className="text-sm font-extrabold text-navy">Add New Men&apos;s Round</p>
+      {/* Add / Edit Round Form */}
+      <form onSubmit={handleSaveRound} className="space-y-3 rounded-xl border border-dashed p-3">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-extrabold text-navy">
+            {editingId ? `Editing: ${roundName}` : "Add New Men's Round"}
+          </p>
+          {editingId && (
+            <button type="button" onClick={clearForm} className="text-xs font-bold text-lose hover:underline">
+              Cancel Edit
+            </button>
+          )}
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1">
             <Label className="text-xs font-bold text-navy">Round Name</Label>
@@ -954,9 +1007,64 @@ function PowerRankingsAdmin() {
         </div>
 
         <Button type="submit" className="h-11 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
-          Save Round & Recalculate Rankings
+          {editingId ? "Update Round & Recalculate" : "Save Round & Recalculate Rankings"}
         </Button>
       </form>
+
+      {/* Round History List */}
+      <div className="space-y-2">
+        <p className="text-sm font-extrabold text-navy">Round History ({sortedRounds.length})</p>
+        <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+          {sortedRounds.map((r) => (
+            <div
+              key={r.id}
+              className={cn(
+                "flex items-center justify-between gap-2 rounded-xl border p-3",
+                editingId === r.id ? "border-carolina bg-[#EBF4FA]/70" : "bg-ice",
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="truncate text-sm font-bold text-navy">{r.name}</p>
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                      r.type === "Tournament"
+                        ? "bg-carolina text-white"
+                        : "bg-ice-2 text-navy",
+                    )}
+                  >
+                    {r.type === "Tournament" ? "Tournament 1.5x" : "Qualifying 1.0x"}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-ink">
+                  {prettyDate(r.date)} · {Object.keys(r.scores).length} players
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 bg-white px-2.5 font-bold text-navy"
+                  onClick={() => handleEditClick(r)}
+                >
+                  <Pencil className="size-3.5" /> Edit
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 bg-white px-2.5 text-lose"
+                  onClick={() => handleDeleteClick(r)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
