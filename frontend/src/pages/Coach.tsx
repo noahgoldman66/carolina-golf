@@ -817,11 +817,19 @@ function PowerRankingsAdmin({ pin }: { pin: string }) {
   const { rounds, isLoading } = usePowerRounds();
   const save = useSavePowerRounds(pin);
   // Replace the shared rounds array (all phones pick it up); toasts only once the server accepts it.
-  const saveRounds = (next: PowerRound[], ok: string, after?: () => void) =>
-    save.mutate(next, {
-      onSuccess: () => { after?.(); toast.success(ok); },
-      onError: (e) => toast.error(errMsg(e, "Could not save Power Rankings")),
-    });
+    const saveRounds = (
+    next: PowerRound[],
+    ok: string,
+    after?: () => void,
+    notify?: { title: string; message: string },
+  ) =>
+    save.mutate(
+      { rounds: next, notifyTitle: notify?.title, notifyMessage: notify?.message },
+      {
+        onSuccess: () => { after?.(); toast.success(ok); },
+        onError: (e) => toast.error(errMsg(e, "Could not save Power Rankings")),
+      },
+    );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [roundName, setRoundName] = useState("");
   const [roundDate, setRoundDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -875,7 +883,17 @@ function PowerRankingsAdmin({ pin }: { pin: string }) {
       ? rounds.map((r) => (r.id === editingId ? updatedRound : r))
       : [...rounds, updatedRound];
 
-    saveRounds(next, `${editingId ? "Updated" : "Added"} ${updatedRound.name} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`, clearForm);
+       saveRounds(
+      next,
+      `${editingId ? "Updated" : "Added"} ${updatedRound.name} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`,
+      clearForm,
+      !editingId
+        ? {
+            title: "Men's Power Rankings Updated",
+            message: `${updatedRound.name} (${roundType}) scores are in — check the new rankings!`,
+          }
+        : undefined,
+    );
   };
 
   const handleEditClick = (r: PowerRound) => {
