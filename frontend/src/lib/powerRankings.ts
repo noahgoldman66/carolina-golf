@@ -122,21 +122,11 @@ function solveRatingsForSnapshot(
   const result = new Map<string, number>();
   if (n === 0) return result;
 
-  let weightedScoreSum = 0;
-  let totalScoreWeight = 0;
-  validRounds.forEach((r) => {
-    const typeW = r.type === "Tournament" ? 1.5 : 1.0;
-    const timeW = getTimeDecayWeight(r.date, asOfDate);
-    const w = typeW * timeW;
-    Object.values(r.scores).forEach((sc) => {
-      weightedScoreSum += sc * w;
-      totalScoreWeight += w;
-    });
-  });
-  const baseline = totalScoreWeight > 0 ? weightedScoreSum / totalScoreWeight : 72.0;
+  // Anchor team mean to 72.00 (matching your sheet's exact baseline)
+  const baseline = 72.0;
 
   if (n === 1) {
-    result.set(players[0], Number(baseline.toFixed(2)));
+    result.set(players[0], baseline);
     return result;
   }
 
@@ -147,6 +137,7 @@ function solveRatingsForSnapshot(
   const b: number[] = Array(n).fill(0);
 
   validRounds.forEach((r) => {
+    // 1.5x weight for tournaments, 1.0x for qualifying (applied once)
     const typeW = r.type === "Tournament" ? 1.5 : 1.0;
     const timeW = getTimeDecayWeight(r.date, asOfDate);
     const w = typeW * timeW;
@@ -207,10 +198,9 @@ export function computePowerRankings(
 ): PowerRankRow[] {
   if (rounds.length === 0) return [];
 
+  // Anchor decay to the latest round played so off-weeks don't distort ratings
   const sortedDates = [...rounds].map((r) => r.date).sort();
-  const latestRoundDate = sortedDates[sortedDates.length - 1];
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const currentAsOf = todayStr > latestRoundDate ? todayStr : latestRoundDate;
+  const currentAsOf = sortedDates[sortedDates.length - 1];
 
   const prevDateObj = new Date(currentAsOf + "T00:00:00");
   prevDateObj.setDate(prevDateObj.getDate() - 7);
@@ -241,7 +231,6 @@ export function computePowerRankings(
     };
   });
 }
-
 export function computeHeadToHead(
   rounds: PowerRound[],
   player1: string,
