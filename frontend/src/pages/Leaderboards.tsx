@@ -246,6 +246,12 @@ export default function Leaderboards() {
     </div>
   );
 }
+function formatPowerLastName(fullName: string): string {
+  const trimmed = fullName.trim();
+  if (trimmed === "Niall Sheils Donegan") return "Sheils Donegan";
+  const parts = trimmed.split(/\s+/);
+  return parts.length > 1 ? parts.slice(1).join(" ") : trimmed;
+}
 function PowerRankingsView() {
   const [rounds, setRounds] = useState<PowerRound[]>(() => loadPowerRounds());
   const [tournamentsOnly, setTournamentsOnly] = useState(false);
@@ -329,8 +335,10 @@ function PowerRankingsView() {
               {row.rank}
             </span>
 
-            <div className="flex min-w-0 items-center gap-1.5 pr-2">
-              <span className="truncate font-bold text-navy">{row.player}</span>
+                       <div className="flex items-center gap-1.5 pr-1">
+              <span className="whitespace-nowrap text-sm font-bold text-navy">
+                {formatPowerLastName(row.player)}
+              </span>
               {row.rankChange > 0 && (
                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
                   <ArrowUp className="size-3" />
