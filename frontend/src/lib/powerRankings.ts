@@ -149,7 +149,7 @@ function solveRatingsForSnapshot(
         const [p2, s2] = entries[j];
         const u = idxMap.get(p1)!;
         const v = idxMap.get(p2)!;
-        const diff = s1 - s2;
+        const diff = (s1 - s2) * typeW;
         A[u][u] += w;
         A[v][v] += w;
         A[u][v] -= w;
