@@ -10,6 +10,7 @@ import { PageHeading } from "@/components/golf/AppShell";
 import { DirectionBadge } from "@/components/golf/Badges";
 import { StarButton, useFavorites } from "@/components/golf/Favorites";
 import ScoreEntryDialog from "@/components/golf/ScoreEntryDialog";
+import { DrillKingBadge, useDrillKings } from "@/components/golf/DrillKingBadge";
 
 type Filter = "all" | "favorites" | Category;
 const FILTERS: [Filter, string][] = [
@@ -34,6 +35,7 @@ export default function Drills() {
   const [active, setActive] = useState<Drill | null>(null);
   const [shuffle, setShuffle] = useState<string | null>(null);
   const me = useDevicePlayer();
+    const kings = useDrillKings(drills);
 
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -137,6 +139,7 @@ export default function Drills() {
                 </span>
               ) : null}
             </div>
+                       <DrillKingBadge drill={d} king={kings[d.id]} />
             <span className="flex h-11 items-center justify-between rounded-lg bg-carolina px-4 text-sm font-extrabold text-white transition-colors duration-150 group-hover:bg-[#3a8bc2]">
               Log Score <ChevronRight className="size-5 transition-transform duration-150 group-hover:translate-x-0.5" />
             </span>
