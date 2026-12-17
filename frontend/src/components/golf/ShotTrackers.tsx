@@ -175,3 +175,134 @@ export function ThirtyForNinetyTracker({ ctx, onTotal }: { ctx?: DrillContext; o
     </div>
   );
 }
+
+const randCorridorWindow = () => {
+  // Random start from 70 to 195 so start + 15 stays within 70–210 yds
+  const min = 70 + Math.floor(Math.random() * 126);
+  return { min, max: min + 15 };
+};
+
+export function SGCorridorTracker({ onTotal }: { onTotal: (total: number, shots: number) => void }) {
+  const [shots, setShots] = useState<{ range: string; hit: boolean }[]>([]);
+  const [windowTarget, setWindowTarget] = useState<{ min: number; max: number } | null>(null);
+
+  const hits = shots.filter((s) => s.hit).length;
+  const n = shots.length;
+  const done = n >= 10;
+
+  useEffect(() => onTotal(hits, n), [hits, n, onTotal]);
+
+  const recordShot = (hit: boolean) => {
+    const label = windowTarget ? `${windowTarget.min}–${windowTarget.max}` : "Any";
+    setShots((s) => [...s, { range: label, hit }]);
+    if (n + 1 < 10) {
+      setWindowTarget(randCorridorWindow());
+    } else {
+      setWindowTarget(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="sg-corridor-tracker">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-navy p-3 text-center text-white">
+          <p className="text-[11px] font-bold tracking-wider uppercase opacity-80">Greens Hit</p>
+          <p data-testid="sg-corridor-hits" className="tnum text-4xl font-extrabold">
+            {hits} <span className="text-lg font-bold text-carolina">/ 10</span>
+          </p>
+        </div>
+        <div className="rounded-xl border-2 border-navy bg-white p-3 text-center">
+          <p className="text-[11px] font-bold tracking-wider text-navy uppercase">Goal Progress</p>
+          <p
+            data-testid="sg-corridor-status"
+            className="tnum text-3xl font-extrabold leading-tight pt-1"
+            style={{ color: hits >= 3 ? "#16A34A" : "#13294B" }}
+          >
+            {hits >= 3 ? "Goal Met! ✓" : `${3 - hits} to Goal`}
+          </p>
+        </div>
+      </div>
+
+      {/* 10-Ball Progress Pills */}
+      <div className="grid grid-cols-10 gap-1">
+        {Array.from({ length: 10 }).map((_, i) => {
+          const shot = shots[i];
+          return (
+            <span
+              key={i}
+              title={shot ? `Ball ${i + 1} (${shot.range} yds): ${shot.hit ? "Hit" : "Miss"}` : `Ball ${i + 1}`}
+              className={cn(
+                "flex h-7 items-center justify-center rounded-md text-xs font-extrabold",
+                shot
+                  ? shot.hit
+                    ? "bg-emerald-600 text-white"
+                    : "bg-rose-500 text-white"
+                  : i === n
+                  ? "bg-carolina text-white ring-2 ring-navy"
+                  : "bg-white text-navy/50"
+              )}
+            >
+              {shot ? (shot.hit ? "✓" : "✕") : i + 1}
+            </span>
+          );
+        })}
+      </div>
+
+      <p className="text-center text-sm font-bold text-navy">
+        {done ? "All 10 Balls Logged!" : `Ball ${n + 1} of 10`}
+      </p>
+
+      {!done && (
+        <>
+          <button
+            type="button"
+            data-testid="sg-corridor-generate-btn"
+            onClick={() => setWindowTarget(randCorridorWindow())}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-carolina text-lg font-extrabold text-white transition-transform duration-100 active:scale-95"
+          >
+            <Dices className="size-5" /> Generate Target Window
+          </button>
+
+          {windowTarget && (
+            <div className="animate-pop-in rounded-xl border-2 border-navy/15 bg-white py-3 text-center">
+              <p className="text-[11px] font-bold tracking-wider text-slate-ink uppercase">Target Green Window</p>
+              <p data-testid="sg-corridor-window" className="tnum text-4xl font-extrabold text-navy">
+                {windowTarget.min}–{windowTarget.max} <span className="text-lg">yds</span>
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="sg-corridor-hit-btn"
+              onClick={() => recordShot(true)}
+              className="h-14 rounded-xl bg-emerald-600 text-base font-extrabold text-white shadow-xs transition-transform duration-100 hover:bg-emerald-700 active:scale-95"
+            >
+              ✓ Hit Green (+1)
+            </button>
+            <button
+              type="button"
+              data-testid="sg-corridor-miss-btn"
+              onClick={() => recordShot(false)}
+              className="h-14 rounded-xl bg-navy text-base font-extrabold text-white shadow-xs transition-transform duration-100 hover:bg-[#1c3a69] active:scale-95"
+            >
+              ✕ Missed (0)
+            </button>
+          </div>
+        </>
+      )}
+
+      {n > 0 && (
+        <button
+          type="button"
+          data-testid="sg-corridor-undo"
+          onClick={() => setShots((s) => s.slice(0, -1))}
+          className="flex items-center gap-1 text-sm font-semibold text-[#1e5f8e]"
+        >
+          <Undo2 className="size-4" /> Undo last ball
+        </button>
+      )}
+    </div>
+  );
+}
