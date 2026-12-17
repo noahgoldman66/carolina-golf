@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiText, apiUpload } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { compressImage, errMsg, formatScore, teamShort, teamSlug, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
