@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Crown, Minus, Swords } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,7 +15,7 @@ import { DateRangeFilter, bounds, useDateRange, useToday } from "@/components/go
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 import { H2HBoard } from "@/components/golf/HeadToHead";
 import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
-import { computeHeadToHead, computePowerRankings, loadPowerRounds, type PowerRound } from "@/lib/powerRankings";
+import { computeHeadToHead, computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
 
 type Mode = "power" | "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
@@ -253,18 +253,8 @@ function formatPowerLastName(fullName: string): string {
   return parts.length > 1 ? parts.slice(1).join(" ") : trimmed;
 }
 function PowerRankingsView() {
-  const [rounds, setRounds] = useState<PowerRound[]>(() => loadPowerRounds());
+  const { rounds } = usePowerRounds();
   const [tournamentsOnly, setTournamentsOnly] = useState(false);
-
-  useEffect(() => {
-    const sync = () => setRounds(loadPowerRounds());
-    window.addEventListener("power-rounds-updated", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("power-rounds-updated", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
 
   const rankings = computePowerRankings(rounds, tournamentsOnly);
   const players = rankings.map((r) => r.player);

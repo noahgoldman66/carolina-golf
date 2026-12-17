@@ -1,0 +1,451 @@
+[
+ {
+  "id": "r1",
+  "name": "Q 8.19.26",
+  "date": "2026-08-19",
+  "type": "Qualifying",
+  "scores": {
+   "Niall Sheils Donegan": 71,
+   "Carson Bertagnole": 71,
+   "Sihan Sandhu": 67,
+   "Grant Roscich": 68,
+   "Coltrane Mittag": 74,
+   "Preston Hage": 75,
+   "Asher Vargas": 69,
+   "Misha Golod": 70,
+   "Ethan Paschal": 67,
+   "Mack Edwards": 79
+  }
+ },
+ {
+  "id": "r2",
+  "name": "Q 8.24.26",
+  "date": "2026-08-24",
+  "type": "Qualifying",
+  "scores": {
+   "Niall Sheils Donegan": 65,
+   "Carson Bertagnole": 70,
+   "Sihan Sandhu": 69,
+   "Grant Roscich": 72,
+   "Coltrane Mittag": 75,
+   "Preston Hage": 75,
+   "Asher Vargas": 68,
+   "Misha Golod": 76,
+   "Ethan Paschal": 76,
+   "Mack Edwards": 69
+  }
+ },
+ {
+  "id": "r3",
+  "name": "Q 8.26.26",
+  "date": "2026-08-26",
+  "type": "Qualifying",
+  "scores": {
+   "Niall Sheils Donegan": 75,
+   "Carson Bertagnole": 66,
+   "Sihan Sandhu": 77,
+   "Grant Roscich": 75,
+   "Coltrane Mittag": 77,
+   "Preston Hage": 73,
+   "Asher Vargas": 75,
+   "Misha Golod": 69,
+   "Ethan Paschal": 68,
+   "Mack Edwards": 71
+  }
+ },
+ {
+  "id": "r4",
+  "name": "Q 8.28.26",
+  "date": "2026-08-28",
+  "type": "Qualifying",
+  "scores": {
+   "Sihan Sandhu": 72,
+   "Grant Roscich": 68,
+   "Misha Golod": 66
+  }
+ },
+ {
+  "id": "r5",
+  "name": "Q 8.31.26",
+  "date": "2026-08-31",
+  "type": "Qualifying",
+  "scores": {
+   "Coltrane Mittag": 70,
+   "Preston Hage": 71,
+   "Mack Edwards": 72
+  }
+ },
+ {
+  "id": "r6",
+  "name": "Knoxville Rd 1",
+  "date": "2026-09-01",
+  "type": "Tournament",
+  "scores": {
+   "Carson Bertagnole": 66,
+   "Sihan Sandhu": 72,
+   "Grant Roscich": 70,
+   "Asher Vargas": 73,
+   "Misha Golod": 69,
+   "Ethan Paschal": 73
+  }
+ },
+ {
+  "id": "r7",
+  "name": "Knoxville Rd 2",
+  "date": "2026-09-01",
+  "type": "Tournament",
+  "scores": {
+   "Carson Bertagnole": 69,
+   "Sihan Sandhu": 66,
+   "Grant Roscich": 69,
+   "Asher Vargas": 70,
+   "Misha Golod": 71,
+   "Ethan Paschal": 72
+  }
+ },
+ {
+  "id": "r8",
+  "name": "Knoxville Rd 3",
+  "date": "2026-09-01",
+  "type": "Tournament",
+  "scores": {
+   "Carson Bertagnole": 67,
+   "Sihan Sandhu": 76,
+   "Grant Roscich": 67,
+   "Asher Vargas": 70,
+   "Misha Golod": 70,
+   "Ethan Paschal": 74
+  }
+ },
+ {
+  "id": "r9",
+  "name": "Q 9.2.26",
+  "date": "2026-09-02",
+  "type": "Qualifying",
+  "scores": {
+   "Coltrane Mittag": 71,
+   "Preston Hage": 68,
+   "Mack Edwards": 72
+  }
+ },
+ {
+  "id": "r10",
+  "name": "Q 9.5.26",
+  "date": "2026-09-05",
+  "type": "Qualifying",
+  "scores": {
+   "Sihan Sandhu": 73,
+   "Coltrane Mittag": 74,
+   "Preston Hage": 72,
+   "Asher Vargas": 77,
+   "Misha Golod": 79,
+   "Ethan Paschal": 76,
+   "Mack Edwards": 77
+  }
+ },
+ {
+  "id": "r11",
+  "name": "Q 9.7.26",
+  "date": "2026-09-07",
+  "type": "Qualifying",
+  "scores": {
+   "Carson Bertagnole": 67,
+   "Sihan Sandhu": 79,
+   "Coltrane Mittag": 82,
+   "Asher Vargas": 78,
+   "Misha Golod": 81,
+   "Ethan Paschal": 75,
+   "Mack Edwards": 80
+  }
+ },
+ {
+  "id": "r12",
+  "name": "Sahalee Rd 1",
+  "date": "2026-09-12",
+  "type": "Tournament",
+  "scores": {
+   "Carson Bertagnole": 79,
+   "Grant Roscich": 74,
+   "Coltrane Mittag": 76,
+   "Asher Vargas": 76,
+   "Ethan Paschal": 73
+  }
+ },
+ {
+  "id": "r13",
+  "name": "Sahalee Rd 2",
+  "date": "2026-09-12",
+  "type": "Tournament",
+  "scores": {
+   "Carson Bertagnole": 69,
+   "Grant Roscich": 77,
+   "Coltrane Mittag": 78,
+   "Asher Vargas": 73,
+   "Ethan Paschal": 79
+  }
+ },
+ {
+  "id": "r14",
+  "name": "Sahalee Rd 3",
+  "date": "2026-09-12",
+  "type": "Tournament",
+  "scores": {
+   "Carson Bertagnole": 74,
+   "Grant Roscich": 76,
+   "Coltrane Mittag": 77,
+   "Asher Vargas": 73,
+   "Ethan Paschal": 79
+  }
+ },
+ {
+  "id": "r15",
+  "name": "RMI Rd 1",
+  "date": "2026-09-18",
+  "type": "Tournament",
+  "scores": {
+   "Coltrane Mittag": 69,
+   "Preston Hage": 72,
+   "Misha Golod": 75,
+   "Mack Edwards": 71
+  }
+ },
+ {
+  "id": "r16",
+  "name": "RMI Rd 2",
+  "date": "2026-09-18",
+  "type": "Tournament",
+  "scores": {
+   "Coltrane Mittag": 70,
+   "Preston Hage": 70,
+   "Misha Golod": 74,
+   "Mack Edwards": 79
+  }
+ },
+ {
+  "id": "r17",
+  "name": "Q 9.23.26",
+  "date": "2026-09-23",
+  "type": "Qualifying",
+  "scores": {
+   "Coltrane Mittag": 78,
+   "Preston Hage": 75,
+   "Asher Vargas": 78
+  }
+ },
+ {
+  "id": "r18",
+  "name": "Ben Hogan Rd 1",
+  "date": "2026-09-28",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 61,
+   "Carson Bertagnole": 69,
+   "Grant Roscich": 72,
+   "Preston Hage": 73,
+   "Asher Vargas": 69
+  }
+ },
+ {
+  "id": "r19",
+  "name": "Ben Hogan Rd 2",
+  "date": "2026-09-28",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 75,
+   "Carson Bertagnole": 74,
+   "Grant Roscich": 71,
+   "Preston Hage": 69,
+   "Asher Vargas": 71
+  }
+ },
+ {
+  "id": "r20",
+  "name": "Ben Hogan Rd 3",
+  "date": "2026-09-28",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 75,
+   "Carson Bertagnole": 72,
+   "Grant Roscich": 77,
+   "Preston Hage": 76,
+   "Asher Vargas": 73
+  }
+ },
+ {
+  "id": "r21",
+  "name": "ECU Rd 1",
+  "date": "2026-10-03",
+  "type": "Tournament",
+  "scores": {
+   "Coltrane Mittag": 72,
+   "Misha Golod": 71,
+   "Ethan Paschal": 69,
+   "Mack Edwards": 69
+  }
+ },
+ {
+  "id": "r22",
+  "name": "ECU Rd 2",
+  "date": "2026-10-03",
+  "type": "Tournament",
+  "scores": {
+   "Coltrane Mittag": 71,
+   "Misha Golod": 77,
+   "Ethan Paschal": 75,
+   "Mack Edwards": 74
+  }
+ },
+ {
+  "id": "r23",
+  "name": "ECU Rd 3",
+  "date": "2026-10-03",
+  "type": "Tournament",
+  "scores": {
+   "Coltrane Mittag": 68,
+   "Misha Golod": 70,
+   "Ethan Paschal": 76,
+   "Mack Edwards": 72
+  }
+ },
+ {
+  "id": "r24",
+  "name": "ND Rd 1",
+  "date": "2026-10-06",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 68,
+   "Carson Bertagnole": 68,
+   "Grant Roscich": 76,
+   "Coltrane Mittag": 74,
+   "Preston Hage": 72,
+   "Asher Vargas": 77,
+   "Misha Golod": 71
+  }
+ },
+ {
+  "id": "r25",
+  "name": "ND Rd 2",
+  "date": "2026-10-06",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 73,
+   "Carson Bertagnole": 69,
+   "Grant Roscich": 71,
+   "Coltrane Mittag": 69,
+   "Preston Hage": 66,
+   "Asher Vargas": 73,
+   "Misha Golod": 74
+  }
+ },
+ {
+  "id": "r26",
+  "name": "ND Rd 3",
+  "date": "2026-10-06",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 68,
+   "Carson Bertagnole": 69,
+   "Grant Roscich": 70,
+   "Coltrane Mittag": 71,
+   "Preston Hage": 74,
+   "Asher Vargas": 80,
+   "Misha Golod": 72
+  }
+ },
+ {
+  "id": "r27",
+  "name": "Q 10.9.26",
+  "date": "2026-10-09",
+  "type": "Qualifying",
+  "scores": {
+   "Grant Roscich": 66,
+   "Coltrane Mittag": 72,
+   "Preston Hage": 68,
+   "Asher Vargas": 78,
+   "Misha Golod": 69,
+   "Ethan Paschal": 76,
+   "Mack Edwards": 73
+  }
+ },
+ {
+  "id": "r28",
+  "name": "Elon Rd 1",
+  "date": "2026-10-14",
+  "type": "Tournament",
+  "scores": {
+   "Preston Hage": 67,
+   "Ethan Paschal": 73
+  }
+ },
+ {
+  "id": "r29",
+  "name": "Elon Rd 2",
+  "date": "2026-10-14",
+  "type": "Tournament",
+  "scores": {
+   "Preston Hage": 75,
+   "Ethan Paschal": 63
+  }
+ },
+ {
+  "id": "r30",
+  "name": "Elon Rd 3",
+  "date": "2026-10-14",
+  "type": "Tournament",
+  "scores": {
+   "Preston Hage": 71,
+   "Ethan Paschal": 63
+  }
+ },
+ {
+  "id": "r31",
+  "name": "Will Cup Rd 1",
+  "date": "2026-10-20",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 71,
+   "Carson Bertagnole": 73,
+   "Grant Roscich": 78,
+   "Coltrane Mittag": 78,
+   "Preston Hage": 74,
+   "Asher Vargas": 76,
+   "Misha Golod": 76,
+   "Ethan Paschal": 76,
+   "Mack Edwards": 74
+  }
+ },
+ {
+  "id": "r32",
+  "name": "Will Cup Rd 2",
+  "date": "2026-10-20",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 74,
+   "Carson Bertagnole": 74,
+   "Grant Roscich": 74,
+   "Coltrane Mittag": 70,
+   "Preston Hage": 79,
+   "Asher Vargas": 73,
+   "Misha Golod": 77,
+   "Ethan Paschal": 76,
+   "Mack Edwards": 79
+  }
+ },
+ {
+  "id": "r33",
+  "name": "Will Cup Rd 3",
+  "date": "2026-10-20",
+  "type": "Tournament",
+  "scores": {
+   "Niall Sheils Donegan": 71,
+   "Carson Bertagnole": 66,
+   "Grant Roscich": 76,
+   "Coltrane Mittag": 74,
+   "Preston Hage": 68,
+   "Asher Vargas": 76,
+   "Misha Golod": 70,
+   "Ethan Paschal": 77,
+   "Mack Edwards": 73
+  }
+ }
+]

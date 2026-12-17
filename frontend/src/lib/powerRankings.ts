@@ -1,3 +1,6 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiGet, apiPost } from "./api";
+
 export type RoundType = "Qualifying" | "Tournament";
 
 export interface PowerRound {
@@ -36,7 +39,9 @@ export interface H2HSummary {
   details: H2HRoundDetail[];
 }
 
-const STORAGE_KEY = "carolina_golf_power_rounds_v1";
+export interface PowerRoundsOut {
+  rounds: PowerRound[];
+}
 
 export const INITIAL_POWER_ROUNDS: PowerRound[] = [
   { id: "r1", name: "Q 8.19.26", date: "2026-08-19", type: "Qualifying", scores: { "Niall Sheils Donegan": 71, "Carson Bertagnole": 71, "Sihan Sandhu": 67, "Grant Roscich": 68, "Coltrane Mittag": 74, "Preston Hage": 75, "Asher Vargas": 69, "Misha Golod": 70, "Ethan Paschal": 67, "Mack Edwards": 79 } },
@@ -73,26 +78,28 @@ export const INITIAL_POWER_ROUNDS: PowerRound[] = [
   { id: "r32", name: "Will Cup Rd 2", date: "2026-10-20", type: "Tournament", scores: { "Niall Sheils Donegan": 74, "Carson Bertagnole": 74, "Grant Roscich": 74, "Coltrane Mittag": 70, "Preston Hage": 79, "Asher Vargas": 73, "Misha Golod": 77, "Ethan Paschal": 76, "Mack Edwards": 79 } },
   { id: "r33", name: "Will Cup Rd 3", date: "2026-10-20", type: "Tournament", scores: { "Niall Sheils Donegan": 71, "Carson Bertagnole": 66, "Grant Roscich": 76, "Coltrane Mittag": 74, "Preston Hage": 68, "Asher Vargas": 76, "Misha Golod": 70, "Ethan Paschal": 77, "Mack Edwards": 73 } },
 ];
-export function loadPowerRounds(): PowerRound[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_POWER_ROUNDS;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_POWER_ROUNDS;
-  } catch {
-    return INITIAL_POWER_ROUNDS;
-  }
+export const POWER_ROUNDS_KEY = ["power-rounds"] as const;
+
+/** Shared rounds (MongoDB via FastAPI, or Supabase settings in Supabase mode) — every phone sees the same data. */
+export function usePowerRounds() {
+  const q = useQuery({
+    queryKey: POWER_ROUNDS_KEY,
+    queryFn: async () => (await apiGet<PowerRoundsOut>("/power-rounds")).rounds,
+    refetchInterval: 30_000,
+  });
+  // Offline / no backend: fall back to the default spreadsheet rounds so the page still renders.
+  return { ...q, rounds: q.isError || !q.data ? INITIAL_POWER_ROUNDS : q.data };
 }
 
-export function savePowerRounds(rounds: PowerRound[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(rounds));
-  window.dispatchEvent(new Event("power-rounds-updated"));
-}
-
-export function resetPowerRounds(): PowerRound[] {
-  localStorage.removeItem(STORAGE_KEY);
-  window.dispatchEvent(new Event("power-rounds-updated"));
-  return INITIAL_POWER_ROUNDS;
+/** Coach-only: replace the whole rounds array. */
+export function useSavePowerRounds(coachPin: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (rounds: PowerRound[]) =>
+      (await apiPost<PowerRoundsOut>(`/coach/power-rounds?coach_pin=${encodeURIComponent(coachPin)}`, { rounds })).rounds,
+    onSuccess: (rounds) => qc.setQueryData(POWER_ROUNDS_KEY, rounds),
+    onSettled: () => qc.invalidateQueries({ queryKey: POWER_ROUNDS_KEY }),
+  });
 }
 
 export function getTimeDecayWeight(roundDateStr: string, asOfDateStr: string): number {

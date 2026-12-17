@@ -4,6 +4,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabase } from "./supabase";
 import { ApiError } from "./api";
+import { INITIAL_POWER_ROUNDS } from "./powerRankings";
 
 type R = Record<string, any>;
 type Q = any;
@@ -878,6 +879,19 @@ const routes: [string, RegExp, Handler][] = [
     if (await one("players", (q) => q.eq("pin", b.new_pin).eq("active", true))) fail(422, "That PIN belongs to a player — choose a different Coach PIN");
     await upsert("settings", { key: "coach_pin", value: b.new_pin }, "key");
     return { ok: true };
+  }],
+  // Men's Power Rankings: one shared JSON array in settings (key "power_rounds"); seeded on first read.
+  ["GET", /^\/power-rounds$/, async () => {
+    const d = await one("settings", (q) => q.eq("key", "power_rounds"));
+    if (d) return { rounds: JSON.parse(d.value) };
+    await upsert("settings", { key: "power_rounds", value: JSON.stringify(INITIAL_POWER_ROUNDS) }, "key");
+    return { rounds: INITIAL_POWER_ROUNDS };
+  }],
+  ["POST", /^\/coach\/power-rounds$/, async (_m, qs, b) => {
+    await requireCoach(qs.get("coach_pin"));
+    if (!Array.isArray(b.rounds)) fail(422, "rounds must be a list");
+    await upsert("settings", { key: "power_rounds", value: JSON.stringify(b.rounds) }, "key");
+    return { rounds: b.rounds };
   }],
   ["GET", /^\/coach\/pulse$/, async (_m, qs) => pulse(qs)],
   ["POST", /^\/coach\/nudge$/, async (_m, qs, b) => nudge(qs, b)],

@@ -22,7 +22,7 @@ import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput } from "@/components/golf/PlayerPicker";
 import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
-import { loadPowerRounds, parsePowerRankingsCsv, resetPowerRounds, savePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
+import { INITIAL_POWER_ROUNDS, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 
 export default function Coach() {
   const [pin, setPin] = useState(getCoachPin());
@@ -51,7 +51,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-       <TabsContent value="export" className="space-y-4"><PowerRankingsAdmin /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+       <TabsContent value="export" className="space-y-4"><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -813,8 +813,15 @@ function SeasonsPanel({ pin }: { pin: string }) {
 }
 // ---------------- Men's Power Rankings Admin ----------------
 // ---------------- Men's Power Rankings Admin ----------------
-function PowerRankingsAdmin() {
-  const [rounds, setRounds] = useState<PowerRound[]>(() => loadPowerRounds());
+function PowerRankingsAdmin({ pin }: { pin: string }) {
+  const { rounds, isLoading } = usePowerRounds();
+  const save = useSavePowerRounds(pin);
+  // Replace the shared rounds array (all phones pick it up); toasts only once the server accepts it.
+  const saveRounds = (next: PowerRound[], ok: string, after?: () => void) =>
+    save.mutate(next, {
+      onSuccess: () => { after?.(); toast.success(ok); },
+      onError: (e) => toast.error(errMsg(e, "Could not save Power Rankings")),
+    });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [roundName, setRoundName] = useState("");
   const [roundDate, setRoundDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -840,10 +847,7 @@ function PowerRankingsAdmin() {
       toast.error("Could not find 'Tournament ,#' score table in CSV");
       return;
     }
-    savePowerRounds(parsed);
-    setRounds(parsed);
-    clearForm();
-    toast.success(`Imported ${parsed.length} Men's rounds into Power Rankings!`);
+    saveRounds(parsed, `Imported ${parsed.length} Men's rounds into Power Rankings!`, clearForm);
   };
 
   const handleSaveRound = (e: React.FormEvent) => {
@@ -871,10 +875,7 @@ function PowerRankingsAdmin() {
       ? rounds.map((r) => (r.id === editingId ? updatedRound : r))
       : [...rounds, updatedRound];
 
-    savePowerRounds(next);
-    setRounds(next);
-    clearForm();
-    toast.success(`${editingId ? "Updated" : "Added"} ${updatedRound.name} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`);
+    saveRounds(next, `${editingId ? "Updated" : "Added"} ${updatedRound.name} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`, clearForm);
   };
 
   const handleEditClick = (r: PowerRound) => {
@@ -892,10 +893,7 @@ function PowerRankingsAdmin() {
   const handleDeleteClick = (r: PowerRound) => {
     if (!window.confirm(`Delete "${r.name}"? Power Rankings will recalculate immediately.`)) return;
     const next = rounds.filter((item) => item.id !== r.id);
-    savePowerRounds(next);
-    setRounds(next);
-    if (editingId === r.id) clearForm();
-    toast.success(`Deleted ${r.name}`);
+    saveRounds(next, `Deleted ${r.name}`, () => { if (editingId === r.id) clearForm(); });
   };
 
   return (
@@ -904,7 +902,7 @@ function PowerRankingsAdmin() {
         <div>
           <p className="text-lg font-extrabold text-navy">Men&apos;s Power Rankings &amp; Rounds</p>
           <p className="text-sm text-slate-ink">
-            {rounds.length} rounds active · Tournaments 1.5x · Qualifying 1.0x · 4-week time decay
+            {isLoading ? "Loading" : rounds.length} rounds active · Tournaments 1.5x · Qualifying 1.0x · 4-week time decay
           </p>
         </div>
         <div className="flex gap-2">
@@ -927,10 +925,8 @@ function PowerRankingsAdmin() {
             variant="outline"
             className="h-10 text-xs text-slate-ink"
             onClick={() => {
-              const reset = resetPowerRounds();
-              setRounds(reset);
-              clearForm();
-              toast.success("Reset to default spreadsheet data");
+              if (!window.confirm("Reset to the default spreadsheet rounds for every phone?")) return;
+              saveRounds(INITIAL_POWER_ROUNDS, "Reset to default spreadsheet data", clearForm);
             }}
           >
             Reset
@@ -1007,7 +1003,7 @@ function PowerRankingsAdmin() {
           />
         </div>
 
-        <Button type="submit" className="h-11 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
+        <Button type="submit" data-testid="power-round-save-button" disabled={save.isPending} className="h-11 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
           {editingId ? "Update Round & Recalculate" : "Save Round & Recalculate Rankings"}
         </Button>
       </form>

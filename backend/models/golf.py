@@ -357,3 +357,20 @@ class BadgeSummary(BaseModel):
     crowns: list[CrownHolder]
     earned: list[PlayerBadge]
     slackers: list[SlackerRow] = []  # temporary negative badge: no drill in more than 14 days
+
+
+# ---------- Men's Power Rankings rounds ----------
+class PowerRound(BaseModel):
+    id: str
+    name: str
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    type: Literal["Qualifying", "Tournament"]
+    scores: dict[str, float]
+
+
+class PowerRoundsIn(BaseModel):
+    rounds: list[PowerRound]
+
+
+class PowerRoundsOut(BaseModel):
+    rounds: list[PowerRound]
