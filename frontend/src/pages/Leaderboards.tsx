@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Crown } from "lucide-react";
+import { ArrowDown, ArrowUp, Crown, Minus, Swords } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -15,9 +15,11 @@ import { DateRangeFilter, bounds, useDateRange, useToday } from "@/components/go
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 import { H2HBoard } from "@/components/golf/HeadToHead";
 import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
+import { computeHeadToHead, computePowerRankings, loadPowerRounds, type PowerRound } from "@/lib/powerRankings";
 
-type Mode = "drill" | "category" | "season" | "challenges" | "h2h";
+type Mode = "power" | "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
+  { id: "power", label: "Power Rankings" },
   { id: "season", label: "Season Points" },
   { id: "drill", label: "Individual Drill" },
   { id: "category", label: "Category" },
@@ -28,9 +30,8 @@ const MODES: { id: Mode; label: string }[] = [
 export default function Leaderboards() {
   const { data: drills = [] } = useDrills();
   const me = useDevicePlayer();
-  // Players see their own team first; "All Players" shows everyone.
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
-  const [mode, setMode] = useState<Mode>("season");
+  const [mode, setMode] = useState<Mode>("power");
   const [drillId, setDrillId] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [season, setSeason] = useState("current");
@@ -50,7 +51,7 @@ export default function Leaderboards() {
   const lb = useQuery({
     queryKey: ["leaderboard", params.toString()],
     queryFn: () => apiGet<LeaderRow[]>(`/leaderboard?${params.toString()}`),
-    enabled: mode !== "challenges" && mode !== "h2h" && (mode !== "drill" || !!drill),
+    enabled: mode !== "power" && mode !== "challenges" && mode !== "h2h" && (mode !== "drill" || !!drill),
   });
   const rows = lb.isError ? [] : lb.data ?? [];
 
@@ -63,10 +64,10 @@ export default function Leaderboards() {
 
   return (
     <div>
-      <PageHeading title="Leaderboards" sub="Ranked by each drill's scoring direction" />
+      <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
-        {mode !== "challenges" && (
+        {mode !== "challenges" && mode !== "power" && (
           <div className="space-y-2" data-testid="lb-period">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1 sm:w-96">
               {([["season", "By Season"], ["dates", "By Dates"]] as const).map(([v, l]) => (
@@ -81,23 +82,25 @@ export default function Leaderboards() {
               : <DateRangeFilter value={range} onChange={setRange} id="lb" />}
           </div>
         )}
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
-          {(["all", ...TEAMS] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              data-testid={`lb-team-${t === "all" ? "all" : teamSlug(t)}`}
-              onClick={() => setTeam(t)}
-              className={cn(
-                "h-11 rounded-lg text-xs font-bold transition-colors duration-150 sm:text-sm",
-                team === t ? "bg-navy text-white" : "text-navy hover:bg-white",
-              )}
-            >
-              {t === "all" ? "All" : teamShort(t)}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-5">
+        {mode !== "power" && (
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
+            {(["all", ...TEAMS] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                data-testid={`lb-team-${t === "all" ? "all" : teamSlug(t)}`}
+                onClick={() => setTeam(t)}
+                className={cn(
+                  "h-11 rounded-lg text-xs font-bold transition-colors duration-150 sm:text-sm",
+                  team === t ? "bg-navy text-white" : "text-navy hover:bg-white",
+                )}
+              >
+                {t === "all" ? "All" : teamShort(t)}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -148,91 +151,309 @@ export default function Leaderboards() {
           <p className="text-xs text-slate-ink" data-testid="lb-points-rule">Points: 1 per drill completed.</p>
         )}
       </div>
-
-      {mode === "challenges" ? <ChallengeBoard team={team} /> : mode === "h2h" ? <H2HBoard qs={params.toString()} /> : <>
-      {mode === "season" && <WeeklyLeader team={team} />}
-      {lb.isLoading && <p className="text-slate-ink">Loading leaderboard…</p>}
-      {!lb.isLoading && rows.length === 0 && (
-        <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">No scores logged for this view yet.</p>
-      )}
-
-      {rows.length > 0 && (
+      {mode === "power" ? (
+        <PowerRankingsView />
+      ) : mode === "challenges" ? (
+        <ChallengeBoard team={team} />
+      ) : mode === "h2h" ? (
+        <H2HBoard qs={params.toString()} />
+      ) : (
         <>
-          <div className="mb-5 grid grid-cols-3 items-end gap-2" data-testid="podium">
-            {[rows[1], rows[0], rows[2]].map((r, i) => {
-              if (!r) return <div key={i} />;
-              const first = r.rank === 1;
-              return (
-                <div
-                  key={r.player_id}
-                  data-testid={`podium-rank-${r.rank}`}
-                  className={cn(
-                    "animate-pop-in flex flex-col items-center rounded-2xl border-2 p-3 text-center",
-                    first ? "argyle-bg border-carolina pt-5 pb-6 text-white" : "border-carolina/50 bg-white text-navy",
-                  )}
-                  style={{ animationDelay: `${i * 70}ms` }}
-                >
-                  {first && <Crown className="mb-1 size-6 text-carolina" />}
-                  <span
+          {mode === "season" && <WeeklyLeader team={team} />}
+          {lb.isLoading && <p className="text-slate-ink">Loading leaderboard…</p>}
+          {!lb.isLoading && rows.length === 0 && (
+            <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">No scores logged for this view yet.</p>
+          )}
+
+          {rows.length > 0 && (
+            <>
+              <div className="mb-5 grid grid-cols-3 items-end gap-2" data-testid="podium">
+                {[rows[1], rows[0], rows[2]].map((r, i) => {
+                  if (!r) return <div key={i} />;
+                  const first = r.rank === 1;
+                  return (
+                    <div
+                      key={r.player_id}
+                      data-testid={`podium-rank-${r.rank}`}
+                      className={cn(
+                        "animate-pop-in flex flex-col items-center rounded-2xl border-2 p-3 text-center",
+                        first ? "argyle-bg border-carolina pt-5 pb-6 text-white" : "border-carolina/50 bg-white text-navy",
+                      )}
+                      style={{ animationDelay: `${i * 70}ms` }}
+                    >
+                      {first && <Crown className="mb-1 size-6 text-carolina" />}
+                      <span
+                        className={cn(
+                          "mb-2 flex size-8 rotate-45 items-center justify-center rounded-md text-sm font-extrabold",
+                          first ? "bg-carolina text-white" : "bg-navy text-white",
+                        )}
+                      >
+                        <span className="-rotate-45">{r.rank}</span>
+                      </span>
+                      <Avatar name={r.name} photo={r.photo_url} className={cn(first ? "size-12 bg-carolina" : "size-10")} />
+                      <p className="mt-2 line-clamp-2 text-sm leading-tight font-extrabold">{r.name}</p>
+                      <span className="mt-1 flex flex-wrap items-center justify-center gap-1">
+                        <AchievementIcons playerId={r.player_id} />
+                        <StreakBadge playerId={r.player_id} />
+                      </span>
+                      <p className={cn("tnum mt-1 text-base font-extrabold", first ? "text-carolina" : "text-[#1e5f8e]")}>
+                        {fmt(r.value)}
+                      </p>
+                      <p className={cn("text-[11px]", first ? "text-white/70" : "text-slate-ink")}>{shortDate(r.date)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border bg-white" data-testid="leaderboard-list">
+                {rows.map((r) => (
+                  <div
+                    key={r.player_id}
+                    data-testid={`lb-row-${r.rank}`}
                     className={cn(
-                      "mb-2 flex size-8 rotate-45 items-center justify-center rounded-md text-sm font-extrabold",
-                      first ? "bg-carolina text-white" : "bg-navy text-white",
+                      "flex items-center gap-3 border-b px-3 py-3 last:border-b-0",
+                      r.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
                     )}
                   >
-                    <span className="-rotate-45">{r.rank}</span>
-                  </span>
-                  <Avatar name={r.name} photo={r.photo_url} className={cn(first ? "size-12 bg-carolina" : "size-10")} />
-                  <p className="mt-2 line-clamp-2 text-sm leading-tight font-extrabold">{r.name}</p>
-                                    <span className="mt-1 flex flex-wrap items-center justify-center gap-1">
-                    <AchievementIcons playerId={r.player_id} />
-                    <StreakBadge playerId={r.player_id} />
-                  </span>
-                  <p className={cn("tnum mt-1 text-base font-extrabold", first ? "text-carolina" : "text-[#1e5f8e]")}>
-                    {fmt(r.value)}
-                  </p>
-                  <p className={cn("text-[11px]", first ? "text-white/70" : "text-slate-ink")}>{shortDate(r.date)}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border bg-white" data-testid="leaderboard-list">
-            {rows.map((r) => (
-              <div
-                key={r.player_id}
-                data-testid={`lb-row-${r.rank}`}
-                className={cn(
-                  "flex items-center gap-3 border-b px-3 py-3 last:border-b-0",
-                  r.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
-                )}
-              >
-                <span
-                  className={cn(
-                    "tnum flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold",
-                    r.rank === 1 ? "bg-carolina text-white" : r.rank <= 3 ? "bg-navy text-white" : "bg-ice-2 text-navy",
-                  )}
-                >
-                  {r.rank}
-                </span>
-                <Avatar name={r.name} photo={r.photo_url} className="size-9 text-xs" />
-                <div className="min-w-0 flex-1">
-                                   <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-bold text-navy">
-                    <span className="truncate">{r.name}</span>
-                    <AchievementIcons playerId={r.player_id} />
-                    <StreakBadge playerId={r.player_id} />
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <TeamBadge team={r.team} />
-                    <span className="text-[11px] text-slate-ink">{prettyDate(r.date)}</span>
+                    <span
+                      className={cn(
+                        "tnum flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold",
+                        r.rank === 1 ? "bg-carolina text-white" : r.rank <= 3 ? "bg-navy text-white" : "bg-ice-2 text-navy",
+                      )}
+                    >
+                      {r.rank}
+                    </span>
+                    <Avatar name={r.name} photo={r.photo_url} className="size-9 text-xs" />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-bold text-navy">
+                        <span className="truncate">{r.name}</span>
+                        <AchievementIcons playerId={r.player_id} />
+                        <StreakBadge playerId={r.player_id} />
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <TeamBadge team={r.team} />
+                        <span className="text-[11px] text-slate-ink">{prettyDate(r.date)}</span>
+                      </div>
+                    </div>
+                    <span className="tnum text-right text-base font-extrabold text-navy">{fmt(r.value)}</span>
                   </div>
-                </div>
-                <span className="tnum text-right text-base font-extrabold text-navy">{fmt(r.value)}</span>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </>
       )}
-      </>}
+    </div>
+  );
+}
+function PowerRankingsView() {
+  const [rounds, setRounds] = useState<PowerRound[]>(() => loadPowerRounds());
+  const [tournamentsOnly, setTournamentsOnly] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setRounds(loadPowerRounds());
+    window.addEventListener("power-rounds-updated", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("power-rounds-updated", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const rankings = computePowerRankings(rounds, tournamentsOnly);
+  const players = rankings.map((r) => r.player);
+  const [p1, setP1] = useState("Carson Bertagnole");
+  const [p2, setP2] = useState("Niall Sheils Donegan");
+
+  const activeP1 = players.includes(p1) ? p1 : players[0] ?? "";
+  const activeP2 = players.includes(p2) ? p2 : players[1] ?? "";
+  const h2h = activeP1 && activeP2 ? computeHeadToHead(rounds, activeP1, activeP2) : null;
+
+  return (
+    <div className="space-y-5" data-testid="power-rankings-view">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <p className="text-base font-extrabold text-navy">Men&apos;s Team Power Rankings</p>
+            <span className="rounded-full bg-carolina/15 px-2.5 py-0.5 text-[11px] font-extrabold text-navy">
+              Men&apos;s Team
+            </span>
+          </div>
+          <p className="text-xs text-slate-ink">Tournaments 1.5x · Qualifying 1.0x · 4-week recency decay</p>
+        </div>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1">
+          <button
+            type="button"
+            onClick={() => setTournamentsOnly(false)}
+            className={cn(
+              "h-9 rounded-lg px-3 text-xs font-bold transition-colors",
+              !tournamentsOnly ? "bg-navy text-white" : "text-navy hover:bg-white",
+            )}
+          >
+            All Rounds
+          </button>
+          <button
+            type="button"
+            onClick={() => setTournamentsOnly(true)}
+            className={cn(
+              "h-9 rounded-lg px-3 text-xs font-bold transition-colors",
+              tournamentsOnly ? "bg-navy text-white" : "text-navy hover:bg-white",
+            )}
+          >
+            Tournaments Only
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border bg-white" data-testid="power-rankings-table">
+        <div className="grid grid-cols-[44px_1fr_84px_84px] border-b bg-ice px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-ink">
+          <span>Rank</span>
+          <span>Player</span>
+          <span className="text-right">Rating</span>
+          <span className="text-right">Prev Wk</span>
+        </div>
+        {rankings.map((row) => (
+          <div
+            key={row.player}
+            className={cn(
+              "grid grid-cols-[44px_1fr_84px_84px] items-center border-b px-3 py-3 last:border-b-0",
+              row.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
+            )}
+          >
+            <span
+              className={cn(
+                "tnum flex size-7 items-center justify-center rounded-full text-xs font-extrabold",
+                row.rank === 1 ? "bg-carolina text-white" : row.rank <= 3 ? "bg-navy text-white" : "bg-ice-2 text-navy",
+              )}
+            >
+              {row.rank}
+            </span>
+
+            <div className="flex min-w-0 items-center gap-1.5 pr-2">
+              <span className="truncate font-bold text-navy">{row.player}</span>
+              {row.rankChange > 0 && (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                  <ArrowUp className="size-3" />
+                  {row.rankChange}
+                </span>
+              )}
+              {row.rankChange < 0 && (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-700">
+                  <ArrowDown className="size-3" />
+                  {Math.abs(row.rankChange)}
+                </span>
+              )}
+              {row.rankChange === 0 && row.prevRank !== null && (
+                <span className="inline-flex shrink-0 items-center text-slate-400">
+                  <Minus className="size-3" />
+                </span>
+              )}
+            </div>
+
+            <span className="tnum text-right text-base font-extrabold text-navy">
+              {row.rating.toFixed(2)}
+            </span>
+
+            <span className="tnum text-right text-sm font-semibold text-slate-ink">
+              {row.prevRating !== null ? row.prevRating.toFixed(2) : "—"}
+            </span>
+          </div>
+        ))}
+      </div>
+      {players.length >= 2 && h2h && (
+        <div className="space-y-4 rounded-2xl border bg-white p-4" data-testid="power-h2h-card">
+          <div className="flex items-center gap-2">
+            <Swords className="size-5 text-carolina" />
+            <p className="text-base font-extrabold text-navy">Men&apos;s Head-to-Head Matchup</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+            <Select value={activeP1} onValueChange={(v: string) => setP1(v)}>
+              <SelectTrigger className="h-11 bg-white font-bold text-navy">
+                <SelectValue>{(v) => String(v)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {players.map((pl) => (
+                  <SelectItem key={pl} value={pl}>{pl}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <span className="text-center text-xs font-extrabold uppercase text-slate-ink">VS</span>
+
+            <Select value={activeP2} onValueChange={(v: string) => setP2(v)}>
+              <SelectTrigger className="h-11 bg-white font-bold text-navy">
+                <SelectValue>{(v) => String(v)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {players.map((pl) => (
+                  <SelectItem key={pl} value={pl}>{pl}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 text-center">
+            <div className="rounded-xl bg-emerald-50 p-2.5">
+              <p className="tnum text-xl font-extrabold text-emerald-700">{h2h.wins}</p>
+              <p className="text-[11px] font-bold text-emerald-800">Wins</p>
+            </div>
+            <div className="rounded-xl bg-rose-50 p-2.5">
+              <p className="tnum text-xl font-extrabold text-rose-700">{h2h.losses}</p>
+              <p className="text-[11px] font-bold text-rose-800">Losses</p>
+            </div>
+            <div className="rounded-xl bg-ice-2 p-2.5">
+              <p className="tnum text-xl font-extrabold text-navy">{h2h.ties}</p>
+              <p className="text-[11px] font-bold text-slate-ink">Ties</p>
+            </div>
+            <div className="rounded-xl bg-ice p-2.5">
+              <p
+                className={cn(
+                  "tnum text-xl font-extrabold",
+                  h2h.plusMinus > 0 ? "text-emerald-700" : h2h.plusMinus < 0 ? "text-rose-700" : "text-navy",
+                )}
+              >
+                {h2h.plusMinus > 0 ? `+${h2h.plusMinus}` : h2h.plusMinus}
+              </p>
+              <p className="text-[11px] font-bold text-slate-ink">Strokes +/-</p>
+            </div>
+          </div>
+
+          {h2h.details.length === 0 ? (
+            <p className="text-center text-xs text-slate-ink">No shared rounds between these two players yet.</p>
+          ) : (
+            <div className="overflow-hidden rounded-xl border">
+              <div className="grid grid-cols-[1fr_52px_52px_82px] border-b bg-ice px-3 py-2 text-[11px] font-extrabold uppercase text-slate-ink">
+                <span>Round</span>
+                <span className="text-center">P1</span>
+                <span className="text-center">P2</span>
+                <span className="text-right">Result</span>
+              </div>
+              {h2h.details.map((d) => (
+                <div
+                  key={d.roundId}
+                  className="grid grid-cols-[1fr_52px_52px_82px] items-center border-b px-3 py-2 text-xs last:border-b-0"
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="truncate font-bold text-navy">{d.roundName}</p>
+                    <p className="text-[10px] text-slate-ink">{d.type}</p>
+                  </div>
+                  <span className="tnum text-center font-bold text-navy">{d.p1Score}</span>
+                  <span className="tnum text-center font-bold text-navy">{d.p2Score}</span>
+                  <span
+                    className={cn(
+                      "tnum text-right font-extrabold",
+                      d.result === "Won" ? "text-emerald-700" : d.result === "Loss" ? "text-rose-700" : "text-slate-ink",
+                    )}
+                  >
+                    {d.result} ({d.margin > 0 ? `+${d.margin}` : d.margin})
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
