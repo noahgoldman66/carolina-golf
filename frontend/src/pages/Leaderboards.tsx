@@ -19,12 +19,12 @@ import { computeHeadToHead, computePowerRankings, loadPowerRounds, type PowerRou
 
 type Mode = "power" | "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
-  { id: "power", label: "Power Rankings" },
   { id: "season", label: "Season Points" },
   { id: "drill", label: "Individual Drill" },
   { id: "category", label: "Category" },
   { id: "challenges", label: "Challenges" },
   { id: "h2h", label: "21 Head-to-Head" },
+  { id: "power", label: "Power Rankings" },
 ];
 
 export default function Leaderboards() {
