@@ -17,7 +17,7 @@ import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
 import { PinInput, PlayerPicker } from "./PlayerPicker";
 import CountdownTimer from "./CountdownTimer";
-import { LineTestTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
+import { LineTestTracker, SGCorridorTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
 import { StarButton } from "./Favorites";
 import { GhostModeBar } from "./GhostModeBar";
 
@@ -99,8 +99,9 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
     enabled: !!drill.tool && !!playerId,
   });
+   const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
   const [trackerShots, setTrackerShots] = useState(0);
-  const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : 0;
+  const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : isSGCorridor ? 10 : 0;
   // Tracker owns the total while shots are logged; undoing back to 0 shots clears it.
   const onTrackerTotal = useCallback((t: number, shots: number) => {
     setTrackerShots((prev) => {
@@ -286,9 +287,9 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             trackerShots={trackerShots}
             trackerTarget={trackerTarget}
           />
-          {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
+                   {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
-
+          {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
           {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
