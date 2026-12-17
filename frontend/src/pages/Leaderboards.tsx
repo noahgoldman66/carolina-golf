@@ -31,7 +31,7 @@ export default function Leaderboards() {
   const { data: drills = [] } = useDrills();
   const me = useDevicePlayer();
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
-  const [mode, setMode] = useState<Mode>("power");
+  const [mode, setMode] = useState<Mode>("season");
   const [drillId, setDrillId] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [season, setSeason] = useState("current");
