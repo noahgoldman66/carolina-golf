@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Crown } from "lucide-react";
 import { apiGet } from "@/lib/api";
-import { formatScore } from "@/lib/golf";
-import type { Drill } from "@/lib/types";
+import { formatScore, shortName } from "@/lib/golf";
+import type { Drill, FeedOut } from "@/lib/types";
 
 interface GhostModeBarProps {
   drill: Drill;
@@ -24,31 +25,33 @@ export function GhostModeBar({
   trackerTarget = 0,
 }: GhostModeBarProps) {
   const [enabled, setEnabled] = useState(true);
+  const [targetMode, setTargetMode] = useState<"pb" | "king">("pb");
 
-  // Pull player's drill context (which includes PB if available)
+  // Pull player's drill context (includes pb and overall drill record)
   const ctx = useQuery({
     queryKey: ["drill-context", drill.id, playerId],
     queryFn: () => apiGet<any>(`/drills/${drill.id}/context?player_id=${playerId}`),
     enabled: !!playerId && drill.scoring_type !== "pass_fail",
   });
 
-  // Fallback: also check recent feed items for this player & drill in case PB isn't on ctx
+  // Pull recent feed attempts to find PB fallback and the King of the Hill holder's name
   const feed = useQuery({
     queryKey: ["streak-logs"],
-    queryFn: () => apiGet<{ items: any[] }>("/feed?offset=0&limit=500"),
+    queryFn: () => apiGet<FeedOut>("/feed?offset=0&limit=500"),
     staleTime: 60_000,
     enabled: !!playerId && drill.scoring_type !== "pass_fail",
   });
 
   if (!playerId || drill.scoring_type === "pass_fail") return null;
 
-  // Determine the player's Personal Best score from context or past attempts
-  const playerAttempts = (feed.data?.items ?? []).filter(
-    (a) => a.player_id === playerId && a.drill_id === drill.id && typeof a.score === "number"
+  const allDrillAttempts = (feed.data?.items ?? []).filter(
+    (a) => a.drill_id === drill.id && typeof a.score === "number"
   );
+  const playerAttempts = allDrillAttempts.filter((a) => a.player_id === playerId);
 
   const lowerIsBetter = drill.direction === "lower";
 
+  // 1. Determine Player's Personal Best (PB)
   let pbScore: number | null =
     typeof ctx.data?.pb === "number"
       ? ctx.data.pb
@@ -65,8 +68,42 @@ export function GhostModeBar({
     );
   }
 
-  // Only show Ghost Mode if the player has completed this drill previously
-  if (pbScore === null) return null;
+  // 2. Determine King of the Hill (#1 Drill Record + Holder Name)
+  let kingHolder: { name: string; score: number } | null = null;
+  if (allDrillAttempts.length > 0) {
+    const bestAttempt = allDrillAttempts.reduce((best, cur) => {
+      const isBetter = lowerIsBetter ? cur.score < best.score : cur.score > best.score;
+      return isBetter ? cur : best;
+    }, allDrillAttempts[0]);
+    kingHolder = {
+      name: shortName(bestAttempt.player_name),
+      score: bestAttempt.score,
+    };
+  }
+
+  const recordFromCtx = typeof ctx.data?.record === "number" ? ctx.data.record : null;
+  const kingScore: number | null =
+    recordFromCtx !== null && kingHolder !== null
+      ? lowerIsBetter
+        ? Math.min(recordFromCtx, kingHolder.score)
+        : Math.max(recordFromCtx, kingHolder.score)
+      : recordFromCtx ?? kingHolder?.score ?? null;
+
+  const kingName =
+    kingHolder && kingScore === kingHolder.score ? kingHolder.name : "Record";
+
+  // Hide Ghost Mode only if neither a PB nor a King record exists yet
+  if (pbScore === null && kingScore === null) return null;
+
+  // Pick active target score (auto-switches to King if player has no PB yet)
+  const activeMode: "pb" | "king" =
+    targetMode === "pb" && pbScore !== null
+      ? "pb"
+      : kingScore !== null
+      ? "king"
+      : "pb";
+
+  const targetScore = activeMode === "pb" ? pbScore! : kingScore!;
 
   // Parse live score entered so far
   let liveVal: number | null = null;
@@ -81,13 +118,13 @@ export function GhostModeBar({
     }
   }
 
-  // Calculate expected PB pace if mid-way through a multi-shot tracker
+  // Calculate expected pace if mid-way through a multi-shot tracker
   const inProgressTracker = trackerTarget > 0 && trackerShots > 0 && trackerShots < trackerTarget;
   const targetAtThisPoint = inProgressTracker
-    ? Math.round(((pbScore / trackerTarget) * trackerShots) * 10) / 10
-    : pbScore;
+    ? Math.round(((targetScore / trackerTarget) * trackerShots) * 10) / 10
+    : targetScore;
 
-  // Calculate delta vs Ghost PB (positive = beating Ghost PB)
+  // Calculate delta vs active target (positive = ahead of pace)
   let delta: number | null = null;
   if (liveVal !== null) {
     delta = lowerIsBetter ? targetAtThisPoint - liveVal : liveVal - targetAtThisPoint;
@@ -101,10 +138,10 @@ export function GhostModeBar({
   let progressPct = 0;
   if (inProgressTracker) {
     progressPct = Math.min(100, Math.round((trackerShots / trackerTarget) * 100));
-  } else if (liveVal !== null && pbScore !== 0 && !lowerIsBetter) {
-    progressPct = Math.min(100, Math.max(0, Math.round((liveVal / pbScore) * 100)));
+  } else if (liveVal !== null && targetScore !== 0 && !lowerIsBetter) {
+    progressPct = Math.min(100, Math.max(0, Math.round((liveVal / targetScore) * 100)));
   } else if (liveVal !== null && lowerIsBetter && liveVal > 0) {
-    progressPct = Math.min(100, Math.max(0, Math.round((pbScore / liveVal) * 100)));
+    progressPct = Math.min(100, Math.max(0, Math.round((targetScore / liveVal) * 100)));
   }
 
   return (
@@ -112,15 +149,18 @@ export function GhostModeBar({
       data-testid="ghost-mode-bar"
       className="rounded-xl border-2 border-navy/15 bg-gradient-to-r from-[#0F243E] to-[#13294B] p-3.5 text-white shadow-sm"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-base">👻</span>
-          <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2 min-w-0">
+          <span className="mt-0.5 text-base">{activeMode === "king" ? "👑" : "👻"}</span>
+          <div className="min-w-0">
             <p className="text-xs font-extrabold tracking-wide text-carolina uppercase">
-              Ghost Mode · Racing Your PB
+              {activeMode === "king"
+                ? `Ghost Mode · Racing ${kingName}`
+                : "Ghost Mode · Racing Your PB"}
             </p>
             <p className="tnum text-sm font-bold text-white">
-              PB to Beat: <span className="text-[#F2B705]">{formatScore(pbScore, drill)}</span>
+              {activeMode === "king" ? "King to Beat:" : "PB to Beat:"}{" "}
+              <span className="text-[#F2B705]">{formatScore(targetScore, drill)}</span>
               {inProgressTracker && (
                 <span className="ml-1.5 text-xs font-normal text-white/75">
                   (Pace at shot {trackerShots}/{trackerTarget}: {targetAtThisPoint})
@@ -133,14 +173,44 @@ export function GhostModeBar({
         <button
           type="button"
           onClick={() => setEnabled(!enabled)}
-          className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/80 hover:bg-white/20"
+          className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/80 hover:bg-white/20"
         >
           {enabled ? "Hide" : "Show"}
         </button>
       </div>
 
       {enabled && (
-        <div className="mt-2.5 space-y-1.5">
+        <div className="mt-2.5 space-y-2.5">
+          {/* Toggle between My PB and King of the Hill when both exist */}
+          {pbScore !== null && kingScore !== null && (
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-white/10 p-1">
+              <button
+                type="button"
+                data-testid="ghost-toggle-pb"
+                onClick={() => setTargetMode("pb")}
+                className={`rounded-md py-1 text-xs font-extrabold transition-colors ${
+                  activeMode === "pb"
+                    ? "bg-carolina text-white"
+                    : "text-white/70 hover:text-white"
+                }`}
+              >
+                👻 My PB ({formatScore(pbScore, drill)})
+              </button>
+              <button
+                type="button"
+                data-testid="ghost-toggle-king"
+                onClick={() => setTargetMode("king")}
+                className={`flex items-center justify-center gap-1 rounded-md py-1 text-xs font-extrabold transition-colors ${
+                  activeMode === "king"
+                    ? "bg-[#F2B705] text-navy"
+                    : "text-white/70 hover:text-white"
+                }`}
+              >
+                <Crown className="size-3.5" /> King ({formatScore(kingScore, drill)})
+              </button>
+            </div>
+          )}
+
           <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
             <div
               className={`h-full transition-all duration-200 ${
@@ -165,10 +235,10 @@ export function GhostModeBar({
                 }
               >
                 {beatingGhost
-                  ? `+${Math.abs(delta)} ahead of PB`
+                  ? `+${Math.abs(delta)} ahead of ${activeMode === "king" ? kingName : "PB"}`
                   : tiedGhost
-                  ? "Tied with PB pace"
-                  : `${Math.abs(delta)} behind PB`}
+                  ? `Tied with ${activeMode === "king" ? kingName : "PB"} pace`
+                  : `${Math.abs(delta)} behind ${activeMode === "king" ? kingName : "PB"}`}
               </span>
             )}
           </div>
