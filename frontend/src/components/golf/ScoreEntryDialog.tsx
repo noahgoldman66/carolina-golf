@@ -172,7 +172,33 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     toast.success("Completion time captured");
   };
 
-  if (logged) return <ChallengePanel attempt={logged.attempt} pin={logged.pin} onDone={onClose} />;
+    const handleRunItBack = () => {
+    setLogged(null);
+    setScore(defaultScore(drill));
+    setMm("");
+    setSs("");
+    setPassed(null);
+    setNotes("");
+    setTrackerShots(0);
+  };
+
+  if (logged) {
+    return (
+      <div className="min-w-0">
+        <ChallengePanel attempt={logged.attempt} pin={logged.pin} onDone={onClose} />
+        <div className="border-t bg-ice px-5 py-4">
+          <button
+            type="button"
+            data-testid="run-it-back-button"
+            onClick={handleRunItBack}
+            className="flex h-13 w-full items-center justify-center gap-2 rounded-xl border-2 border-navy bg-navy text-base font-extrabold text-white shadow-sm transition-transform duration-100 hover:bg-[#1c3a69] active:scale-[0.98]"
+          >
+            🔁 Run It Back (Log Another Set)
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-0">
