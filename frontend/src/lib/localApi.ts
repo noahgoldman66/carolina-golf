@@ -887,10 +887,16 @@ const routes: [string, RegExp, Handler][] = [
     await upsert("settings", { key: "power_rounds", value: JSON.stringify(INITIAL_POWER_ROUNDS) }, "key");
     return { rounds: INITIAL_POWER_ROUNDS };
   }],
-  ["POST", /^\/coach\/power-rounds$/, async (_m, qs, b) => {
+    ["POST", /^\/coach\/power-rounds$/, async (_m, qs, b) => {
     await requireCoach(qs.get("coach_pin"));
     if (!Array.isArray(b.rounds)) fail(422, "rounds must be a list");
     await upsert("settings", { key: "power_rounds", value: JSON.stringify(b.rounds) }, "key");
+    if (b.notifyTitle && b.notifyMessage) {
+      const mensPlayers = await rows("players", (q) => q.eq("team", "Men's Team").eq("active", true), "id");
+      for (const p of mensPlayers) {
+        await queuePush(p.id, String(b.notifyTitle), String(b.notifyMessage));
+      }
+    }
     return { rounds: b.rounds };
   }],
   ["GET", /^\/coach\/pulse$/, async (_m, qs) => pulse(qs)],
