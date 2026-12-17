@@ -95,8 +95,8 @@ export function usePowerRounds() {
 export function useSavePowerRounds(coachPin: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (rounds: PowerRound[]) =>
-      (await apiPost<PowerRoundsOut>(`/coach/power-rounds?coach_pin=${encodeURIComponent(coachPin)}`, { rounds })).rounds,
+    mutationFn: async (payload: { rounds: PowerRound[]; notifyTitle?: string; notifyMessage?: string }) =>
+      (await apiPost<PowerRoundsOut>(`/coach/power-rounds?coach_pin=${encodeURIComponent(coachPin)}`, payload)).rounds,
     onSuccess: (rounds) => qc.setQueryData(POWER_ROUNDS_KEY, rounds),
     onSettled: () => qc.invalidateQueries({ queryKey: POWER_ROUNDS_KEY }),
   });
