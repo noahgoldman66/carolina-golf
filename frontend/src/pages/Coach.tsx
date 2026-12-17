@@ -21,6 +21,7 @@ import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput } from "@/components/golf/PlayerPicker";
 import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
+import { loadPowerRounds, parsePowerRankingsCsv, resetPowerRounds, savePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 
 export default function Coach() {
   const [pin, setPin] = useState(getCoachPin());
@@ -49,7 +50,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-        <TabsContent value="export" className="space-y-4"><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+       <TabsContent value="export" className="space-y-4"><PowerRankingsAdmin /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -806,6 +807,156 @@ function SeasonsPanel({ pin }: { pin: string }) {
           {editing && <Button variant="outline" data-testid="season-cancel-button" onClick={reset} className="h-12 rounded-xl">Cancel</Button>}
         </div>
       </div>
+    </div>
+  );
+}
+// ---------------- Men's Power Rankings Admin ----------------
+function PowerRankingsAdmin() {
+  const [rounds, setRounds] = useState<PowerRound[]>(() => loadPowerRounds());
+  const [roundName, setRoundName] = useState("");
+  const [roundDate, setRoundDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [roundType, setRoundType] = useState<RoundType>("Qualifying");
+  const [scoresText, setScoresText] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const playerNames = Array.from(new Set(rounds.flatMap((r) => Object.keys(r.scores))));
+
+  const handleCsvUpload = async (file: File) => {
+    const text = await file.text();
+    const parsed = parsePowerRankingsCsv(text);
+    if (parsed.length === 0) {
+      toast.error("Could not find 'Tournament ,#' score table in CSV");
+      return;
+    }
+    savePowerRounds(parsed);
+    setRounds(parsed);
+    toast.success(`Imported ${parsed.length} Men's rounds into Power Rankings!`);
+  };
+
+  const handleAddRound = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!roundName.trim()) return toast.error("Enter a round name (e.g., Q 11.2.26 or UNC Invite Rd 1)");
+    const scores: Record<string, number> = {};
+    scoresText.split(/\r?\n/).forEach((line) => {
+      const [rawP, rawS] = line.split(/[:,-]/).map((s) => s.trim());
+      const val = parseFloat(rawS);
+      if (rawP && !Number.isNaN(val)) scores[rawP] = val;
+    });
+    if (Object.keys(scores).length < 2) {
+      return toast.error("Enter at least 2 player scores (e.g., Carson Bertagnole: 69)");
+    }
+    const next: PowerRound[] = [
+      ...rounds,
+      { id: `r_${Date.now()}`, name: roundName.trim(), date: roundDate, type: roundType, scores },
+    ];
+    savePowerRounds(next);
+    setRounds(next);
+    setRoundName("");
+    setScoresText("");
+    toast.success(`Added ${roundName.trim()} (${roundType === "Tournament" ? "1.5x" : "1.0x"})`);
+  };
+
+  return (
+    <div className="argyle-corner space-y-4 rounded-2xl border bg-white p-6" data-testid="power-rankings-admin">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-lg font-extrabold text-navy">Men&apos;s Power Rankings & Rounds</p>
+          <p className="text-sm text-slate-ink">
+            {rounds.length} rounds active · Tournaments 1.5x · Qualifying 1.0x · 4-week time decay
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleCsvUpload(f);
+              e.target.value = "";
+            }}
+          />
+          <Button type="button" variant="outline" className="h-10 font-bold text-navy" onClick={() => fileRef.current?.click()}>
+            Upload CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 text-xs text-slate-ink"
+            onClick={() => {
+              const reset = resetPowerRounds();
+              setRounds(reset);
+              toast.success("Reset to default spreadsheet data");
+            }}
+          >
+            Reset
+          </Button>
+        </div>
+      </div>
+
+      <form onSubmit={handleAddRound} className="space-y-3 rounded-xl border border-dashed p-3">
+        <p className="text-sm font-extrabold text-navy">Add New Men&apos;s Round</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-1">
+            <Label className="text-xs font-bold text-navy">Round Name</Label>
+            <Input
+              value={roundName}
+              onChange={(e) => setRoundName(e.target.value)}
+              placeholder="e.g. Q 11.4.26 or ACC Rd 1"
+              className="h-11 bg-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-bold text-navy">Date</Label>
+            <Input
+              type="date"
+              value={roundDate}
+              onChange={(e) => setRoundDate(e.target.value)}
+              className="h-11 bg-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-bold text-navy">Weight Type</Label>
+            <Select value={roundType} onValueChange={(v: string) => setRoundType(v as RoundType)}>
+              <SelectTrigger className="h-11 w-full bg-white font-bold text-navy">
+                <SelectValue>
+                  {(v) => (v === "Tournament" ? "Tournament (1.5x)" : "Qualifying (1.0x)")}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Qualifying">Qualifying (1.0x)</SelectItem>
+                <SelectItem value="Tournament">Tournament (1.5x)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between">
+            <Label className="text-xs font-bold text-navy">Player Scores (one per line: Name: Score)</Label>
+            {playerNames.length > 0 && (
+              <button
+                type="button"
+                className="text-xs font-bold text-carolina hover:underline"
+                onClick={() => setScoresText(playerNames.map((n) => `${n}: `).join("\n"))}
+              >
+                Pre-fill Men&apos;s Roster
+              </button>
+            )}
+          </div>
+          <Textarea
+            value={scoresText}
+            onChange={(e) => setScoresText(e.target.value)}
+            placeholder={"Carson Bertagnole: 68\nNiall Sheils Donegan: 70\nGrant Roscich: 71"}
+            className="min-h-28 bg-white font-mono text-xs"
+          />
+        </div>
+
+        <Button type="submit" className="h-11 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]">
+          Save Round & Recalculate Rankings
+        </Button>
+      </form>
     </div>
   );
 }
