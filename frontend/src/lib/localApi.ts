@@ -988,6 +988,22 @@ const routes: [string, RegExp, Handler][] = [
     await upsert("settings", { key: "power_rounds", value: JSON.stringify(list) }, "key");
     return { ok: true, count: list.length };
   }],
+     ["GET", /^\/power-rounds$/, async () => {
+    const row = await one("settings", (q) => q.eq("key", "power_rounds"));
+    if (row?.value) {
+      try {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        if (Array.isArray(parsed)) return { rounds: parsed };
+      } catch {}
+    }
+    return { rounds: INITIAL_POWER_ROUNDS };
+  }],
+  ["POST", /^\/coach\/power-rounds$/, async (_m, qs, b) => {
+    await requireCoach(qs.get("coach_pin"));
+    const list = Array.isArray(b.rounds) ? b.rounds : [];
+    await upsert("settings", { key: "power_rounds", value: JSON.stringify(list) }, "key");
+    return { rounds: list };
+  }],
   ["GET", /^\/badges$/, async () => badgeSummary()],
   ["POST", /^\/challenges$/, async (_m, _q, b) => sendChallenge(b)],
   ["POST", /^\/challenges\/([^/]+)\/rematch$/, async ([, id], _q, b) => rematch(id, b)],
