@@ -28,7 +28,7 @@ export function createStore<T>(initial: () => T) {
 }
 
 // ---------- scoring helpers ----------
-type Scored = { scoring_type: ScoringType | string; unit: string };
+type Scored = { scoring_type: ScoringType | string; unit: string; name?: string; drill_name?: string; tool?: string | null };
 
 export const directionLabel = (d: Direction) => (d === "lower" ? "Lower is Better" : "Higher is Better");
 
@@ -41,6 +41,12 @@ export function formatScore(score: number, d: Scored): string {
   if (d.scoring_type === "pass_fail") return score >= 1 ? "PASS" : "FAIL";
   if (d.scoring_type === "time") return mmss(score);
   if (d.scoring_type === "par") return score === 0 ? "E" : score > 0 ? `+${score}` : `${score}`;
+  const label = (d.name ?? d.drill_name ?? "").toLowerCase();
+  if (d.tool === "wedge_windows" || label.includes("wedge windows")) {
+    const high = Math.round(score);
+    const range = `${high - 4}–${high}`;
+    return d.unit ? `${range} ${d.unit}` : range;
+  }
   const n = Number.isInteger(score) ? String(score) : score.toFixed(1);
   return d.unit ? `${n} ${d.unit}` : n;
 }
