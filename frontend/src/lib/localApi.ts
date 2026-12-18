@@ -713,38 +713,100 @@ async function uploadPhoto(id: string, form: FormData) {
 async function logH2H(b: R) {
   const winners: string[] = [...new Set<string>(Array.isArray(b.winners) ? b.winners : [])];
   const losers: string[] = [...new Set<string>(Array.isArray(b.losers) ? b.losers : [])];
-  if (!winners.includes(b.player_id)) fail(422, "The winner records the result — you must be on the winning side");
+  if (!winners.includes(b.player_id) && !losers.includes(b.player_id)) {
+    fail(422, "You must be one of the players in the match to record the result");
+  }
+  if (!winners.length) fail(422, "Pick at least one player who won");
   if (!losers.length) fail(422, "Pick at least one player who lost");
   if (winners.some((w) => losers.includes(w))) fail(422, "A player can't both win and lose");
   if (winners.length + losers.length < 2 || winners.length + losers.length > 4) fail(422, "21 is for 2–4 players");
+
   const L = await lookups();
   const d = L.drills.get(b.drill_id);
   if (!d || d.tool !== "h2h") fail(404, "Drill not found");
-  for (const id of [...winners, ...losers]) if (!L.players.get(id)?.active) fail(404, "One of those players isn't on the roster");
+  for (const id of [...winners, ...losers]) {
+    if (!L.players.get(id)?.active) fail(404, "One of those players isn't on the roster");
+  }
+
   const name = (id: string) => L.players.get(id)!.name;
   const list = (ids: string[]) => ids.map(name).join(", ");
-  const and = (ids: string[]) => { const n = ids.map(name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0]; };
+  const and = (ids: string[]) => {
+    const n = ids.map(name);
+    return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0];
+  };
+
   const probe = await db().from("h2h_matches").select("id").limit(1);
   if (probe.error) fail(503, "Head-to-head results aren't set up yet — run supabase/h2h.sql in the Supabase SQL Editor");
+
+  // Block duplicate matches with the exact same group of players within the last 10 minutes
+  const tenMinsAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const recentRes = await db()
+    .from("h2h_matches")
+    .select("winners, losers, recorded_by")
+    .eq("drill_id", d.id)
+    .gte("created_at", tenMinsAgo);
+
+  if (!recentRes.error && Array.isArray(recentRes.data)) {
+    const currentRoster = [...winners, ...losers].sort();
+    const dup = recentRes.data.find((m: R) => {
+      const mRoster = [...(m.winners ?? []), ...(m.losers ?? [])].sort();
+      return mRoster.length === currentRoster.length && mRoster.every((id, i) => id === currentRoster[i]);
+    });
+    if (dup) {
+      const byName = dup.recorded_by && L.players.get(dup.recorded_by)?.name;
+      fail(409, `This 21 match was already logged${byName ? ` by ${byName}` : ""} in the last 10 minutes.`);
+    }
+  }
+
   // The recorder goes through the normal score flow (PIN check, records, badges, crowns, challenges).
-  const mine = await logAttempt({ player_id: b.player_id, pin: b.pin, drill_id: d.id, score: 1, notes: `21 — beat ${list(losers)}` });
+  const recorderWon = winners.includes(b.player_id);
+  const mine = await logAttempt({
+    player_id: b.player_id,
+    pin: b.pin,
+    drill_id: d.id,
+    score: recorderWon ? 1 : 0,
+    notes: recorderWon ? `21 — beat ${list(losers)}` : `21 — lost to ${list(winners)}`,
+  });
+
   const now = nowIso(), date = today();
-  const others = [...winners.filter((w) => w !== b.player_id).map((id) => ({ id, win: true })), ...losers.map((id) => ({ id, win: false }))];
+  const others = [
+    ...winners.filter((id) => id !== b.player_id).map((id) => ({ id, win: true })),
+    ...losers.filter((id) => id !== b.player_id).map((id) => ({ id, win: false })),
+  ];
+
   await insert("scores", others.map(({ id, win }) => ({
-    id: uuid(), player_id: id, drill_id: d.id, score: win ? 1 : 0, passed: win, beat: win, created_at: now, date, deleted: false,
-    notes: win ? `21 — beat ${list(losers)} (recorded by ${name(b.player_id)})` : `21 — lost to ${list(winners)} (recorded by ${name(b.player_id)})`,
+    id: uuid(),
+    player_id: id,
+    drill_id: d.id,
+    score: win ? 1 : 0,
+    passed: win,
+    beat: win,
+    created_at: now,
+    date,
+    deleted: false,
+    notes: win
+      ? `21 — beat ${list(losers)} (recorded by ${name(b.player_id)})`
+      : `21 — lost to ${list(winners)} (recorded by ${name(b.player_id)})`,
   })));
+
   // Everyone who played gets their planned / coach-assigned 21 for today ticked off (the recorder's is done by logAttempt).
   const otherIds = others.map((o) => o.id);
-  await update("practice_plans", { completed: true }, (q) => q.in("player_id", otherIds).eq("drill_id", d.id).eq("date", date).eq("completed", false));
-  for (const id of otherIds) await checkCoachsPet(id, date);
+  if (otherIds.length) {
+    await update("practice_plans", { completed: true }, (q) => q.in("player_id", otherIds).eq("drill_id", d.id).eq("date", date).eq("completed", false));
+    for (const id of otherIds) await checkCoachsPet(id, date);
+  }
+
   const match = { id: uuid(), drill_id: d.id, date, created_at: now, recorded_by: b.player_id, winners, losers };
   await insert("h2h_matches", match);
-  await postEvent(b.player_id, "match", "21", `${and(winners)} beat ${and(losers)}`,
-    winners.length > 1 ? "21 · team competition" : `21 · ${winners.length + losers.length}-player competition`);
+  await postEvent(
+    b.player_id,
+    "match",
+    "21",
+    `${and(winners)} beat ${and(losers)}`,
+    winners.length > 1 ? "21 · team competition" : `21 · ${winners.length + losers.length}-player competition`,
+  );
   return { match_id: match.id, recorded: winners.length + losers.length, new_badges: mine.new_badges };
 }
-
 async function h2hMatches(qs: URLSearchParams) {
   const start = qs.get("start"), end = qs.get("end");
   if ((start && !isDate(start)) || (end && !isDate(end))) fail(422, "Dates must be YYYY-MM-DD");
