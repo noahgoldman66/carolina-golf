@@ -17,7 +17,7 @@ import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
 import { PinInput, PlayerPicker } from "./PlayerPicker";
 import CountdownTimer from "./CountdownTimer";
-import { LineTestTracker, RaceTo50Tracker, SGCorridorTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
+import { LineTestTracker, RaceTo50Tracker, SGCorridorTracker, ThirtyForNinetyTracker, WedgeWindowsTracker } from "./ShotTrackers";
 import { StarButton } from "./Favorites";
 import { GhostModeBar } from "./GhostModeBar";
 
@@ -101,8 +101,9 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   });
      const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
   const isRaceTo50 = drill.tool === "race_to_50" || drill.name.toLowerCase().includes("race to 50");
+  const isWedgeWindows = drill.tool === "wedge_windows" || drill.name.toLowerCase().includes("wedge windows");
   const [trackerShots, setTrackerShots] = useState(0);
-  const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : isSGCorridor ? 10 : 0;
+  const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : isSGCorridor ? 10 : isWedgeWindows ? 20 : 0;
   // Tracker owns the total while shots are logged; undoing back to 0 shots clears it.
   const onTrackerTotal = useCallback((t: number, shots: number) => {
     setTrackerShots((prev) => {
@@ -292,7 +293,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                             {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
-          {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
+                   {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
+          {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
           {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
