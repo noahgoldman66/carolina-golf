@@ -17,7 +17,7 @@ import type { AttemptCreate, AttemptView, Drill, DrillContext, Player } from "@/
 import { DirectionBadge, TeamBadge, Avatar } from "./Badges";
 import { PinInput, PlayerPicker } from "./PlayerPicker";
 import CountdownTimer from "./CountdownTimer";
-import { LineTestTracker, SGCorridorTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
+import { LineTestTracker, RaceTo50Tracker, SGCorridorTracker, ThirtyForNinetyTracker } from "./ShotTrackers";
 import { StarButton } from "./Favorites";
 import { GhostModeBar } from "./GhostModeBar";
 
@@ -99,7 +99,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
     enabled: !!drill.tool && !!playerId,
   });
-   const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
+     const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
+  const isRaceTo50 = drill.tool === "race_to_50" || drill.name.toLowerCase().includes("race to 50");
   const [trackerShots, setTrackerShots] = useState(0);
   const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : isSGCorridor ? 10 : 0;
   // Tracker owns the total while shots are logged; undoing back to 0 shots clears it.
@@ -159,7 +160,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       value = m * 60 + sec;
       if (value <= 0) return toast.error("Enter your time (MM:SS)");
     } else {
-      value = parseFloat(score);
+            value = parseFloat(score);
+      if (isRaceTo50 && (!value || value <= 0)) return toast.error("Reach 50 feet made first before submitting");
       if (Number.isNaN(value)) return toast.error("Enter a score");
       if (trackerTarget && trackerShots > 0 && trackerShots < trackerTarget &&
           !window.confirm(`Only ${trackerShots} of ${trackerTarget} shots logged. Submit ${value} as your final total anyway?`)) return;
@@ -287,9 +289,10 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             trackerShots={trackerShots}
             trackerTarget={trackerTarget}
           />
-                   {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
+                            {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
+          {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
           {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
