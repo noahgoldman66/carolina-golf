@@ -486,3 +486,124 @@ export function RaceTo50Tracker({ onTotal }: { onTotal: (total: number, shots: n
     </div>
   );
 }
+
+const WEDGE_WINDOWS_TOTAL_SHOTS = 20;
+const WEDGE_WINDOWS_START_MIN = 60;
+const WEDGE_WINDOWS_STEP = 5;
+
+export function WedgeWindowsTracker({ onTotal }: { onTotal: (total: number, shots: number) => void }) {
+  const [shots, setShots] = useState<{ min: number; max: number; hit: boolean }[]>([]);
+
+  const n = shots.length;
+  const hits = shots.filter((s) => s.hit).length;
+  const done = n >= WEDGE_WINDOWS_TOTAL_SHOTS;
+
+  const currentMin = WEDGE_WINDOWS_START_MIN + hits * WEDGE_WINDOWS_STEP;
+  const currentMax = currentMin + 4;
+  const windowLabel = `${currentMin}–${currentMax}`;
+
+  useEffect(() => {
+    onTotal(n > 0 ? currentMax : 0, n);
+  }, [n, currentMax, onTotal]);
+
+  const recordShot = (hit: boolean) => {
+    if (done) return;
+    setShots((prev) => [...prev, { min: currentMin, max: currentMax, hit }]);
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="wedge-windows-tracker">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-navy p-3 text-center text-white">
+          <p className="text-[11px] font-bold tracking-wider uppercase opacity-80">Current Window</p>
+          <p data-testid="wedge-windows-score" className="tnum text-3xl font-extrabold">
+            {windowLabel} <span className="text-sm font-bold text-carolina">yds</span>
+          </p>
+        </div>
+        <div className="rounded-xl border-2 border-navy bg-white p-3 text-center">
+          <p className="text-[11px] font-bold tracking-wider text-navy uppercase">Windows Cleared</p>
+          <p data-testid="wedge-windows-hits" className="tnum text-3xl font-extrabold text-navy">
+            {hits} <span className="text-base font-bold text-carolina">/ {n}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-10 gap-1">
+        {Array.from({ length: WEDGE_WINDOWS_TOTAL_SHOTS }).map((_, i) => {
+          const shot = shots[i];
+          return (
+            <span
+              key={i}
+              title={shot ? `Shot ${i + 1} (${shot.min}–${shot.max} yds): ${shot.hit ? "Hit" : "Miss"}` : `Shot ${i + 1}`}
+              className={cn(
+                "flex h-7 items-center justify-center rounded-md text-xs font-extrabold",
+                shot
+                  ? shot.hit
+                    ? "bg-emerald-600 text-white"
+                    : "bg-rose-500 text-white"
+                  : i === n
+                  ? "bg-carolina text-white ring-2 ring-navy"
+                  : "bg-white text-navy/50"
+              )}
+            >
+              {shot ? (shot.hit ? "✓" : "✕") : i + 1}
+            </span>
+          );
+        })}
+      </div>
+
+      {!done ? (
+        <>
+          <div className="rounded-xl border-2 border-navy/15 bg-white py-3 text-center">
+            <p className="text-[11px] font-bold tracking-wider text-slate-ink uppercase">
+              Shot {n + 1} of {WEDGE_WINDOWS_TOTAL_SHOTS} · Target Window
+            </p>
+            <p data-testid="wedge-windows-target" className="tnum text-5xl font-extrabold text-navy">
+              {windowLabel} <span className="text-xl">yds</span>
+            </p>
+            <p className="mt-1 text-xs font-semibold text-[#1e5f8e]">
+              Hit advances to {currentMin + 5}–{currentMax + 5} · Miss repeats {windowLabel}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="wedge-windows-hit-btn"
+              onClick={() => recordShot(true)}
+              className="h-14 rounded-xl bg-emerald-600 text-base font-extrabold text-white shadow-xs transition-transform duration-100 hover:bg-emerald-700 active:scale-95"
+            >
+              ✓ Hit Window (+5 yds)
+            </button>
+            <button
+              type="button"
+              data-testid="wedge-windows-miss-btn"
+              onClick={() => recordShot(false)}
+              className="h-14 rounded-xl bg-navy text-base font-extrabold text-white shadow-xs transition-transform duration-100 hover:bg-[#1c3a69] active:scale-95"
+            >
+              ✕ Missed (Stay {windowLabel})
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 p-4 text-center">
+          <p className="text-lg font-extrabold text-emerald-700">All 20 Shots Complete!</p>
+          <p className="mt-1 text-sm font-semibold text-navy">
+            Final window reached: <span className="font-extrabold text-emerald-700">{windowLabel} yds</span>. Tap Submit Score below to log it!
+          </p>
+        </div>
+      )}
+
+      {n > 0 && (
+        <button
+          type="button"
+          data-testid="wedge-windows-undo"
+          onClick={() => setShots((prev) => prev.slice(0, -1))}
+          className="flex items-center gap-1 text-sm font-semibold text-[#1e5f8e]"
+        >
+          <Undo2 className="size-4" /> Undo last shot
+        </button>
+      )}
+    </div>
+  );
+}
