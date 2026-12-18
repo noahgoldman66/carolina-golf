@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Dices, Undo2 } from "lucide-react";
+import { Dices, PartyPopper, Undo2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { speak } from "@/lib/sound";
@@ -301,6 +301,186 @@ export function SGCorridorTracker({ onTotal }: { onTotal: (total: number, shots:
           className="flex items-center gap-1 text-sm font-semibold text-[#1e5f8e]"
         >
           <Undo2 className="size-4" /> Undo last ball
+        </button>
+      )}
+    </div>
+  );
+}
+const RACE_50_DISTANCES =;
+const RACE_50_TARGET = 50;
+
+function FireworksOverlay() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ["#7BAFD4", "#13294B", "#16A34A", "#FACC15", "#FFFFFF", "#38BDF8"];
+    type Particle = { x: number; y: number; vx: number; vy: number; alpha: number; color: string; size: number };
+    let particles: Particle[] = [];
+
+    const burst = (cx: number, cy: number) => {
+      for (let i = 0; i < 65; i++) {
+        const angle = (Math.PI * 2 * i) / 65 + (Math.random() - 0.5) * 0.2;
+        const speed = 2.5 + Math.random() * 5.5;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: 2.5 + Math.random() * 2.5,
+        });
+      }
+    };
+
+    burst(canvas.width * 0.5, canvas.height * 0.35);
+    const t1 = setTimeout(() => burst(canvas.width * 0.25, canvas.height * 0.28), 280);
+    const t2 = setTimeout(() => burst(canvas.width * 0.75, canvas.height * 0.28), 520);
+    const t3 = setTimeout(() => burst(canvas.width * 0.5, canvas.height * 0.22), 800);
+
+    let animId: number;
+    const render = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.alpha -= 0.014;
+        if (p.alpha > 0) {
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      particles = particles.filter((p) => p.alpha > 0);
+      if (particles.length > 0) {
+        animId = requestAnimationFrame(render);
+      }
+    };
+    animId = requestAnimationFrame(render);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      cancelAnimationFrame(animId);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-50" />;
+}
+
+export function RaceTo50Tracker({ onTotal }: { onTotal: (total: number, shots: number) => void }) {
+  const [putts, setPutts] = useState<{ distance: number; made: boolean }[]>([]);
+
+  const totalPutts = putts.length;
+  const totalFeetMade = putts.reduce((sum, p) => (p.made ? sum + p.distance : sum), 0);
+  const done = totalFeetMade >= RACE_50_TARGET;
+  const currentDistance = RACE_50_DISTANCES[totalPutts % RACE_50_DISTANCES.length];
+  const progressPct = Math.min((totalFeetMade / RACE_50_TARGET) * 100, 100);
+
+  useEffect(() => {
+    onTotal(done ? totalPutts : 0, totalPutts);
+  }, [done, totalPutts, onTotal]);
+
+  const recordPutt = (made: boolean) => {
+    if (done) return;
+    setPutts((prev) => [...prev, { distance: currentDistance, made }]);
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="race-50-tracker">
+      {done && <FireworksOverlay />}
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-navy p-3 text-center text-white">
+          <p className="text-[11px] font-bold tracking-wider uppercase opacity-80">Total Putts Hit</p>
+          <p data-testid="race-50-putts" className="tnum text-4xl font-extrabold">
+            {totalPutts}
+          </p>
+        </div>
+        <div className="rounded-xl border-2 border-navy bg-white p-3 text-center">
+          <p className="text-[11px] font-bold tracking-wider text-navy uppercase">Feet Made</p>
+          <p data-testid="race-50-feet" className="tnum text-4xl font-extrabold text-navy">
+            {totalFeetMade} <span className="text-lg font-bold text-carolina">/ 50 ft</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="h-3.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-navy/15">
+        <div
+          className="h-full transition-all duration-300"
+          style={{
+            width: `${progressPct}%`,
+            backgroundColor: done ? "#16A34A" : "#7BAFD4",
+          }}
+        />
+      </div>
+
+      {!done ? (
+        <>
+          <div className="rounded-xl border-2 border-navy/15 bg-white py-3 text-center">
+            <p className="text-[11px] font-bold tracking-wider text-slate-ink uppercase">
+              Putt #{totalPutts + 1} Distance
+            </p>
+            <p data-testid="race-50-distance" className="tnum text-5xl font-extrabold text-navy">
+              {currentDistance} <span className="text-xl">ft</span>
+            </p>
+            <p className="mt-1 text-xs font-semibold text-[#1e5f8e]">
+              Order: 6 ft → 9 ft → 12 ft (repeating)
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="race-50-make-btn"
+              onClick={() => recordPutt(true)}
+              className="h-14 rounded-xl bg-emerald-600 text-base font-extrabold text-white shadow-xs transition-transform duration-100 hover:bg-emerald-700 active:scale-95"
+            >
+              ✓ Make (+{currentDistance} ft)
+            </button>
+            <button
+              type="button"
+              data-testid="race-50-miss-btn"
+              onClick={() => recordPutt(false)}
+              className="h-14 rounded-xl bg-navy text-base font-extrabold text-white shadow-xs transition-transform duration-100 hover:bg-[#1c3a69] active:scale-95"
+            >
+              ✕ Missed (0 ft)
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 p-4 text-center">
+          <div className="flex items-center justify-center gap-2 text-emerald-700">
+            <PartyPopper className="size-6" />
+            <p className="text-xl font-extrabold">50 Feet Reached!</p>
+          </div>
+          <p className="mt-1 text-sm font-semibold text-navy">
+            Completed <span className="font-extrabold">{totalFeetMade} ft</span> in{" "}
+            <span className="font-extrabold text-emerald-700">{totalPutts} putts</span>. Tap Save Score below to log it!
+          </p>
+        </div>
+      )}
+
+      {totalPutts > 0 && (
+        <button
+          type="button"
+          data-testid="race-50-undo"
+          onClick={() => setPutts((prev) => prev.slice(0, -1))}
+          className="flex items-center gap-1 text-sm font-semibold text-[#1e5f8e]"
+        >
+          <Undo2 className="size-4" /> Undo last putt
         </button>
       )}
     </div>
