@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Clock, Search, Swords, Trophy } from "lucide-react";
+import { AlertTriangle, Clock, Search, Swords, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiGet, apiPost } from "@/lib/api";
@@ -21,6 +21,7 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
   const [mySide, setMySide] = useState<Side>("win");
   const [sides, setSides] = useState<Record<string, Side>>({});
   const [search, setSearch] = useState("");
+  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
   // Fetch recent feed items so the 2nd player immediately sees if the match was already logged
   const feedQuery = useQuery({
@@ -39,7 +40,7 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
         const type = String(item.type ?? item.kind ?? "").toLowerCase();
         return dId === String(drill.id).toLowerCase() || dName === "21" || type.includes("h2h");
       })
-      .slice(0, 4);
+      .slice(0, 6);
   }, [feedQuery.data, drill.id]);
 
   const others = useMemo(
@@ -54,6 +55,11 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
     ? [...(mySide === "loss" ? [me.id] : []), ...Object.keys(sides).filter((id) => sides[id] === "loss")]
     : [];
 
+  // Reset duplicate confirmation if the user changes who won/lost
+  useEffect(() => {
+    setDuplicateWarning(null);
+  }, [mySide, sides]);
+
   const total = winners.length + losers.length;
   const valid = !!me && winners.length > 0 && losers.length > 0 && total >= 2 && total <= 4;
 
@@ -65,6 +71,51 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
       else toast.info("21 is for 2–4 players");
       return n;
     });
+
+  // Check if this exact group of players logged a 21 game in the last 10 minutes
+  const findRecentDuplicate = (): string | null => {
+    const selectedIds = [...winners, ...losers].map(String).sort();
+    const selectedNames = selectedIds
+      .map((id) => players.find((p) => String(p.id) === id)?.name.toLowerCase())
+      .filter(Boolean) as string[];
+    const tenMinsAgo = Date.now() - 10 * 60 * 1000;
+
+    for (const m of recentMatches) {
+      const rawTime = m.created_at ?? m.timestamp ?? m.logged_at;
+      if (rawTime) {
+        const ts = new Date(rawTime).getTime();
+        if (!Number.isNaN(ts) && ts < tenMinsAgo) continue;
+      }
+
+      // Check by player IDs if present in feed item
+      const mWinIds = Array.isArray(m.winners) ? m.winners.map((w: any) => String(w.id ?? w.player_id ?? w)) : [];
+      const mLoseIds = Array.isArray(m.losers) ? m.losers.map((l: any) => String(l.id ?? l.player_id ?? l)) : [];
+      const mIds = [...mWinIds, ...mLoseIds].sort();
+
+      if (mIds.length === selectedIds.length && mIds.every((id, i) => id === selectedIds[i])) {
+        return m.summary || m.text || "a recent 21 match with these players";
+      }
+
+      // Fallback: check if every selected player's full name appears in the feed summary text
+      const text = `${m.summary ?? ""} ${m.text ?? ""} ${m.description ?? ""}`.toLowerCase();
+      if (text && selectedNames.length === selectedIds.length && selectedNames.every((name) => text.includes(name))) {
+        return m.summary || m.text || "a recent 21 match with these players";
+      }
+    }
+    return null;
+  };
+
+  const handleSaveClick = () => {
+    if (!valid || save.isPending) return;
+    if (!duplicateWarning) {
+      const match = findRecentDuplicate();
+      if (match) {
+        setDuplicateWarning(`Looks like this game was already logged (${match}). Tap "Log Anyway" if this is a rematch.`);
+        return;
+      }
+    }
+    save.mutate();
+  };
 
   const save = useMutation({
     mutationFn: () =>
@@ -168,7 +219,7 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
                 <Clock className="size-3.5 text-carolina" /> Recent 21 Matches (Check before logging)
               </p>
               <div className="space-y-1">
-                {recentMatches.map((m, idx) => {
+                {recentMatches.slice(0, 4).map((m, idx) => {
                   const summary =
                     m.summary ||
                     m.text ||
@@ -238,6 +289,18 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
           <p className="text-xs font-bold text-slate-ink" data-testid="h2h-summary">
             {winners.length} win{winners.length === 1 ? "" : "s"} · {losers.length} loss{losers.length === 1 ? "" : "es"} · {total}/4 players
           </p>
+
+          {/* Duplicate Match Warning Banner */}
+          {duplicateWarning && (
+            <div
+              className="flex items-start gap-2.5 rounded-xl border-2 border-[#F2B705] bg-[#FFF8E1] p-3 text-xs text-navy"
+              data-testid="h2h-duplicate-warning"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#9A6B00]" />
+              <p className="leading-relaxed font-semibold">{duplicateWarning}</p>
+            </div>
+          )}
+
           <div className="flex gap-2">
             <Button variant="outline" data-testid="h2h-cancel-button" onClick={onClose} className="h-12 rounded-xl">
               Cancel
@@ -245,10 +308,14 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
             <Button
               data-testid="h2h-save-button"
               disabled={!valid || save.isPending}
-              onClick={() => save.mutate()}
-              className="h-12 flex-1 rounded-xl bg-navy font-extrabold text-white transition-transform duration-100 hover:bg-[#1c3a69] active:scale-[0.98]"
+              onClick={handleSaveClick}
+              className={cn(
+                "h-12 flex-1 rounded-xl font-extrabold text-white transition-transform duration-100 active:scale-[0.98]",
+                duplicateWarning ? "bg-[#9A6B00] hover:bg-[#7d5700]" : "bg-navy hover:bg-[#1c3a69]",
+              )}
             >
-              <Trophy className="size-4 text-[#F2B705]" /> Save Result
+              <Trophy className="size-4 text-[#F2B705]" />
+              {duplicateWarning ? "Log Anyway (Rematch)" : "Save Result"}
             </Button>
           </div>
         </div>
