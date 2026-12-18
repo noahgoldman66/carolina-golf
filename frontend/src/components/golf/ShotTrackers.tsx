@@ -306,7 +306,7 @@ export function SGCorridorTracker({ onTotal }: { onTotal: (total: number, shots:
     </div>
   );
 }
-const RACE_50_DISTANCES =;
+const RACE_50_DISTANCES =[ 6, 9, 12 ];
 const RACE_50_TARGET = 50;
 
 function FireworksOverlay() {
