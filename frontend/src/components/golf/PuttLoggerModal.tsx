@@ -20,32 +20,15 @@ interface PuttLoggerModalProps {
   onClose: () => void;
 }
 
-const MISS_ZONES: { id: MissZone; label: string }[] = [
-  { id: 'high-long', label: 'High / Long' },
-  { id: 'long', label: 'Dead Long' },
-  { id: 'low-long', label: 'Low / Long' },
-  { id: 'high', label: 'High (Pro Side)' },
-  { id: 'low', label: 'Low (Am Side)' },
-  { id: 'high-short', label: 'High / Short' },
-  { id: 'short', label: 'Dead Short' },
-  { id: 'low-short', label: 'Low / Short' },
-];
-
 const READ_ERRORS: { id: ReadError; label: string }[] = [
-  { id: 'none', label: 'Good Read' },
-  { id: 'under-read', label: 'Under-Read' },
-  { id: 'over-read', label: 'Over-Read' },
-  { id: 'misread-speed-uphill', label: 'Misread Uphill Speed' },
-  { id: 'misread-speed-downhill', label: 'Misread Downhill Speed' },
+  { id: 'Good Read', label: 'Good Read' },
+  { id: 'Under-read', label: 'Under-Read' },
+  { id: 'Over-read', label: 'Over-Read' },
+  { id: 'Misread Speed', label: 'Misread Speed' },
 ];
 
-const EXECUTION_ERRORS: { id: ExecutionError; label: string }[] = [
-  { id: 'pushed', label: 'Pushed (Right)' },
-  { id: 'pulled', label: 'Pulled (Left)' },
-  { id: 'decelerated', label: 'Decelerated' },
-  { id: 'hit-too-firm', label: 'Hit Too Firm' },
-  { id: 'off-center-hit', label: 'Off-Center Strike' },
-];
+const EXECUTION_ERRORS: ExecutionError[] = ['Aim', 'Stroke', 'Speed'];
+const BREAK_AMOUNTS: BreakAmount[] = ['Straight', '1%', '2%', '3%'];
 
 export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   isOpen,
@@ -57,21 +40,29 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   onClose,
 }) => {
   const [made, setMade] = useState<boolean>(initialMade);
-  const [editedDistanceFt, setEditedDistanceFt] = useState<number>(distanceFt || 10);
-  const [slope, setSlope] = useState<PuttSlope>('flat');
-  const [breakDirection, setBreakDirection] = useState<BreakDirection>('straight');
-  const [breakAmount, setBreakAmount] = useState<BreakAmount>('none');
-  const [missZone, setMissZone] = useState<MissZone>('high-long');
-  const [leaveDistanceFt, setLeaveDistanceFt] = useState<number>(2);
-  const [readError, setReadError] = useState<ReadError>('none');
+  const [distanceInput, setDistanceInput] = useState<string>(String(distanceFt || 10));
+  const [slope, setSlope] = useState<PuttSlope>('Flat');
+  const [breakDirection, setBreakDirection] = useState<BreakDirection>('Straight');
+  const [breakAmount, setBreakAmount] = useState<BreakAmount>('Straight');
+  const [missZone, setMissZone] = useState<MissZone>('Short');
+  const [leaveDistanceFt, setLeaveDistanceFt] = useState<number>(1.5);
+  const [readError, setReadError] = useState<ReadError>('Good Read');
   const [executionErrors, setExecutionErrors] = useState<ExecutionError[]>([]);
 
   useEffect(() => {
-    setMade(initialMade);
-    setEditedDistanceFt(distanceFt || 10);
+    if (isOpen) {
+      setMade(initialMade);
+      setDistanceInput(distanceFt ? String(distanceFt) : '');
+      setExecutionErrors([]);
+      setReadError('Good Read');
+      setLeaveDistanceFt(1.5);
+    }
   }, [initialMade, isOpen, distanceFt]);
 
   if (!isOpen) return null;
+
+  const parsedDistance = Math.max(1, Math.min(100, Number(distanceInput) || 1));
+  const sgPreview = calculatePuttStrokesGained(parsedDistance, made, made ? 0 : leaveDistanceFt);
 
   const toggleExecutionError = (err: ExecutionError) => {
     setExecutionErrors((prev) =>
@@ -80,132 +71,212 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   };
 
   const handleSave = () => {
-    const strokesGained = calculatePuttStrokesGained(editedDistanceFt, made, made ? 0 : leaveDistanceFt);
+    const finalDist = Math.max(1, Math.min(100, Number(distanceInput) || 1));
+    const strokesGained = calculatePuttStrokesGained(finalDist, made, made ? 0 : leaveDistanceFt);
     const log: DetailedPuttLog = {
       id: crypto.randomUUID(),
       drillId,
       drillName,
       timestamp: new Date().toISOString(),
-      distanceFt: editedDistanceFt,
+      distanceFt: finalDist,
       made,
       slope,
       breakDirection,
       breakAmount,
       strokesGained,
-      ...(made ? {} : { missZone, leaveDistanceFt, readError, executionErrors }),
+      ...(made ? {} : { missLocation: missZone, leaveDistanceFt, readError, executionErrors }),
     };
     onSave(log);
     onClose();
   };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-700 p-5 text-white shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="border-b border-slate-800 pb-3 mb-4">
-          <h3 className="text-lg font-bold">Log Putt Details</h3>
-          <p className="text-xs text-slate-400">{editedDistanceFt} ft • {drillName}</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2">
+      <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-700 p-3 text-white shadow-2xl text-xs">
+        <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-800">
+          <div className="grid grid-cols-2 gap-1 bg-slate-800 p-0.5 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setMade(true)}
+              className={`px-3 py-1 rounded-md font-bold transition ${
+                made ? 'bg-emerald-600 text-white' : 'text-slate-400'
+              }`}
+            >
+              Made
+            </button>
+            <button
+              type="button"
+              onClick={() => setMade(false)}
+              className={`px-3 py-1 rounded-md font-bold transition ${
+                !made ? 'bg-rose-600 text-white' : 'text-slate-400'
+              }`}
+            >
+              Missed
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={distanceInput}
+              onChange={(e) => setDistanceInput(e.target.value.replace(/[^0-9.]/g, ''))}
+              placeholder="ft"
+              className="w-14 rounded-md bg-slate-800 border border-slate-600 px-2 py-1 text-center text-sm font-bold text-white focus:border-sky-400 focus:outline-none"
+            />
+            <span className="text-slate-400 font-semibold">ft</span>
+          </div>
+
+          <span
+            className={`px-2 py-1 rounded font-bold tabular-nums ${
+              sgPreview >= 0
+                ? 'bg-emerald-950 text-emerald-400 border border-emerald-700'
+                : 'bg-rose-950 text-rose-400 border border-rose-700'
+            }`}
+          >
+            SG {sgPreview >= 0 ? `+${sgPreview.toFixed(2)}` : sgPreview.toFixed(2)}
+          </span>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
-              Putt Distance (ft)
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={editedDistanceFt}
-              onChange={(e) => setEditedDistanceFt(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-              className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm font-bold text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Result</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setMade(true)} className={`py-2.5 rounded-lg text-sm font-bold border ${made ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
-                Made
-              </button>
-              <button type="button" onClick={() => setMade(false)} className={`py-2.5 rounded-lg text-sm font-bold border ${!made ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
-                Missed
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Slope</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['uphill', 'flat', 'downhill'] as PuttSlope[]).map((item) => (
-                <button key={item} type="button" onClick={() => setSlope(item)} className={`py-2 rounded text-xs font-medium capitalize border ${slope === item ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                  {item}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Break Direction</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['left-to-right', 'straight', 'right-to-left'] as BreakDirection[]).map((dir) => (
-                <button key={dir} type="button" onClick={() => { setBreakDirection(dir); if (dir === 'straight') setBreakAmount('none'); }} className={`py-2 rounded text-xs font-medium capitalize border ${breakDirection === dir ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                  {dir.replace(/-/g, ' ')}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {breakDirection !== 'straight' && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Break Amount</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['1-ball', '2-balls', '3+ balls'] as BreakAmount[]).map((amt) => (
-                  <button key={amt} type="button" onClick={() => setBreakAmount(amt)} className={`py-2 rounded text-xs font-medium border ${breakAmount === amt ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                    {amt}
+              <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Slope</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(['Uphill', 'Flat', 'Downhill'] as PuttSlope[]).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setSlope(item)}
+                    className={`py-1 rounded text-[11px] font-medium border ${
+                      slope === item ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {item}
                   </button>
                 ))}
               </div>
             </div>
-          )}
+
+            <div>
+              <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Break Dir</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'Left-to-Right', label: 'L → R' },
+                    { id: 'Straight', label: 'Straight' },
+                    { id: 'Right-to-Left', label: 'R → L' },
+                  ] as { id: BreakDirection; label: string }[]
+                ).map((dir) => (
+                  <button
+                    key={dir.id}
+                    type="button"
+                    onClick={() => {
+                      setBreakDirection(dir.id);
+                      if (dir.id === 'Straight') setBreakAmount('Straight');
+                      else if (breakAmount === 'Straight') setBreakAmount('1%');
+                    }}
+                    className={`py-1 rounded text-[11px] font-medium border ${
+                      breakDirection === dir.id ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {dir.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Break Amount</label>
+            <div className="grid grid-cols-4 gap-1">
+              {BREAK_AMOUNTS.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setBreakAmount(amt)}
+                  className={`py-1 rounded font-semibold border ${
+                    breakAmount === amt ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  {amt}
+                </button>
+              ))}
+            </div>
+          </div>
           {!made && (
-            <div className="space-y-4 border-t border-slate-800 pt-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Miss Location (8-Zone)</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {MISS_ZONES.slice(0, 3).map((z) => (
-                    <button key={z.id} type="button" onClick={() => setMissZone(z.id)} className={`py-2 px-1 rounded text-[11px] font-medium border ${missZone === z.id ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                      {z.label}
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => setMissZone('high')} className={`py-2 px-1 rounded text-[11px] font-medium border ${missZone === 'high' ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                    High (Pro)
-                  </button>
-                  <div className="flex items-center justify-center rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-500 font-bold">
-                    HOLE
+            <div className="space-y-2 border-t border-slate-800 pt-2">
+              <div className="grid grid-cols-12 gap-2 items-center">
+                <div className="col-span-7">
+                  <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Miss Location</label>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'Long / Left', label: 'Long/L' },
+                        { id: 'Long', label: 'Long' },
+                        { id: 'Long / Right', label: 'Long/R' },
+                        { id: 'Left', label: 'Left' },
+                        'HOLE',
+                        { id: 'Right', label: 'Right' },
+                        { id: 'Short / Left', label: 'Short/L' },
+                        { id: 'Short', label: 'Short' },
+                        { id: 'Short / Right', label: 'Short/R' },
+                      ] as const
+                    ).map((cell) =>
+                      cell === 'HOLE' ? (
+                        <div
+                          key="HOLE"
+                          className="flex items-center justify-center rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-500 font-bold py-1"
+                        >
+                          HOLE
+                        </div>
+                      ) : (
+                        <button
+                          key={cell.id}
+                          type="button"
+                          onClick={() => setMissZone(cell.id)}
+                          className={`py-1 px-0.5 rounded text-[10px] font-medium border ${
+                            missZone === cell.id ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {cell.label}
+                        </button>
+                      )
+                    )}
                   </div>
-                  <button type="button" onClick={() => setMissZone('low')} className={`py-2 px-1 rounded text-[11px] font-medium border ${missZone === 'low' ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                    Low (Am)
-                  </button>
-                  {MISS_ZONES.slice(5).map((z) => (
-                    <button key={z.id} type="button" onClick={() => setMissZone(z.id)} className={`py-2 px-1 rounded text-[11px] font-medium border ${missZone === z.id ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                      {z.label}
-                    </button>
-                  ))}
+                </div>
+
+                <div className="col-span-5">
+                  <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                    Leave: <span className="text-white font-bold">{leaveDistanceFt.toFixed(1)} ft</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={15}
+                    step={0.5}
+                    value={leaveDistanceFt}
+                    onChange={(e) => setLeaveDistanceFt(Number(e.target.value))}
+                    className="w-full accent-sky-500 cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                    <span>0.5 ft</span>
+                    <span>15 ft</span>
+                  </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
-                  Leave Distance (ft): <span className="text-white">{leaveDistanceFt} ft</span>
-                </label>
-                <input type="range" min={1} max={15} step={0.5} value={leaveDistanceFt} onChange={(e) => setLeaveDistanceFt(Number(e.target.value))} className="w-full accent-sky-500" />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Read Error (Select One)</label>
-                <div className="flex flex-wrap gap-1.5">
+                <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Read Error</label>
+                <div className="grid grid-cols-4 gap-1">
                   {READ_ERRORS.map((err) => (
-                    <button key={err.id} type="button" onClick={() => setReadError(err.id)} className={`px-2.5 py-1.5 rounded text-xs font-medium border ${readError === err.id ? 'bg-amber-600 border-amber-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
+                    <button
+                      key={err.id}
+                      type="button"
+                      onClick={() => setReadError(err.id)}
+                      className={`py-1 px-1 rounded text-[10px] font-medium border truncate ${
+                        readError === err.id ? 'bg-amber-600 border-amber-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+                      }`}
+                    >
                       {err.label}
                     </button>
                   ))}
@@ -213,13 +284,22 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Execution Errors (Select All That Apply)</label>
-                <div className="flex flex-wrap gap-1.5">
+                <label className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                  Execution Errors (Multi-Select)
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
                   {EXECUTION_ERRORS.map((err) => {
-                    const active = executionErrors.includes(err.id);
+                    const active = executionErrors.includes(err);
                     return (
-                      <button key={err.id} type="button" onClick={() => toggleExecutionError(err.id)} className={`px-2.5 py-1.5 rounded text-xs font-medium border ${active ? 'bg-purple-600 border-purple-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
-                        {err.label}
+                      <button
+                        key={err}
+                        type="button"
+                        onClick={() => toggleExecutionError(err)}
+                        className={`py-1 rounded font-semibold border ${
+                          active ? 'bg-purple-600 border-purple-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {err}
                       </button>
                     );
                   })}
@@ -228,12 +308,20 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">
+          <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-lg font-medium bg-slate-800 text-slate-300 hover:bg-slate-700"
+            >
               Skip
             </button>
-            <button type="button" onClick={handleSave} className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500">
-              Save Putt Log
+            <button
+              type="button"
+              onClick={handleSave}
+              className="px-3 py-1.5 rounded-lg font-bold bg-emerald-600 text-white hover:bg-emerald-500"
+            >
+              Save Putt
             </button>
           </div>
         </div>
