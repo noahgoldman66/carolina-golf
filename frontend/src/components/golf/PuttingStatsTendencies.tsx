@@ -367,23 +367,51 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
 interface TeamLeaderboardRow {
   userId: string;
   userName: string;
+  team?: string;
   totalPutts: number;
   madePutts: number;
   totalSG: number;
   sgPerPutt: number;
 }
 
+type SquadFilter = 'all' | "Men's Team" | "Women's Team";
+type TimeFilter = 'all' | '7d' | '30d' | '6m';
+
 export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = ({ logs }) => {
   const [sortBy, setSortBy] = useState<'totalSG' | 'sgPerPutt'>('totalSG');
+  const [squad, setSquad] = useState<SquadFilter>('all');
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
 
   const leaderboard = useMemo<TeamLeaderboardRow[]>(() => {
+    const now = Date.now();
+    const cutoffMs =
+      timeFilter === '7d'
+        ? now - 7 * 24 * 60 * 60 * 1000
+        : timeFilter === '30d'
+          ? now - 30 * 24 * 60 * 60 * 1000
+          : timeFilter === '6m'
+            ? now - 183 * 24 * 60 * 60 * 1000
+            : 0;
+
     const byPlayer = new Map<string, TeamLeaderboardRow>();
 
     for (const log of logs) {
+      if (cutoffMs > 0 && log.timestamp) {
+        const ts = new Date(log.timestamp).getTime();
+        if (!Number.isNaN(ts) && ts < cutoffMs) continue;
+      }
+
+      if (squad !== 'all') {
+        const t = (log.team || '').toLowerCase();
+        if (squad === "Men's Team" && !t.includes('men')) continue;
+        if (squad === "Women's Team" && !t.includes('women')) continue;
+      }
+
       const key = log.userId || log.userName || 'local-player';
       const existing = byPlayer.get(key) || {
         userId: key,
         userName: log.userName || 'Player',
+        team: log.team,
         totalPutts: 0,
         madePutts: 0,
         totalSG: 0,
@@ -399,7 +427,7 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
     return Array.from(byPlayer.values()).sort((a, b) =>
       sortBy === 'totalSG' ? b.totalSG - a.totalSG : b.sgPerPutt - a.sgPerPutt
     );
-  }, [logs, sortBy]);
+  }, [logs, sortBy, squad, timeFilter]);
 
   return (
     <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 text-white space-y-3">
@@ -431,8 +459,54 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
         </div>
       </div>
 
+      {/* Squad & Timeframe Filter Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 text-xs">
+          {(
+            [
+              { id: 'all', label: 'All Squads' },
+              { id: "Men's Team", label: "Men's" },
+              { id: "Women's Team", label: "Women's" },
+            ] as { id: SquadFilter; label: string }[]
+          ).map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSquad(s.id)}
+              className={`px-2.5 py-1 rounded-md font-semibold ${
+                squad === s.id ? 'bg-sky-600 text-white' : 'text-slate-300'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 text-xs">
+          {(
+            [
+              { id: 'all', label: 'All Time' },
+              { id: '7d', label: '7D' },
+              { id: '30d', label: '30D' },
+              { id: '6m', label: '6M' },
+            ] as { id: TimeFilter; label: string }[]
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTimeFilter(t.id)}
+              className={`px-2 py-1 rounded-md font-semibold ${
+                timeFilter === t.id ? 'bg-sky-600 text-white' : 'text-slate-300'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {leaderboard.length === 0 ? (
-        <p className="text-xs text-slate-400">No team putting logs recorded for this filter yet.</p>
+        <p className="text-xs text-slate-400">No team putting logs match these filters yet.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -452,7 +526,14 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
                 return (
                   <tr key={row.userId} className="hover:bg-slate-800/40">
                     <td className="py-2.5 pr-2 font-bold text-slate-400">#{idx + 1}</td>
-                    <td className="py-2.5 pr-2 font-semibold text-white">{row.userName}</td>
+                    <td className="py-2.5 pr-2 font-semibold text-white">
+                      {row.userName}
+                      {row.team && (
+                        <span className="ml-1.5 text-[10px] font-normal text-slate-400">
+                          ({row.team.replace(' Team', '')})
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2.5 pr-2 text-right tabular-nums text-slate-300">
                       {row.totalPutts}
                     </td>
