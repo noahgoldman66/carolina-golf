@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { type DetailedPuttLog, type MissZone } from '../../lib/golf';
+import {
+  type BreakDirection,
+  type DetailedPuttLog,
+  type MissZone,
+  type PuttSlope,
+} from '../../lib/golf';
 
 interface PuttingStatsTendenciesProps {
   logs: DetailedPuttLog[];
@@ -12,6 +17,8 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
   const [customMin, setCustomMin] = useState<number>(4);
   const [customMax, setCustomMax] = useState<number>(12);
   const [missFilter, setMissFilter] = useState<MissZone | 'all'>('all');
+  const [slopeFilter, setSlopeFilter] = useState<PuttSlope | 'all'>('all');
+  const [breakFilter, setBreakFilter] = useState<BreakDirection | 'all'>('all');
 
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
@@ -31,9 +38,12 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
         if (log.made || log.missZone !== missFilter) return false;
       }
 
+      if (slopeFilter !== 'all' && log.slope !== slopeFilter) return false;
+      if (breakFilter !== 'all' && log.breakDirection !== breakFilter) return false;
+
       return true;
     });
-  }, [logs, distanceBand, customMin, customMax, missFilter]);
+  }, [logs, distanceBand, customMin, customMax, missFilter, slopeFilter, breakFilter]);
 
   const stats = useMemo(() => {
     const total = filteredLogs.length;
@@ -150,25 +160,59 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
         </div>
       )}
 
-      <div>
-        <label className="block text-[11px] uppercase font-semibold text-slate-400 mb-1">
-          Filter by Miss Zone
-        </label>
-        <select
-          value={missFilter}
-          onChange={(e) => setMissFilter(e.target.value as MissZone | 'all')}
-          className="w-full sm:w-64 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white"
-        >
-          <option value="all">All Putts (Makes & Misses)</option>
-          <option value="high-long">High / Long</option>
-          <option value="high">High (Pro Side)</option>
-          <option value="high-short">High / Short</option>
-          <option value="long">Dead Long</option>
-          <option value="short">Dead Short</option>
-          <option value="low-long">Low / Long</option>
-          <option value="low">Low (Am Side)</option>
-          <option value="low-short">Low / Short</option>
-        </select>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label className="block text-[11px] uppercase font-semibold text-slate-400 mb-1">
+            Filter by Slope
+          </label>
+          <select
+            value={slopeFilter}
+            onChange={(e) => setSlopeFilter(e.target.value as PuttSlope | 'all')}
+            className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white"
+          >
+            <option value="all">All Slopes</option>
+            <option value="uphill">Uphill</option>
+            <option value="flat">Flat</option>
+            <option value="downhill">Downhill</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-[11px] uppercase font-semibold text-slate-400 mb-1">
+            Filter by Break
+          </label>
+          <select
+            value={breakFilter}
+            onChange={(e) => setBreakFilter(e.target.value as BreakDirection | 'all')}
+            className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white"
+          >
+            <option value="all">All Breaks</option>
+            <option value="left-to-right">Left-to-Right</option>
+            <option value="straight">Straight</option>
+            <option value="right-to-left">Right-to-Left</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-[11px] uppercase font-semibold text-slate-400 mb-1">
+            Filter by Miss Zone
+          </label>
+          <select
+            value={missFilter}
+            onChange={(e) => setMissFilter(e.target.value as MissZone | 'all')}
+            className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white"
+          >
+            <option value="all">All Putts (Makes & Misses)</option>
+            <option value="high-long">High / Long</option>
+            <option value="high">High (Pro Side)</option>
+            <option value="high-short">High / Short</option>
+            <option value="long">Dead Long</option>
+            <option value="short">Dead Short</option>
+            <option value="low-long">Low / Long</option>
+            <option value="low">Low (Am Side)</option>
+            <option value="low-short">Low / Short</option>
+          </select>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
