@@ -209,6 +209,7 @@ export interface PuttLogEntry {
   breakDirection: PuttBreakDirection;
   breakAmount: PuttBreakAmount;
   missLocation?: PuttMissLocation;
+  missZone?: PuttMissLocation;
   leaveDistanceFt?: number;
   readError?: PuttReadError;
   executionErrors?: PuttExecutionError[];
