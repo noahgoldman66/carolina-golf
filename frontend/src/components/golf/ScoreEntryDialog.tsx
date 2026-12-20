@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { PuttLoggerModal } from "./PuttLoggerModal";
+import { RandomSGPuttTracker } from "./RandomSGPuttTracker";
 import { calculatePuttStrokesGained, type DetailedPuttLog } from "../../lib/golf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -182,6 +183,17 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
   const isRaceTo50 = drill.tool === "race_to_50" || drill.name.toLowerCase().includes("race to 50");
   const isWedgeWindows = drill.tool === "wedge_windows" || drill.name.toLowerCase().includes("wedge windows");
+    const randomSgRange = (() => {
+    const key = `${drill.tool ?? ""} ${drill.name}`.toLowerCase();
+    if (key.includes("random_sg_3_10") || (key.includes("random sg") && key.includes("3-10"))) return [3, 10] as const;
+    if (key.includes("random_sg_7_13") || (key.includes("random sg") && key.includes("7-13"))) return [7, 13] as const;
+    if (key.includes("random_sg_7_21") || (key.includes("random sg") && key.includes("7-21"))) return [7, 21] as const;
+    if (key.includes("random_sg_14_20") || (key.includes("random sg") && key.includes("14-20"))) return [14, 20] as const;
+    if (key.includes("random_sg_20_40") || (key.includes("random sg") && key.includes("20-40"))) return [20, 40] as const;
+    if (key.includes("random_sg_30_70") || (key.includes("random sg") && key.includes("30-70"))) return [30, 70] as const;
+    if (key.includes("random_sg_3_70") || (key.includes("random sg") && key.includes("3-70"))) return [3, 70] as const;
+    return null;
+  })();
   const [trackerShots, setTrackerShots] = useState(0);
   const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : isSGCorridor ? 10 : isWedgeWindows ? 20 : 0;
 
@@ -461,6 +473,31 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
           {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
           {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
+                    {randomSgRange && (
+            <RandomSGPuttTracker
+              minFt={randomSgRange[0]}
+              maxFt={randomSgRange[1]}
+              onTotal={onTrackerTotal}
+              onLogPutt={(prompt, made, leaveFt) => {
+                const sg = calculatePuttStrokesGained(prompt.distanceFt, made, leaveFt ?? 0);
+                persistPuttLog({
+                  id: crypto.randomUUID(),
+                  userId: playerId,
+                  userName: playerName,
+                  drillId: drill.id,
+                  drillName: drill.name,
+                  timestamp: new Date().toISOString(),
+                  distanceFt: prompt.distanceFt,
+                  made,
+                  slope: prompt.slope,
+                  breakDirection: prompt.breakAmount === "Straight" ? "Straight" : "Left-to-Right",
+                  breakAmount: prompt.breakAmount,
+                  leaveDistanceFt: made ? undefined : leaveFt,
+                  strokesGained: sg,
+                });
+              }}
+            />
+          )}
           {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
