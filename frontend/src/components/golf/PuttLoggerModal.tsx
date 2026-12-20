@@ -66,7 +66,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   const [readError, setReadError] = useState<ReadError>('none');
   const [executionErrors, setExecutionErrors] = useState<ExecutionError[]>([]);
 
-    useEffect(() => {
+  useEffect(() => {
     setMade(initialMade);
     setEditedDistanceFt(distanceFt || 10);
   }, [initialMade, isOpen, distanceFt]);
@@ -79,7 +79,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
     );
   };
 
-   const handleSave = () => {
+  const handleSave = () => {
     const strokesGained = calculatePuttStrokesGained(editedDistanceFt, made, made ? 0 : leaveDistanceFt);
     const log: DetailedPuttLog = {
       id: crypto.randomUUID(),
@@ -101,7 +101,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-700 p-5 text-white shadow-2xl max-h-[90vh] overflow-y-auto">
-               <div className="border-b border-slate-800 pb-3 mb-4">
+        <div className="border-b border-slate-800 pb-3 mb-4">
           <h3 className="text-lg font-bold">Log Putt Details</h3>
           <p className="text-xs text-slate-400">{editedDistanceFt} ft • {drillName}</p>
         </div>
@@ -124,6 +124,15 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
           <div>
             <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Result</label>
             <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setMade(true)} className={`py-2.5 rounded-lg text-sm font-bold border ${made ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
+                Made
+              </button>
+              <button type="button" onClick={() => setMade(false)} className={`py-2.5 rounded-lg text-sm font-bold border ${!made ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
+                Missed
+              </button>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Slope</label>
             <div className="grid grid-cols-3 gap-2">
@@ -158,8 +167,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
               </div>
             </div>
           )}
-
-                   {!made && (
+          {!made && (
             <div className="space-y-4 border-t border-slate-800 pt-4">
               <div>
                 <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Miss Location (8-Zone)</label>
@@ -233,4 +241,3 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
     </div>
   );
 };
- 
