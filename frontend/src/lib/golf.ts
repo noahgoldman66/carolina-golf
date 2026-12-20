@@ -178,3 +178,154 @@ export async function compressImage(file: File, max = 512): Promise<Blob> {
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read photo"))), "image/jpeg", 0.85));
 }
+
+export type PuttSlope = 'uphill' | 'downhill' | 'flat';
+export type BreakDirection = 'left-to-right' | 'right-to-left' | 'straight';
+export type BreakAmount = 'none' | '1-ball' | '2-balls' | '3+ balls';
+
+export type MissZone =
+  | 'high-long'
+  | 'high'
+  | 'high-short'
+  | 'long'
+  | 'short'
+  | 'low-long'
+  | 'low'
+  | 'low-short';
+
+export type ReadError =
+  | 'none'
+  | 'under-read'
+  | 'over-read'
+  | 'misread-speed-uphill'
+  | 'misread-speed-downhill';
+
+export type ExecutionError =
+  | 'pushed'
+  | 'pulled'
+  | 'decelerated'
+  | 'hit-too-firm'
+  | 'off-center-hit';
+
+export interface DetailedPuttLog {
+  id: string;
+  drillId: string;
+  drillName: string;
+  timestamp: string;
+  distanceFt: number;
+  made: boolean;
+  slope: PuttSlope;
+  breakDirection: BreakDirection;
+  breakAmount: BreakAmount;
+  missZone?: MissZone;
+  leaveDistanceFt?: number;
+  readError?: ReadError;
+  executionErrors?: ExecutionError[];
+  strokesGained: number;
+}
+
+const EXPECTED_PUTTS_ANCHORS: Array<{ d: number; v: number }> = [
+  { d: 1, v: 1.001 },
+  { d: 2, v: 1.009 },
+  { d: 3, v: 1.046 },
+  { d: 4, v: 1.147 },
+  { d: 5, v: 1.245 },
+  { d: 6, v: 1.357 },
+  { d: 7, v: 1.44 },
+  { d: 8, v: 1.5 },
+  { d: 9, v: 1.58 },
+  { d: 10, v: 1.625 },
+  { d: 11, v: 1.64 },
+  { d: 12, v: 1.701 },
+  { d: 13, v: 1.71 },
+  { d: 14, v: 1.75 },
+  { d: 15, v: 1.784 },
+  { d: 16, v: 1.79 },
+  { d: 17, v: 1.815 },
+  { d: 18, v: 1.84 },
+  { d: 19, v: 1.854 },
+  { d: 20, v: 1.874 },
+  { d: 21, v: 1.88 },
+  { d: 22, v: 1.89 },
+  { d: 23, v: 1.9 },
+  { d: 24, v: 1.915 },
+  { d: 25, v: 1.931 },
+  { d: 26, v: 1.933 },
+  { d: 27, v: 1.944 },
+  { d: 28, v: 1.949 },
+  { d: 29, v: 1.96 },
+  { d: 30, v: 1.977 },
+  { d: 31, v: 1.98 },
+  { d: 32, v: 1.99 },
+  { d: 33, v: 2.0 },
+  { d: 34, v: 2.004 },
+  { d: 35, v: 2.01 },
+
+    { d: 36, v: 2.02 },
+  { d: 37, v: 2.025 },
+  { d: 38, v: 2.03 },
+  { d: 39, v: 2.037 },
+  { d: 40, v: 2.058 },
+  { d: 41, v: 2.059 },
+  { d: 42, v: 2.06 },
+  { d: 43, v: 2.064 },
+  { d: 44, v: 2.07 },
+  { d: 45, v: 2.076 },
+  { d: 46, v: 2.082 },
+  { d: 47, v: 2.087 },
+  { d: 48, v: 2.094 },
+  { d: 49, v: 2.1 },
+  { d: 50, v: 2.115 },
+  { d: 51, v: 2.12 },
+  { d: 52, v: 2.13 },
+  { d: 53, v: 2.138 },
+  { d: 54, v: 2.142 },
+  { d: 55, v: 2.147 },
+  { d: 56, v: 2.151 },
+  { d: 57, v: 2.16 },
+  { d: 58, v: 2.166 },
+  { d: 59, v: 2.172 },
+  { d: 60, v: 2.195 },
+  { d: 62, v: 2.21 },
+  { d: 64, v: 2.22 },
+  { d: 66, v: 2.259 },
+  { d: 68, v: 2.273 },
+  { d: 70, v: 2.284 },
+  { d: 75, v: 2.3 },
+  { d: 80, v: 2.34 },
+  { d: 85, v: 2.37 },
+  { d: 90, v: 2.41 },
+  { d: 95, v: 2.45 },
+  { d: 100, v: 2.49 },
+];
+
+export function getExpectedPutts(distanceFt: number): number {
+  if (distanceFt <= 0) return 0;
+  if (distanceFt <= 1) return 1.001;
+  if (distanceFt >= 100) return 2.49;
+
+  for (let i = 0; i < EXPECTED_PUTTS_ANCHORS.length - 1; i++) {
+    const p1 = EXPECTED_PUTTS_ANCHORS[i];
+    const p2 = EXPECTED_PUTTS_ANCHORS[i + 1];
+    if (distanceFt === p1.d) return p1.v;
+    if (distanceFt === p2.d) return p2.v;
+    if (distanceFt > p1.d && distanceFt < p2.d) {
+      const ratio = (distanceFt - p1.d) / (p2.d - p1.d);
+      return Number((p1.v + ratio * (p2.v - p1.v)).toFixed(3));
+    }
+  }
+  return 2.0;
+}
+
+export function calculatePuttStrokesGained(
+  startDistanceFt: number,
+  made: boolean,
+  leaveDistanceFt = 0
+): number {
+  const startExpected = getExpectedPutts(startDistanceFt);
+  if (made) {
+    return Number((startExpected - 1).toFixed(3));
+  }
+  const leaveExpected = getExpectedPutts(Math.max(1, leaveDistanceFt));
+  return Number((startExpected - (1 + leaveExpected)).toFixed(3));
+}
