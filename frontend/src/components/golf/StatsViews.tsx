@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatScore, goalText, prettyDate, shortDate, vsText, type DetailedPuttLog } from "@/lib/golf";
-import { CATEGORIES, type AttemptView, type Drill, type TodayOut } from "@/lib/types";
+import { CATEGORIES, type AttemptView, type Drill, type Player, type TodayOut } from "@/lib/types";
 import { BeatPill, DirectionBadge, PbBadge } from "./Badges";
 import { PuttingStatsTendencies } from "./PuttingStatsTendencies";
 
@@ -200,14 +200,35 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
   const [teamPuttLogs, setTeamPuttLogs] = useState<DetailedPuttLog[]>([]);
   const activePlayerId = rows[0]?.player_id;
+  const playersQuery = useQuery({
+    queryKey: ["players"],
+    queryFn: () => apiGet<Player[]>("/players"),
+  });
 
+  const playerTeamMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of playersQuery.data ?? []) {
+      map.set(p.id, p.team);
+      map.set(p.name.toLowerCase(), p.team);
+    }
+    return map;
+  }, [playersQuery.data]);
   useEffect(() => {
     let cancelled = false;
-    const mapRow = (row: Record<string, unknown>): DetailedPuttLog => ({
-      id: String(row.id),
-      userId: row.player_id ? String(row.player_id) : undefined,
-      userName: row.player_name ? String(row.player_name) : "Player",
-      drillId: String(row.drill_id),
+       const mapRow = (row: Record<string, unknown>): DetailedPuttLog => {
+      const uid = row.player_id ? String(row.player_id) : undefined;
+      const uname = row.player_name ? String(row.player_name) : "Player";
+      const resolvedTeam =
+        (row.team ? String(row.team) : undefined) ??
+        (uid ? playerTeamMap.get(uid) : undefined) ??
+        playerTeamMap.get(uname.toLowerCase());
+
+      return {
+        id: String(row.id),
+        userId: uid,
+        userName: uname,
+        team: resolvedTeam,
+        drillId: String(row.drill_id),
       drillName: String(row.drill_name),
       timestamp: String(row.created_at),
       distanceFt: Number(row.distance_ft),
@@ -225,8 +246,9 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
       executionErrors: Array.isArray(row.execution_errors)
         ? (row.execution_errors as DetailedPuttLog["executionErrors"])
         : [],
-      strokesGained: Number(row.strokes_gained),
-    });
+              strokesGained: Number(row.strokes_gained),
+      };
+    };
 
     async function loadPutts() {
       try {
