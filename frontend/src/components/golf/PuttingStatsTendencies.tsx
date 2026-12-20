@@ -37,25 +37,65 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
 
   const stats = useMemo(() => {
     const total = filteredLogs.length;
-    if (total === 0) {
-      return { total: 0, makePct: 0, totalSG: 0, sgPerPutt: 0, avgLeave: 0 };
+       if (total === 0) {
+      return {
+        total: 0,
+        missCount: 0,
+        makePct: 0,
+        totalSG: 0,
+        sgPerPutt: 0,
+        avgLeave: 0,
+        topReadErrors: [] as { label: string; count: number; pct: number }[],
+        topExecErrors: [] as { label: string; count: number; pct: number }[],
+      };
     }
     const madeCount = filteredLogs.filter((l) => l.made).length;
     const totalSG = filteredLogs.reduce((acc, l) => acc + l.strokesGained, 0);
-    const missedLogs = filteredLogs.filter((l) => !l.made && l.leaveDistanceFt !== undefined);
+    const missedLogs = filteredLogs.filter((l) => !l.made);
     const avgLeave =
       missedLogs.length > 0
         ? missedLogs.reduce((acc, l) => acc + (l.leaveDistanceFt || 0), 0) / missedLogs.length
         : 0;
 
+    const readCounts: Record<string, number> = {};
+    const execCounts: Record<string, number> = {};
+    for (const l of missedLogs) {
+      if (l.readError && l.readError !== 'none') {
+        readCounts[l.readError] = (readCounts[l.readError] || 0) + 1;
+      }
+      if (l.executionErrors) {
+        for (const err of l.executionErrors) {
+          execCounts[err] = (execCounts[err] || 0) + 1;
+        }
+      }
+    }
+
+    const topReadErrors = Object.entries(readCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({
+        label: key.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        count,
+        pct: Math.round((count / missedLogs.length) * 100),
+      }));
+
+    const topExecErrors = Object.entries(execCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({
+        label: key.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        count,
+        pct: Math.round((count / missedLogs.length) * 100),
+      }));
+
     return {
       total,
+      missCount: missedLogs.length,
       makePct: Math.round((madeCount / total) * 100),
       totalSG: Number(totalSG.toFixed(2)),
       sgPerPutt: Number((totalSG / total).toFixed(3)),
       avgLeave: Number(avgLeave.toFixed(1)),
+      topReadErrors,
+      topExecErrors,
     };
-  }, [filteredLogs]);
 
     return (
     <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 text-white space-y-4">
@@ -156,6 +196,45 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
           <div className="text-lg font-bold text-sky-400">{stats.avgLeave} ft</div>
         </div>
       </div>
+            {stats.missCount > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-800 pt-3">
+          <div className="rounded-lg bg-slate-800/60 p-3 border border-slate-700/70">
+            <div className="text-[11px] uppercase font-semibold text-amber-400 mb-2">
+              Read Error Breakdown ({stats.missCount} Misses)
+            </div>
+            {stats.topReadErrors.length === 0 ? (
+              <p className="text-xs text-slate-400">No read errors logged on filtered misses.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {stats.topReadErrors.map((item) => (
+                  <div key={item.label} className="flex items-center justify-between text-xs">
+                    <span className="text-slate-200">{item.label}</span>
+                    <span className="font-bold text-amber-300">{item.count} ({item.pct}%)</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-lg bg-slate-800/60 p-3 border border-slate-700/70">
+            <div className="text-[11px] uppercase font-semibold text-purple-400 mb-2">
+              Execution Error Breakdown
+            </div>
+            {stats.topExecErrors.length === 0 ? (
+              <p className="text-xs text-slate-400">No execution errors logged on filtered misses.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {stats.topExecErrors.map((item) => (
+                  <div key={item.label} className="flex items-center justify-between text-xs">
+                    <span className="text-slate-200">{item.label}</span>
+                    <span className="font-bold text-purple-300">{item.count} ({item.pct}%)</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
