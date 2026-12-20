@@ -301,6 +301,24 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </span>
           </button>
         )}
+                {drill.category === "Putting" && (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => handlePuttRecorded(10, true)}
+              className="h-12 rounded-xl bg-emerald-600 text-sm font-extrabold text-white transition-transform duration-100 hover:bg-emerald-500 active:scale-[0.98]"
+            >
+              + Log Made Putt
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePuttRecorded(10, false)}
+              className="h-12 rounded-xl bg-rose-600 text-sm font-extrabold text-white transition-transform duration-100 hover:bg-rose-500 active:scale-[0.98]"
+            >
+              + Log Missed Putt
+            </button>
+          </div>
+        )}
       
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
