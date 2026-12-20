@@ -199,13 +199,54 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   }));
   const beat = rows.filter((r) => r.beat).length;
   const days = new Set(rows.map((r) => r.date)).size;
-    const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+     const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+  const activePlayerId = rows[0]?.player_id;
+
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("carolina_golf_putt_logs");
-      if (saved) setPuttLogs(JSON.parse(saved));
-    } catch {}
-  }, []);
+    let cancelled = false;
+    async function loadPutts() {
+      try {
+        const saved = localStorage.getItem("carolina_golf_putt_logs");
+        if (saved && !cancelled) setPuttLogs(JSON.parse(saved));
+      } catch {}
+
+      if (!activePlayerId || !import.meta.env.VITE_SUPABASE_URL) return;
+      try {
+        const res = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs?player_id=eq.${activePlayerId}&order=created_at.desc`,
+          {
+            headers: {
+              apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+            },
+          }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data)) {
+          const mapped: DetailedPuttLog[] = data.map((row: Record<string, unknown>) => ({
+            id: String(row.id),
+            drillId: String(row.drill_id),
+            drillName: String(row.drill_name),
+            timestamp: String(row.created_at),
+            distanceFt: Number(row.distance_ft),
+            made: Boolean(row.made),
+            slope: row.slope as DetailedPuttLog["slope"],
+            breakDirection: row.break_direction as DetailedPuttLog["breakDirection"],
+            breakAmount: row.break_amount as DetailedPuttLog["breakAmount"],
+            missZone: (row.miss_zone as DetailedPuttLog["missZone"]) ?? undefined,
+            leaveDistanceFt: row.leave_distance_ft !== null && row.leave_distance_ft !== undefined ? Number(row.leave_distance_ft) : undefined,
+            readError: (row.read_error as DetailedPuttLog["readError"]) ?? undefined,
+            executionErrors: Array.isArray(row.execution_errors) ? (row.execution_errors as DetailedPuttLog["executionErrors"]) : [],
+            strokesGained: Number(row.strokes_gained),
+          }));
+          setPuttLogs(mapped);
+        }
+      } catch {}
+    }
+    loadPutts();
+    return () => { cancelled = true; };
+  }, [activePlayerId]);
 
   return (
     <div className="space-y-4" data-testid="stats-overview">
