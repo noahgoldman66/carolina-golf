@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  type BreakAmount,
   type BreakDirection,
   type DetailedPuttLog,
   type MissZone,
@@ -19,6 +20,24 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
   const [missFilter, setMissFilter] = useState<MissZone | 'all'>('all');
   const [slopeFilter, setSlopeFilter] = useState<PuttSlope | 'all'>('all');
   const [breakFilter, setBreakFilter] = useState<BreakDirection | 'all'>('all');
+  const [breakAmountFilter, setBreakAmountFilter] = useState<BreakAmount | 'all'>('all');
+
+  const hasActiveFilters =
+    distanceBand !== 'all' ||
+    missFilter !== 'all' ||
+    slopeFilter !== 'all' ||
+    breakFilter !== 'all' ||
+    breakAmountFilter !== 'all';
+
+  const resetFilters = () => {
+    setDistanceBand('all');
+    setCustomMin(4);
+    setCustomMax(12);
+    setMissFilter('all');
+    setSlopeFilter('all');
+    setBreakFilter('all');
+    setBreakAmountFilter('all');
+  };
 
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
@@ -40,10 +59,20 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
 
       if (slopeFilter !== 'all' && log.slope !== slopeFilter) return false;
       if (breakFilter !== 'all' && log.breakDirection !== breakFilter) return false;
+      if (breakAmountFilter !== 'all' && log.breakAmount !== breakAmountFilter) return false;
 
       return true;
     });
-  }, [logs, distanceBand, customMin, customMax, missFilter, slopeFilter, breakFilter]);
+  }, [
+    logs,
+    distanceBand,
+    customMin,
+    customMax,
+    missFilter,
+    slopeFilter,
+    breakFilter,
+    breakAmountFilter,
+  ]);
 
   const stats = useMemo(() => {
     const total = filteredLogs.length;
@@ -109,9 +138,20 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
   }, [filteredLogs]);
   return (
     <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 text-white space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-base font-bold">Putting Tendencies & Strokes Gained</h3>
-        <span className="text-xs text-slate-400">{stats.total} Putts</span>
+        <div className="flex items-center gap-2">
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-2.5 py-1 rounded text-xs font-semibold bg-slate-800 border border-slate-600 text-sky-300 hover:bg-slate-700"
+            >
+              Reset Filters
+            </button>
+          )}
+          <span className="text-xs text-slate-400">{stats.total} Putts</span>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -160,7 +200,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div>
           <label className="block text-[11px] uppercase font-semibold text-slate-400 mb-1">
             Filter by Slope
@@ -190,6 +230,23 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
             <option value="left-to-right">Left-to-Right</option>
             <option value="straight">Straight</option>
             <option value="right-to-left">Right-to-Left</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-[11px] uppercase font-semibold text-slate-400 mb-1">
+            Break Amount
+          </label>
+          <select
+            value={breakAmountFilter}
+            onChange={(e) => setBreakAmountFilter(e.target.value as BreakAmount | 'all')}
+            className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white"
+          >
+            <option value="all">All Amounts</option>
+            <option value="none">None (Straight)</option>
+            <option value="1-ball">1-Ball</option>
+            <option value="2-balls">2-Balls</option>
+            <option value="3+ balls">3+ Balls</option>
           </select>
         </div>
 
