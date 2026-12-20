@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BreakAmount,
-  BreakDirection,
+  type BreakAmount,
+  type BreakDirection,
   calculatePuttStrokesGained,
-  DetailedPuttLog,
-  ExecutionError,
-  MissZone,
-  PuttSlope,
-  ReadError,
+  type DetailedPuttLog,
+  type ExecutionError,
+  type MissZone,
+  type PuttSlope,
+  type ReadError,
 } from '../../lib/golf';
 
 interface PuttLoggerModalProps {
