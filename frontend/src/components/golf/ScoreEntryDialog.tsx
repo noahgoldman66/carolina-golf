@@ -20,6 +20,8 @@ import CountdownTimer from "./CountdownTimer";
 import { LineTestTracker, RaceTo50Tracker, SGCorridorTracker, ThirtyForNinetyTracker, WedgeWindowsTracker } from "./ShotTrackers";
 import { StarButton } from "./Favorites";
 import { GhostModeBar } from "./GhostModeBar";
+import { PuttLoggerModal } from './PuttLoggerModal';
+import { calculatePuttStrokesGained, DetailedPuttLog } from '../../lib/golf';
 
 function Stepper({
   value, onChange, step = 1, min = 0, max, testId, suffix, decimals = false,
@@ -89,6 +91,38 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const [passed, setPassed] = useState<boolean | null>(null);
   const [notes, setNotes] = useState("");
   const [logged, setLogged] = useState<{ attempt: AttemptView; pin: string } | null>(null);
+  const isTimedDrill = Boolean(drill?.isTimed || drill?.name?.toLowerCase().includes('hurricane'));
+const [detailedLogging, setDetailedLogging] = useState<boolean>(!isTimedDrill);
+const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+const [pendingPutt, setPendingPutt] = useState<{ distanceFt: number; made: boolean } | null>(null);
+
+useEffect(() => {
+  const timed = Boolean(drill?.isTimed || drill?.name?.toLowerCase().includes('hurricane'));
+  setDetailedLogging(!timed);
+}, [drill]);
+
+const handlePuttRecorded = (distanceFt: number, made: boolean) => {
+  if (detailedLogging) {
+    setPendingPutt({ distanceFt, made });
+  } else {
+    const sg = calculatePuttStrokesGained(distanceFt, made, made ? 0 : 2);
+    setPuttLogs((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        drillId: drill.id,
+        drillName: drill.name,
+        timestamp: new Date().toISOString(),
+        distanceFt,
+        made,
+        slope: 'flat',
+        breakDirection: 'straight',
+        breakAmount: 'none',
+        strokesGained: sg,
+      },
+    ]);
+  }
+};
 
   const usingSaved = !!me && !picked;
   const playerId = usingSaved ? me.id : picked?.id ?? "";
@@ -244,7 +278,26 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         ) : null}
 
         <p data-testid="score-modal-rules" className="rounded-xl border bg-ice p-3 text-sm leading-relaxed text-navy">{drill.instructions}</p>
-
+        {drill.category === "Putting" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={detailedLogging}
+            onClick={() => setDetailedLogging((prev) => !prev)}
+            className="flex w-full items-center justify-between rounded-xl border bg-white p-3 text-left"
+          >
+            <span>
+              <span className="block text-sm font-bold text-navy">Detailed Putt Logging</span>
+              <span className="text-xs text-slate-ink">
+                {drill.timer_minutes ? "Off by default for timed drills" : "Log slope, break & miss diagnostics"}
+              </span>
+            </span>
+            <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", detailedLogging ? "bg-carolina" : "bg-hair")}>
+              <span className={cn("absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200", detailedLogging ? "translate-x-5.5" : "translate-x-0.5")} />
+            </span>
+          </button>
+        )}
+        
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
@@ -367,6 +420,17 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
+                {pendingPutt && (
+          <PuttLoggerModal
+            isOpen={Boolean(pendingPutt)}
+            drillId={drill.id}
+            drillName={drill.name}
+            distanceFt={pendingPutt.distanceFt}
+            initialMade={pendingPutt.made}
+            onSave={(log) => setPuttLogs((prev) => [...prev, log])}
+            onClose={() => setPendingPutt(null)}
+          />
+        )}
       </div>
     </div>
   );
