@@ -3,7 +3,7 @@ import { PuttLoggerModal } from "./PuttLoggerModal";
 import { calculatePuttStrokesGained, type DetailedPuttLog } from "../../lib/golf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Minus, Plus, Target, UserRound, X } from "lucide-react";
+import { Minus, Plus, Target, TrendingDown, TrendingUp, UserRound, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +72,7 @@ function defaultScore(d: Drill) {
 export default function ScoreEntryDialog({ drill, onClose }: { drill: Drill | null; onClose: () => void }) {
   return (
     <Dialog open={!!drill} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent data-testid="score-entry-modal" className="max-h-[92dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-0 sm:max-w-lg [&>button:last-child]:hidden">
+      <DialogContent data-testid="score-entry-modal" className="max-h-[92dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-0 sm:max-w-lg [&>button:last-child]:hidden">
         {drill && (drill.tool === "h2h" ? <H2HForm key={drill.id} drill={drill} onClose={onClose} /> : <ScoreForm key={drill.id} drill={drill} onClose={onClose} />)}
       </DialogContent>
     </Dialog>
@@ -91,21 +91,30 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const [passed, setPassed] = useState<boolean | null>(null);
   const [notes, setNotes] = useState("");
   const [logged, setLogged] = useState<{ attempt: AttemptView; pin: string } | null>(null);
-   const isTimedDrill = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes('hurricane'));
+  const isTimedDrill = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes("hurricane"));
   const [detailedLogging, setDetailedLogging] = useState<boolean>(!isTimedDrill);
   const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
   const [pendingPutt, setPendingPutt] = useState<{ distanceFt: number; made: boolean } | null>(null);
 
   useEffect(() => {
-    const timed = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes('hurricane'));
+    const timed = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes("hurricane"));
     setDetailedLogging(!timed);
   }, [drill]);
 
-   const persistPuttLog = async (log: DetailedPuttLog) => {
-    setPuttLogs((prev) => [...prev, log]);
+  const usingSaved = !!me && !picked;
+  const playerId = usingSaved ? me.id : picked?.id ?? "";
+  const playerName = usingSaved ? me.name : picked?.name ?? "Player";
+  const effectivePin = usingSaved ? me.pin : pin;
+  const persistPuttLog = async (log: DetailedPuttLog) => {
+    const enrichedLog: DetailedPuttLog = {
+      ...log,
+      userId: playerId || log.userId,
+      userName: playerName || log.userName,
+    };
+    setPuttLogs((prev) => [...prev, enrichedLog]);
     try {
       const existing = JSON.parse(localStorage.getItem("carolina_golf_putt_logs") || "[]");
-      localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([log, ...existing]));
+      localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([enrichedLog, ...existing]));
     } catch {}
 
     if (playerId && import.meta.env.VITE_SUPABASE_URL) {
@@ -119,21 +128,22 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             Prefer: "return=minimal",
           },
           body: JSON.stringify({
-            id: log.id,
+            id: enrichedLog.id,
             player_id: playerId,
-            drill_id: log.drillId,
-            drill_name: log.drillName,
-            created_at: log.timestamp,
-            distance_ft: log.distanceFt,
-            made: log.made,
-            slope: log.slope,
-            break_direction: log.breakDirection,
-            break_amount: log.breakAmount,
-            miss_zone: log.missZone ?? null,
-            leave_distance_ft: log.leaveDistanceFt ?? null,
-            read_error: log.readError ?? null,
-            execution_errors: log.executionErrors ?? [],
-            strokes_gained: log.strokesGained,
+            player_name: playerName,
+            drill_id: enrichedLog.drillId,
+            drill_name: enrichedLog.drillName,
+            created_at: enrichedLog.timestamp,
+            distance_ft: enrichedLog.distanceFt,
+            made: enrichedLog.made,
+            slope: enrichedLog.slope,
+            break_direction: enrichedLog.breakDirection,
+            break_amount: enrichedLog.breakAmount,
+            miss_zone: enrichedLog.missLocation ?? null,
+            leave_distance_ft: enrichedLog.leaveDistanceFt ?? null,
+            read_error: enrichedLog.readError ?? null,
+            execution_errors: enrichedLog.executionErrors ?? [],
+            strokes_gained: enrichedLog.strokesGained,
           }),
         });
       } catch {}
@@ -146,37 +156,35 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     if (detailedLogging) {
       setPendingPutt({ distanceFt, made });
     } else {
-      const sg = calculatePuttStrokesGained(distanceFt, made, made ? 0 : 2);
+      const sg = calculatePuttStrokesGained(distanceFt, made, made ? 0 : 1.5);
       persistPuttLog({
         id: crypto.randomUUID(),
+        userId: playerId,
+        userName: playerName,
         drillId: drill.id,
         drillName: drill.name,
         timestamp: new Date().toISOString(),
         distanceFt,
         made,
-        slope: "flat",
-        breakDirection: "straight",
-        breakAmount: "none",
+        slope: "Flat",
+        breakDirection: "Straight",
+        breakAmount: "Straight",
         strokesGained: sg,
       });
     }
   };
-
-  const usingSaved = !!me && !picked;
-  const playerId = usingSaved ? me.id : picked?.id ?? "";
-  const effectivePin = usingSaved ? me.pin : pin;
 
   const ctx = useQuery({
     queryKey: ["drill-context", drill.id, playerId],
     queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
     enabled: !!drill.tool && !!playerId,
   });
-     const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
+  const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
   const isRaceTo50 = drill.tool === "race_to_50" || drill.name.toLowerCase().includes("race to 50");
   const isWedgeWindows = drill.tool === "wedge_windows" || drill.name.toLowerCase().includes("wedge windows");
   const [trackerShots, setTrackerShots] = useState(0);
   const trackerTarget = drill.tool === "line_test" ? 20 : drill.tool === "thirty_for_ninety" ? 30 : isSGCorridor ? 10 : isWedgeWindows ? 20 : 0;
-  // Tracker owns the total while shots are logged; undoing back to 0 shots clears it.
+
   const onTrackerTotal = useCallback((t: number, shots: number) => {
     setTrackerShots((prev) => {
       if (shots > 0) setScore(String(t));
@@ -219,7 +227,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   });
 
   const handleSubmit = () => {
-    primeAudio(); // unlock Web Audio on this tap so record air horns can play after the response
+    primeAudio();
     if (!playerId) return toast.error("Select your name first");
     if (effectivePin.length !== 4) return toast.error("Enter your 4-digit PIN");
     let value: number;
@@ -233,7 +241,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       value = m * 60 + sec;
       if (value <= 0) return toast.error("Enter your time (MM:SS)");
     } else {
-            value = parseFloat(score);
+      value = parseFloat(score);
       if (isRaceTo50 && (!value || value <= 0)) return toast.error("Reach 50 feet made first before submitting");
       if (Number.isNaN(value)) return toast.error("Enter a score");
       if (trackerTarget && trackerShots > 0 && trackerShots < trackerTarget &&
@@ -241,14 +249,13 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     }
     submit.mutate({ player_id: playerId, pin: effectivePin, drill_id: drill.id, score: value, notes });
   };
-
   const recordElapsed = (secs: number) => {
     setMm(String(Math.floor(secs / 60)));
     setSs(String(secs % 60).padStart(2, "0"));
     toast.success("Completion time captured");
   };
 
-    const handleRunItBack = () => {
+  const handleRunItBack = () => {
     setLogged(null);
     setScore(defaultScore(drill));
     setMm("");
@@ -256,11 +263,53 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     setPassed(null);
     setNotes("");
     setTrackerShots(0);
+    setPuttLogs([]);
   };
 
+  const madeCount = puttLogs.filter((l) => l.made).length;
+  const sessionSG = puttLogs.reduce((sum, l) => sum + l.strokesGained, 0);
+
   if (logged) {
+    const sgPositive = sessionSG >= 0;
     return (
       <div className="min-w-0">
+        {drill.category === "Putting" && puttLogs.length > 0 && (
+          <div
+            className={cn(
+              "mx-5 mt-4 flex items-center justify-between rounded-xl border-2 px-4 py-3 shadow-xs",
+              sgPositive
+                ? "border-emerald-500/40 bg-emerald-50 text-emerald-950"
+                : "border-rose-500/40 bg-rose-50 text-rose-950"
+            )}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-full text-white",
+                  sgPositive ? "bg-emerald-600" : "bg-rose-600"
+                )}
+              >
+                {sgPositive ? <TrendingUp className="size-5" /> : <TrendingDown className="size-5" />}
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide">
+                  {sgPositive ? "Strokes Gained Positive" : "Strokes Gained Negative"}
+                </p>
+                <p className="text-xs font-medium opacity-80">
+                  {madeCount}/{puttLogs.length} putts made ({Math.round((madeCount / puttLogs.length) * 100)}%)
+                </p>
+              </div>
+            </div>
+            <div
+              className={cn(
+                "tnum text-xl font-black",
+                sgPositive ? "text-emerald-700" : "text-rose-700"
+              )}
+            >
+              {sgPositive ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)} SG
+            </div>
+          </div>
+        )}
         <ChallengePanel attempt={logged.attempt} pin={logged.pin} onDone={onClose} />
         <div className="border-t bg-ice px-5 py-4">
           <button
@@ -280,7 +329,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     <div className="min-w-0">
       <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
         <DialogHeader className="text-left">
-                   <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">{drill.category}</p>
               <DialogTitle data-testid="score-modal-drill-name" className="text-xl font-extrabold text-white">{drill.name}</DialogTitle>
@@ -310,70 +359,58 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       </div>
       <div className="argyle-strip" />
 
-      <div className="space-y-5 p-5">
+      <div className="space-y-4 p-5">
         {drill.timer_minutes ? (
           <CountdownTimer minutes={drill.timer_minutes} onRecordElapsed={drill.tool === "record_time" ? recordElapsed : undefined} />
         ) : null}
 
         <p data-testid="score-modal-rules" className="rounded-xl border bg-ice p-3 text-sm leading-relaxed text-navy">{drill.instructions}</p>
-                {drill.category === "Putting" && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={detailedLogging}
-            onClick={() => setDetailedLogging((prev) => !prev)}
-            className="flex w-full items-center justify-between rounded-xl border bg-white p-3 text-left"
-          >
-            <span>
-              <span className="block text-sm font-bold text-navy">Detailed Putt Logging</span>
-              <span className="text-xs text-slate-ink">
-                {drill.timer_minutes ? "Off by default for timed drills" : "Log slope, break & miss diagnostics"}
-              </span>
-            </span>
-            <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", detailedLogging ? "bg-carolina" : "bg-hair")}>
-              <span className={cn("absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200", detailedLogging ? "translate-x-5.5" : "translate-x-0.5")} />
-            </span>
-          </button>
-        )}
-                {drill.category === "Putting" && (
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => handlePuttRecorded(10, true)}
-              className="h-12 rounded-xl bg-emerald-600 text-sm font-extrabold text-white transition-transform duration-100 hover:bg-emerald-500 active:scale-[0.98]"
-            >
-              + Log Made Putt
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePuttRecorded(10, false)}
-              className="h-12 rounded-xl bg-rose-600 text-sm font-extrabold text-white transition-transform duration-100 hover:bg-rose-500 active:scale-[0.98]"
-            >
-              + Log Missed Putt
-            </button>
+
+        {drill.category === "Putting" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-2 shadow-2xs">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handlePuttRecorded(10, true)}
+                className="h-8 rounded-lg bg-emerald-600 px-2.5 text-xs font-extrabold text-white transition-transform hover:bg-emerald-500 active:scale-95"
+              >
+                + Made
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePuttRecorded(10, false)}
+                className="h-8 rounded-lg bg-rose-600 px-2.5 text-xs font-extrabold text-white transition-transform hover:bg-rose-500 active:scale-95"
+              >
+                + Missed
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5 text-xs">
+              {puttLogs.length > 0 && (
+                <span className="tnum font-bold text-navy">
+                  {madeCount}/{puttLogs.length} ·{" "}
+                  <span className={cn("font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
+                    {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)} SG
+                  </span>
+                </span>
+              )}
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={detailedLogging}
+                onClick={() => setDetailedLogging((prev) => !prev)}
+                className="flex items-center gap-1.5 pl-1"
+                title="Toggle detailed putt popup"
+              >
+                <span className="font-bold text-slate-ink">Detail</span>
+                <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200", detailedLogging ? "bg-carolina" : "bg-hair")}>
+                  <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform duration-200", detailedLogging ? "translate-x-4.5" : "translate-x-0.5")} />
+                </span>
+              </button>
+            </div>
           </div>
         )}
-                {drill.category === "Putting" && puttLogs.length > 0 && (() => {
-          const madeCount = puttLogs.filter((l) => l.made).length;
-          const sessionSG = puttLogs.reduce((sum, l) => sum + l.strokesGained, 0);
-          return (
-            <div className="flex items-center justify-between rounded-xl border border-carolina/40 bg-[#EBF4FA] px-3.5 py-2.5 text-xs">
-              <div>
-                <span className="font-extrabold text-navy">Session Putts: </span>
-                <span className="tnum font-bold text-navy">
-                  {madeCount}/{puttLogs.length} Made ({Math.round((madeCount / puttLogs.length) * 100)}%)
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-navy">Session SG: </span>
-                <span className={cn("tnum font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
-                  {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)}
-                </span>
-              </div>
-            </div>
-          );
-        })()}
-      
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
@@ -409,7 +446,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           )}
         </section>
 
-                <section className="space-y-3">
+        <section className="space-y-3">
           <GhostModeBar
             drill={drill}
             playerId={playerId}
@@ -419,9 +456,9 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             trackerShots={trackerShots}
             trackerTarget={trackerTarget}
           />
-                            {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
+          {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
-                 {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
+          {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
           {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
           {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
           {drill.scoring_type === "numeric" && (
@@ -496,7 +533,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
-                              {drill.category === "Putting" && pendingPutt && (
+
+        {drill.category === "Putting" && pendingPutt && (
           <PuttLoggerModal
             isOpen={Boolean(pendingPutt)}
             drillId={drill.id}
@@ -507,7 +545,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             onClose={() => setPendingPutt(null)}
           />
         )}
-
       </div>
     </div>
   );
