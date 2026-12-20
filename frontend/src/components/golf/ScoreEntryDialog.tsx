@@ -101,6 +101,45 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     setDetailedLogging(!timed);
   }, [drill]);
 
+   const persistPuttLog = async (log: DetailedPuttLog) => {
+    setPuttLogs((prev) => [...prev, log]);
+    try {
+      const existing = JSON.parse(localStorage.getItem("carolina_golf_putt_logs") || "[]");
+      localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([log, ...existing]));
+    } catch {}
+
+    if (playerId && import.meta.env.VITE_SUPABASE_URL) {
+      try {
+        await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({
+            id: log.id,
+            player_id: playerId,
+            drill_id: log.drillId,
+            drill_name: log.drillName,
+            created_at: log.timestamp,
+            distance_ft: log.distanceFt,
+            made: log.made,
+            slope: log.slope,
+            break_direction: log.breakDirection,
+            break_amount: log.breakAmount,
+            miss_zone: log.missZone ?? null,
+            leave_distance_ft: log.leaveDistanceFt ?? null,
+            read_error: log.readError ?? null,
+            execution_errors: log.executionErrors ?? [],
+            strokes_gained: log.strokesGained,
+          }),
+        });
+      } catch {}
+    }
+  };
+
   const handlePuttRecorded = (distanceFt: number, made: boolean) => {
     if (drill.category !== "Putting") return;
 
@@ -108,7 +147,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       setPendingPutt({ distanceFt, made });
     } else {
       const sg = calculatePuttStrokesGained(distanceFt, made, made ? 0 : 2);
-      const newLog: DetailedPuttLog = {
+      persistPuttLog({
         id: crypto.randomUUID(),
         drillId: drill.id,
         drillName: drill.name,
@@ -119,12 +158,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         breakDirection: "straight",
         breakAmount: "none",
         strokesGained: sg,
-      };
-      setPuttLogs((prev) => [...prev, newLog]);
-      try {
-        const existing = JSON.parse(localStorage.getItem("carolina_golf_putt_logs") || "[]");
-        localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([newLog, ...existing]));
-      } catch {}
+      });
     }
   };
 
@@ -319,6 +353,26 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </button>
           </div>
         )}
+                {drill.category === "Putting" && puttLogs.length > 0 && (() => {
+          const madeCount = puttLogs.filter((l) => l.made).length;
+          const sessionSG = puttLogs.reduce((sum, l) => sum + l.strokesGained, 0);
+          return (
+            <div className="flex items-center justify-between rounded-xl border border-carolina/40 bg-[#EBF4FA] px-3.5 py-2.5 text-xs">
+              <div>
+                <span className="font-extrabold text-navy">Session Putts: </span>
+                <span className="tnum font-bold text-navy">
+                  {madeCount}/{puttLogs.length} Made ({Math.round((madeCount / puttLogs.length) * 100)}%)
+                </span>
+              </div>
+              <div>
+                <span className="font-extrabold text-navy">Session SG: </span>
+                <span className={cn("tnum font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
+                  {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
       
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
@@ -442,20 +496,14 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
-                         {drill.category === "Putting" && pendingPutt && (
+                              {drill.category === "Putting" && pendingPutt && (
           <PuttLoggerModal
             isOpen={Boolean(pendingPutt)}
             drillId={drill.id}
             drillName={drill.name}
             distanceFt={pendingPutt.distanceFt}
             initialMade={pendingPutt.made}
-            onSave={(log) => {
-              setPuttLogs((prev) => [...prev, log]);
-              try {
-                const existing = JSON.parse(localStorage.getItem("carolina_golf_putt_logs") || "[]");
-                localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([log, ...existing]));
-              } catch {}
-            }}
+            onSave={(log) => persistPuttLog(log)}
             onClose={() => setPendingPutt(null)}
           />
         )}
