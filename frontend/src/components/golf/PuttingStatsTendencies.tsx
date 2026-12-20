@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { DetailedPuttLog, MissZone } from '../../lib/golf';
+import { type DetailedPuttLog, type MissZone } from '../../lib/golf';
 
 interface PuttingStatsTendenciesProps {
   logs: DetailedPuttLog[];
