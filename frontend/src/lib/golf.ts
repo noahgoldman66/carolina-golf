@@ -178,51 +178,59 @@ export async function compressImage(file: File, max = 512): Promise<Blob> {
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read photo"))), "image/jpeg", 0.85));
 }
+// ---------- putting logger & strokes gained ----------
+export type PuttSlope = "Uphill" | "Flat" | "Downhill";
+export type PuttBreakDirection = "Left-to-Right" | "Straight" | "Right-to-Left";
+export type PuttBreakAmount = "Straight" | "1%" | "2%" | "3%";
 
-export type PuttSlope = 'uphill' | 'downhill' | 'flat';
-export type BreakDirection = 'left-to-right' | 'right-to-left' | 'straight';
-export type BreakAmount = 'none' | '1-ball' | '2-balls' | '3+ balls';
+export type PuttMissLocation =
+  | "Long / Left"
+  | "Long"
+  | "Long / Right"
+  | "Left"
+  | "Right"
+  | "Short / Left"
+  | "Short"
+  | "Short / Right";
 
-export type MissZone =
-  | 'high-long'
-  | 'high'
-  | 'high-short'
-  | 'long'
-  | 'short'
-  | 'low-long'
-  | 'low'
-  | 'low-short';
+export type PuttReadError = "Under-read" | "Over-read" | "Misread Speed" | "Good Read";
+export type PuttExecutionError = "Aim" | "Stroke" | "Speed";
 
-export type ReadError =
-  | 'none'
-  | 'under-read'
-  | 'over-read'
-  | 'misread-speed-uphill'
-  | 'misread-speed-downhill';
-
-export type ExecutionError =
-  | 'pushed'
-  | 'pulled'
-  | 'decelerated'
-  | 'hit-too-firm'
-  | 'off-center-hit';
-
-export interface DetailedPuttLog {
+export interface PuttLogEntry {
   id: string;
+  userId?: string;
+  userName?: string;
   drillId: string;
   drillName: string;
   timestamp: string;
   distanceFt: number;
   made: boolean;
   slope: PuttSlope;
-  breakDirection: BreakDirection;
-  breakAmount: BreakAmount;
-  missZone?: MissZone;
+  breakDirection: PuttBreakDirection;
+  breakAmount: PuttBreakAmount;
+  missLocation?: PuttMissLocation;
   leaveDistanceFt?: number;
-  readError?: ReadError;
-  executionErrors?: ExecutionError[];
+  readError?: PuttReadError;
+  executionErrors?: PuttExecutionError[];
   strokesGained: number;
 }
+
+// Compatibility aliases for existing imports
+export type BreakDirection = PuttBreakDirection;
+export type BreakAmount = PuttBreakAmount;
+export type MissZone = PuttMissLocation;
+export type ReadError = PuttReadError;
+export type ExecutionError = PuttExecutionError;
+export type DetailedPuttLog = PuttLogEntry;
+
+export const PUTT_DISTANCE_BANDS = [
+  { id: "all", label: "All", min: 0, max: 999 },
+  { id: "lt6", label: "<6 ft", min: 0, max: 6 },
+  { id: "7-13", label: "7–13 ft", min: 7, max: 13 },
+  { id: "14-23", label: "14–23 ft", min: 14, max: 23 },
+  { id: "24-35", label: "24–35 ft", min: 24, max: 35 },
+  { id: "35plus", label: "35+ ft", min: 35.01, max: 999 },
+] as const;
 
 const EXPECTED_PUTTS_ANCHORS: Array<{ d: number; v: number }> = [
   { d: 1, v: 1.001 },
@@ -260,8 +268,7 @@ const EXPECTED_PUTTS_ANCHORS: Array<{ d: number; v: number }> = [
   { d: 33, v: 2.0 },
   { d: 34, v: 2.004 },
   { d: 35, v: 2.01 },
-
-    { d: 36, v: 2.02 },
+  { d: 36, v: 2.02 },
   { d: 37, v: 2.025 },
   { d: 38, v: 2.03 },
   { d: 39, v: 2.037 },
@@ -326,6 +333,6 @@ export function calculatePuttStrokesGained(
   if (made) {
     return Number((startExpected - 1).toFixed(3));
   }
-  const leaveExpected = getExpectedPutts(Math.max(1, leaveDistanceFt));
+  const leaveExpected = getExpectedPutts(Math.max(0.5, leaveDistanceFt));
   return Number((startExpected - (1 + leaveExpected)).toFixed(3));
 }
