@@ -1,4 +1,6 @@
-import { useCallback, useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { PuttLoggerModal } from "./PuttLoggerModal";
+import { calculatePuttStrokesGained, DetailedPuttLog } from "../../lib/golf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Minus, Plus, Target, UserRound, X } from "lucide-react";
@@ -20,8 +22,6 @@ import CountdownTimer from "./CountdownTimer";
 import { LineTestTracker, RaceTo50Tracker, SGCorridorTracker, ThirtyForNinetyTracker, WedgeWindowsTracker } from "./ShotTrackers";
 import { StarButton } from "./Favorites";
 import { GhostModeBar } from "./GhostModeBar";
-import { PuttLoggerModal } from './PuttLoggerModal';
-import { calculatePuttStrokesGained, DetailedPuttLog } from '../../lib/golf';
 
 function Stepper({
   value, onChange, step = 1, min = 0, max, testId, suffix, decimals = false,
@@ -91,17 +91,19 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const [passed, setPassed] = useState<boolean | null>(null);
   const [notes, setNotes] = useState("");
   const [logged, setLogged] = useState<{ attempt: AttemptView; pin: string } | null>(null);
-  const isTimedDrill = Boolean(drill?.isTimed || drill?.name?.toLowerCase().includes('hurricane'));
-const [detailedLogging, setDetailedLogging] = useState<boolean>(!isTimedDrill);
-const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
-const [pendingPutt, setPendingPutt] = useState<{ distanceFt: number; made: boolean } | null>(null);
+   const isTimedDrill = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes('hurricane'));
+  const [detailedLogging, setDetailedLogging] = useState<boolean>(!isTimedDrill);
+  const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+  const [pendingPutt, setPendingPutt] = useState<{ distanceFt: number; made: boolean } | null>(null);
 
-useEffect(() => {
-  const timed = Boolean(drill?.isTimed || drill?.name?.toLowerCase().includes('hurricane'));
-  setDetailedLogging(!timed);
-}, [drill]);
+  useEffect(() => {
+    const timed = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes('hurricane'));
+    setDetailedLogging(!timed);
+  }, [drill]);
 
 const handlePuttRecorded = (distanceFt: number, made: boolean) => {
+  if (drill.category !== "Putting") return;
+
   if (detailedLogging) {
     setPendingPutt({ distanceFt, made });
   } else {
@@ -115,9 +117,9 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
         timestamp: new Date().toISOString(),
         distanceFt,
         made,
-        slope: 'flat',
-        breakDirection: 'straight',
-        breakAmount: 'none',
+        slope: "flat",
+        breakDirection: "straight",
+        breakAmount: "none",
         strokesGained: sg,
       },
     ]);
@@ -278,7 +280,7 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
         ) : null}
 
         <p data-testid="score-modal-rules" className="rounded-xl border bg-ice p-3 text-sm leading-relaxed text-navy">{drill.instructions}</p>
-        {drill.category === "Putting" && (
+                {drill.category === "Putting" && (
           <button
             type="button"
             role="switch"
@@ -297,7 +299,7 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
             </span>
           </button>
         )}
-        
+      
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
@@ -345,8 +347,8 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
           />
                             {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
-          {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
-                   {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
+        {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} onPuttRecorded={drill.category === "Putting" ? handlePuttRecorded : undefined} />}
+{isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} onPuttRecorded={drill.category === "Putting" ? handlePuttRecorded : undefined} />}
           {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
           {drill.scoring_type === "numeric" && (
             <>
@@ -420,7 +422,7 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
-                {pendingPutt && (
+                       {drill.category === "Putting" && pendingPutt && (
           <PuttLoggerModal
             isOpen={Boolean(pendingPutt)}
             drillId={drill.id}
