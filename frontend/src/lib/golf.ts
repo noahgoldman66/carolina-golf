@@ -200,6 +200,7 @@ export interface PuttLogEntry {
   id: string;
   userId?: string;
   userName?: string;
+  team?: string;
   drillId: string;
   drillName: string;
   timestamp: string;
