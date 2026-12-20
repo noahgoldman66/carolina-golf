@@ -101,16 +101,14 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     setDetailedLogging(!timed);
   }, [drill]);
 
-const handlePuttRecorded = (distanceFt: number, made: boolean) => {
-  if (drill.category !== "Putting") return;
+  const handlePuttRecorded = (distanceFt: number, made: boolean) => {
+    if (drill.category !== "Putting") return;
 
-  if (detailedLogging) {
-    setPendingPutt({ distanceFt, made });
-  } else {
-    const sg = calculatePuttStrokesGained(distanceFt, made, made ? 0 : 2);
-    setPuttLogs((prev) => [
-      ...prev,
-      {
+    if (detailedLogging) {
+      setPendingPutt({ distanceFt, made });
+    } else {
+      const sg = calculatePuttStrokesGained(distanceFt, made, made ? 0 : 2);
+      const newLog: DetailedPuttLog = {
         id: crypto.randomUUID(),
         drillId: drill.id,
         drillName: drill.name,
@@ -121,10 +119,14 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
         breakDirection: "straight",
         breakAmount: "none",
         strokesGained: sg,
-      },
-    ]);
-  }
-};
+      };
+      setPuttLogs((prev) => [...prev, newLog]);
+      try {
+        const existing = JSON.parse(localStorage.getItem("carolina_golf_putt_logs") || "[]");
+        localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([newLog, ...existing]));
+      } catch {}
+    }
+  };
 
   const usingSaved = !!me && !picked;
   const playerId = usingSaved ? me.id : picked?.id ?? "";
@@ -422,17 +424,24 @@ const handlePuttRecorded = (distanceFt: number, made: boolean) => {
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
-                       {drill.category === "Putting" && pendingPutt && (
+                         {drill.category === "Putting" && pendingPutt && (
           <PuttLoggerModal
             isOpen={Boolean(pendingPutt)}
             drillId={drill.id}
             drillName={drill.name}
             distanceFt={pendingPutt.distanceFt}
             initialMade={pendingPutt.made}
-            onSave={(log) => setPuttLogs((prev) => [...prev, log])}
+            onSave={(log) => {
+              setPuttLogs((prev) => [...prev, log]);
+              try {
+                const existing = JSON.parse(localStorage.getItem("carolina_golf_putt_logs") || "[]");
+                localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([log, ...existing]));
+              } catch {}
+            }}
             onClose={() => setPendingPutt(null)}
           />
         )}
+
       </div>
     </div>
   );
