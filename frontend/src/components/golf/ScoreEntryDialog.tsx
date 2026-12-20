@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { PuttLoggerModal } from "./PuttLoggerModal";
-import { calculatePuttStrokesGained, DetailedPuttLog } from "../../lib/golf";
+import { calculatePuttStrokesGained, type DetailedPuttLog } from "../../lib/golf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Minus, Plus, Target, UserRound, X } from "lucide-react";
@@ -367,8 +367,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           />
                             {drill.tool === "line_test" && <LineTestTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
           {drill.tool === "thirty_for_ninety" && <ThirtyForNinetyTracker ctx={ctx.data} onTotal={onTrackerTotal} />}
-        {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} onPuttRecorded={drill.category === "Putting" ? handlePuttRecorded : undefined} />}
-{isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} onPuttRecorded={drill.category === "Putting" ? handlePuttRecorded : undefined} />}
+                 {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
+          {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
           {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
           {drill.scoring_type === "numeric" && (
             <>
