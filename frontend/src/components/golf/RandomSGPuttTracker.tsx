@@ -21,6 +21,11 @@ interface RandomSGPuttTrackerProps {
 }
 
 const SLOPES: PuttSlope[] = ["Uphill", "Downhill", "Flat"];
+const SLOPE_DISPLAY: Record<PuttSlope, string> = {
+  Uphill: "Up",
+  Downhill: "Down",
+  Flat: "Flat",
+};
 const BREAK_AMOUNTS: PuttBreakAmount[] = ["Straight", "1%", "2%", "3%"];
 
 function rollPutt(minFt: number, maxFt: number): GeneratedPuttPrompt {
@@ -81,7 +86,6 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
     onTotal(0, 0);
     setCurrent(rollPutt(minFt, maxFt));
   };
-
   return (
     <div className="rounded-2xl border-2 border-carolina bg-[#EBF4FA] p-3.5 space-y-3">
       {/* Header + 9/18 Hole Toggle + Live SG */}
@@ -118,7 +122,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
 
           <div
             className={cn(
-              "tnum rounded-xl px-2.5 py-1 text-xs font-black border",
+              "tnum rounded-xl px-2.5 py-1 text-xs font-black border whitespace-nowrap",
               totalSg >= 0
                 ? "bg-emerald-600 text-white border-emerald-500"
                 : "bg-rose-600 text-white border-rose-500"
@@ -162,7 +166,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
           </div>
           <span
             className={cn(
-              "tnum text-lg font-black",
+              "tnum text-lg font-black whitespace-nowrap",
               totalSg >= 0 ? "text-emerald-700" : "text-rose-700"
             )}
           >
@@ -172,27 +176,33 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
       ) : (
         <>
           {/* Generated Putt Callout Card */}
-          <div className="rounded-xl bg-navy p-3 text-white shadow-xs">
+          <div className="rounded-xl bg-navy p-2.5 text-white shadow-xs">
             <div className="flex items-center justify-between gap-2">
-              <div className="grid grid-cols-3 gap-2 flex-1 text-center">
-                <div className="rounded-lg bg-white/10 px-2 py-1.5">
-                  <span className="block text-[10px] uppercase tracking-wider text-carolina font-bold">Length</span>
-                  <span className="tnum text-lg font-black">{current.distanceFt} ft</span>
+              <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-0 text-center">
+                <div className="rounded-lg bg-white/10 px-1.5 py-1.5 min-w-0">
+                  <span className="block text-[9px] uppercase tracking-wider text-carolina font-bold">Length</span>
+                  <span className="tnum block text-base font-black whitespace-nowrap leading-tight">
+                    {current.distanceFt} ft
+                  </span>
                 </div>
-                <div className="rounded-lg bg-white/10 px-2 py-1.5">
-                  <span className="block text-[10px] uppercase tracking-wider text-carolina font-bold">Slope</span>
-                  <span className="text-sm font-extrabold">{current.slope}</span>
+                <div className="rounded-lg bg-white/10 px-1.5 py-1.5 min-w-0">
+                  <span className="block text-[9px] uppercase tracking-wider text-carolina font-bold">Slope</span>
+                  <span className="block text-base font-extrabold whitespace-nowrap leading-tight">
+                    {SLOPE_DISPLAY[current.slope]}
+                  </span>
                 </div>
-                <div className="rounded-lg bg-white/10 px-2 py-1.5">
-                  <span className="block text-[10px] uppercase tracking-wider text-carolina font-bold">Break</span>
-                  <span className="text-sm font-extrabold">{current.breakAmount}</span>
+                <div className="rounded-lg bg-white/10 px-1.5 py-1.5 min-w-0">
+                  <span className="block text-[9px] uppercase tracking-wider text-carolina font-bold">Break</span>
+                  <span className="block text-sm font-extrabold whitespace-nowrap leading-tight pt-0.5">
+                    {current.breakAmount}
+                  </span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={generateNext}
-                className="flex flex-col items-center justify-center gap-0.5 rounded-xl bg-carolina px-3 py-2 text-[11px] font-extrabold text-white transition-transform hover:bg-[#3a8bc2] active:scale-95"
+                className="flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-carolina px-2.5 py-2 text-[10px] font-extrabold text-white whitespace-nowrap transition-transform hover:bg-[#3a8bc2] active:scale-95"
               >
                 <Dices className="size-4" />
                 Generate Putt
