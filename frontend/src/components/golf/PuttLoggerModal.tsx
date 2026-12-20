@@ -57,6 +57,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   onClose,
 }) => {
   const [made, setMade] = useState<boolean>(initialMade);
+  const [editedDistanceFt, setEditedDistanceFt] = useState<number>(distanceFt || 10);
   const [slope, setSlope] = useState<PuttSlope>('flat');
   const [breakDirection, setBreakDirection] = useState<BreakDirection>('straight');
   const [breakAmount, setBreakAmount] = useState<BreakAmount>('none');
@@ -65,8 +66,9 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   const [readError, setReadError] = useState<ReadError>('none');
   const [executionErrors, setExecutionErrors] = useState<ExecutionError[]>([]);
 
-  useEffect(() => {
+    useEffect(() => {
     setMade(initialMade);
+    setEditedDistanceFt(distanceFt || 10);
   }, [initialMade, isOpen, distanceFt]);
 
   if (!isOpen) return null;
@@ -77,14 +79,14 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
     );
   };
 
-  const handleSave = () => {
-    const strokesGained = calculatePuttStrokesGained(distanceFt, made, made ? 0 : leaveDistanceFt);
+   const handleSave = () => {
+    const strokesGained = calculatePuttStrokesGained(editedDistanceFt, made, made ? 0 : leaveDistanceFt);
     const log: DetailedPuttLog = {
       id: crypto.randomUUID(),
       drillId,
       drillName,
       timestamp: new Date().toISOString(),
-      distanceFt,
+      distanceFt: editedDistanceFt,
       made,
       slope,
       breakDirection,
@@ -99,24 +101,29 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-700 p-5 text-white shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="border-b border-slate-800 pb-3 mb-4">
+               <div className="border-b border-slate-800 pb-3 mb-4">
           <h3 className="text-lg font-bold">Log Putt Details</h3>
-          <p className="text-xs text-slate-400">{distanceFt} ft • {drillName}</p>
+          <p className="text-xs text-slate-400">{editedDistanceFt} ft • {drillName}</p>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Result</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setMade(true)} className={`py-2.5 rounded-lg text-sm font-bold border ${made ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
-                Made
-              </button>
-              <button type="button" onClick={() => setMade(false)} className={`py-2.5 rounded-lg text-sm font-bold border ${!made ? 'bg-rose-600 border-rose-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
-                Missed
-              </button>
-            </div>
+            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
+              Putt Distance (ft)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={editedDistanceFt}
+              onChange={(e) => setEditedDistanceFt(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
+              className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm font-bold text-white"
+            />
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Result</label>
+            <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Slope</label>
             <div className="grid grid-cols-3 gap-2">
