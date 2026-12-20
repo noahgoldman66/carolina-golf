@@ -37,7 +37,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
 
   const stats = useMemo(() => {
     const total = filteredLogs.length;
-       if (total === 0) {
+    if (total === 0) {
       return {
         total: 0,
         missCount: 0,
@@ -96,8 +96,8 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
       topReadErrors,
       topExecErrors,
     };
-
-    return (
+  }, [filteredLogs]);
+  return (
     <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 text-white space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-bold">Putting Tendencies & Strokes Gained</h3>
@@ -196,7 +196,8 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({ 
           <div className="text-lg font-bold text-sky-400">{stats.avgLeave} ft</div>
         </div>
       </div>
-            {stats.missCount > 0 && (
+
+      {stats.missCount > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-800 pt-3">
           <div className="rounded-lg bg-slate-800/60 p-3 border border-slate-700/70">
             <div className="text-[11px] uppercase font-semibold text-amber-400 mb-2">
