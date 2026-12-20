@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   addDays, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachWeekOfInterval, format, parseISO,
@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils";
 import { formatScore, goalText, prettyDate, shortDate, vsText } from "@/lib/golf";
 import { CATEGORIES, type AttemptView, type Drill, type TodayOut } from "@/lib/types";
 import { BeatPill, DirectionBadge, PbBadge } from "./Badges";
+import { PuttingStatsTendencies } from "./PuttingStatsTendencies";
+import { type DetailedPuttLog } from "@/lib/golf";
+
 
 // ---------------- Date range filter ----------------
 export type Preset = "week" | "month" | "6m" | "year" | "all" | "custom";
@@ -196,6 +199,13 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   }));
   const beat = rows.filter((r) => r.beat).length;
   const days = new Set(rows.map((r) => r.date)).size;
+    const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("carolina_golf_putt_logs");
+      if (saved) setPuttLogs(JSON.parse(saved));
+    } catch {}
+  }, []);
 
   return (
     <div className="space-y-4" data-testid="stats-overview">
@@ -268,6 +278,7 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
           </div>
         </>
       )}
+      <PuttingStatsTendencies logs={puttLogs} />
     </div>
   );
 }
