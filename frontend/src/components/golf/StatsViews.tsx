@@ -15,12 +15,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatScore, goalText, prettyDate, shortDate, vsText } from "@/lib/golf";
+import { formatScore, goalText, prettyDate, shortDate, vsText, type DetailedPuttLog } from "@/lib/golf";
 import { CATEGORIES, type AttemptView, type Drill, type TodayOut } from "@/lib/types";
 import { BeatPill, DirectionBadge, PbBadge } from "./Badges";
 import { PuttingStatsTendencies } from "./PuttingStatsTendencies";
-import { type DetailedPuttLog } from "@/lib/golf";
-
 
 // ---------------- Date range filter ----------------
 export type Preset = "week" | "month" | "6m" | "year" | "all" | "custom";
@@ -166,7 +164,6 @@ function bestOf(rows: AttemptView[]): AttemptView | null {
 const avg = (rows: AttemptView[]) => (rows.length ? rows.reduce((s, r) => s + r.score, 0) / rows.length : 0);
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
-
 // ---------------- Overview (graphs) ----------------
 export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const [range, setRange] = useDateRange();
@@ -199,21 +196,52 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   }));
   const beat = rows.filter((r) => r.beat).length;
   const days = new Set(rows.map((r) => r.date)).size;
-     const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+
+  const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
+  const [teamPuttLogs, setTeamPuttLogs] = useState<DetailedPuttLog[]>([]);
   const activePlayerId = rows[0]?.player_id;
 
   useEffect(() => {
     let cancelled = false;
+    const mapRow = (row: Record<string, unknown>): DetailedPuttLog => ({
+      id: String(row.id),
+      userId: row.player_id ? String(row.player_id) : undefined,
+      userName: row.player_name ? String(row.player_name) : "Player",
+      drillId: String(row.drill_id),
+      drillName: String(row.drill_name),
+      timestamp: String(row.created_at),
+      distanceFt: Number(row.distance_ft),
+      made: Boolean(row.made),
+      slope: row.slope as DetailedPuttLog["slope"],
+      breakDirection: row.break_direction as DetailedPuttLog["breakDirection"],
+      breakAmount: row.break_amount as DetailedPuttLog["breakAmount"],
+      missLocation: (row.miss_zone as DetailedPuttLog["missLocation"]) ?? undefined,
+      missZone: (row.miss_zone as DetailedPuttLog["missZone"]) ?? undefined,
+      leaveDistanceFt:
+        row.leave_distance_ft !== null && row.leave_distance_ft !== undefined
+          ? Number(row.leave_distance_ft)
+          : undefined,
+      readError: (row.read_error as DetailedPuttLog["readError"]) ?? undefined,
+      executionErrors: Array.isArray(row.execution_errors)
+        ? (row.execution_errors as DetailedPuttLog["executionErrors"])
+        : [],
+      strokesGained: Number(row.strokes_gained),
+    });
+
     async function loadPutts() {
       try {
         const saved = localStorage.getItem("carolina_golf_putt_logs");
-        if (saved && !cancelled) setPuttLogs(JSON.parse(saved));
+        if (saved && !cancelled) {
+          const parsed: DetailedPuttLog[] = JSON.parse(saved);
+          setPuttLogs(activePlayerId ? parsed.filter((l) => !l.userId || l.userId === activePlayerId) : parsed);
+          setTeamPuttLogs(parsed);
+        }
       } catch {}
 
-      if (!activePlayerId || !import.meta.env.VITE_SUPABASE_URL) return;
+      if (!import.meta.env.VITE_SUPABASE_URL) return;
       try {
         const res = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs?player_id=eq.${activePlayerId}&order=created_at.desc`,
+          `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs?order=created_at.desc&limit=2000`,
           {
             headers: {
               apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
@@ -224,23 +252,13 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled && Array.isArray(data)) {
-          const mapped: DetailedPuttLog[] = data.map((row: Record<string, unknown>) => ({
-            id: String(row.id),
-            drillId: String(row.drill_id),
-            drillName: String(row.drill_name),
-            timestamp: String(row.created_at),
-            distanceFt: Number(row.distance_ft),
-            made: Boolean(row.made),
-            slope: row.slope as DetailedPuttLog["slope"],
-            breakDirection: row.break_direction as DetailedPuttLog["breakDirection"],
-            breakAmount: row.break_amount as DetailedPuttLog["breakAmount"],
-            missZone: (row.miss_zone as DetailedPuttLog["missZone"]) ?? undefined,
-            leaveDistanceFt: row.leave_distance_ft !== null && row.leave_distance_ft !== undefined ? Number(row.leave_distance_ft) : undefined,
-            readError: (row.read_error as DetailedPuttLog["readError"]) ?? undefined,
-            executionErrors: Array.isArray(row.execution_errors) ? (row.execution_errors as DetailedPuttLog["executionErrors"]) : [],
-            strokesGained: Number(row.strokes_gained),
-          }));
-          setPuttLogs(mapped);
+          const allMapped = data.map(mapRow);
+          setTeamPuttLogs(allMapped);
+          if (activePlayerId) {
+            setPuttLogs(allMapped.filter((l) => l.userId === activePlayerId));
+          } else {
+            setPuttLogs(allMapped);
+          }
         }
       } catch {}
     }
@@ -319,11 +337,10 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
           </div>
         </>
       )}
-      <PuttingStatsTendencies logs={puttLogs} />
+      <PuttingStatsTendencies logs={puttLogs} teamLogs={teamPuttLogs} />
     </div>
   );
 }
-
 // ---------------- By drill (progression graph + table) ----------------
 export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, deleting }: {
   attempts: AttemptView[]; drills: Drill[]; drillId: string; setDrillId: (id: string) => void;
@@ -434,7 +451,6 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
     </div>
   );
 }
-
 // ---------------- Drill summary (table) ----------------
 type SumKey = "tries" | "beat" | "latest";
 export function SummaryView({ attempts, onOpenDrill }: { attempts: AttemptView[]; onOpenDrill: (id: string) => void }) {
