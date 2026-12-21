@@ -55,7 +55,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   const [readError, setReadError] = useState<ReadError>('Good Read');
   const [executionErrors, setExecutionErrors] = useState<ExecutionError[]>([]);
 
-  useEffect(() => {
+   useEffect(() => {
     if (isOpen) {
       setMade(initialMade);
       setDistanceInput(distanceFt ? String(distanceFt) : '');
