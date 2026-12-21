@@ -95,7 +95,21 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const isTimedDrill = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes("hurricane"));
   const [detailedLogging, setDetailedLogging] = useState<boolean>(!isTimedDrill);
   const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
-  const [pendingPutt, setPendingPutt] = useState<{ distanceFt: number; made: boolean } | null>(null);
+  const [pendingPutt, setPendingPutt] = useState<{
+    distanceFt: number;
+    made: boolean;
+    slope?: "Uphill" | "Downhill" | "Flat";
+    breakAmount?: "Straight" | "1%" | "2%" | "3%";
+    fromRandomSG?: boolean;
+  } | null>(null);
+  const [randomSgCompletion, setRandomSgCompletion] = useState<{
+    seq: number;
+    distanceFt: number;
+    made: boolean;
+    leaveFt: number;
+    slope: "Uphill" | "Downhill" | "Flat";
+    breakAmount: "Straight" | "1%" | "2%" | "3%";
+  } | null>(null);
 
   useEffect(() => {
     const timed = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes("hurricane"));
@@ -106,7 +120,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const playerId = usingSaved ? me.id : picked?.id ?? "";
   const playerName = usingSaved ? me.name : picked?.name ?? "Player";
   const effectivePin = usingSaved ? me.pin : pin;
-  const persistPuttLog = async (log: DetailedPuttLog) => {
+
+    const persistPuttLog = async (log: DetailedPuttLog) => {
     const enrichedLog: DetailedPuttLog = {
       ...log,
       userId: playerId || log.userId,
@@ -183,7 +198,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
   const isRaceTo50 = drill.tool === "race_to_50" || drill.name.toLowerCase().includes("race to 50");
   const isWedgeWindows = drill.tool === "wedge_windows" || drill.name.toLowerCase().includes("wedge windows");
-    const randomSgRange = (() => {
+  const randomSgRange = (() => {
     const key = `${drill.tool ?? ""} ${drill.name}`.toLowerCase();
     if (key.includes("random_sg_3_10") || (key.includes("random sg") && key.includes("3-10"))) return [3, 10] as const;
     if (key.includes("random_sg_7_13") || (key.includes("random sg") && key.includes("7-13"))) return [7, 13] as const;
@@ -205,7 +220,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     });
   }, []);
 
-  const submit = useMutation({
+    const submit = useMutation({
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
       if (!usingSaved && remember && picked) setDevicePlayer({ id: picked.id, name: picked.name, team: picked.team, pin });
@@ -261,6 +276,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     }
     submit.mutate({ player_id: playerId, pin: effectivePin, drill_id: drill.id, score: value, notes });
   };
+
   const recordElapsed = (secs: number) => {
     setMm(String(Math.floor(secs / 60)));
     setSs(String(secs % 60).padStart(2, "0"));
@@ -276,6 +292,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     setNotes("");
     setTrackerShots(0);
     setPuttLogs([]);
+    setRandomSgCompletion(null);
   };
 
   const madeCount = puttLogs.filter((l) => l.made).length;
@@ -328,7 +345,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             type="button"
             data-testid="run-it-back-button"
             onClick={handleRunItBack}
-            className="flex h-13 w-full items-center justify-center gap-2 rounded-xl border-2 border-navy bg-navy text-base font-extrabold text-white shadow-sm transition-transform duration-100 hover:bg-[#1c3a69] active:scale-[0.98]"
+            className="flex h-13 w-full items-center justify-center gap-2 rounded-xl border-2 border-navy bg-navy text-base font-extrabold text-white shadow-sm transition-transform duration-100 hover:bg-[#1c3a69] active:scale-95"
           >
             🔁 Run It Back (Log Another Set)
           </button>
@@ -337,7 +354,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     );
   }
 
-  return (
+    return (
     <div className="min-w-0">
       <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
         <DialogHeader className="text-left">
@@ -423,6 +440,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </div>
           </div>
         )}
+
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
@@ -473,10 +491,21 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
           {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
           {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
-                    {randomSgRange && (
+          {randomSgRange && (
             <RandomSGPuttTracker
               minFt={randomSgRange[0]}
               maxFt={randomSgRange[1]}
+              detailedLogging={detailedLogging}
+              externalCompletion={randomSgCompletion}
+              onRequestDetailedPutt={(prompt, made) =>
+                setPendingPutt({
+                  distanceFt: prompt.distanceFt,
+                  made,
+                  slope: prompt.slope,
+                  breakAmount: prompt.breakAmount,
+                  fromRandomSG: true,
+                })
+              }
               onTotal={onTrackerTotal}
               onLogPutt={(prompt, made, leaveFt) => {
                 const sg = calculatePuttStrokesGained(prompt.distanceFt, made, leaveFt ?? 0);
@@ -498,7 +527,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
               }}
             />
           )}
-          {drill.scoring_type === "numeric" && (
+
+                    {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
                 {drill.tool ? "Total (auto-filled, or enter directly)" : `Score${drill.unit ? ` (${drill.unit})` : ""}`}
@@ -566,7 +596,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           data-testid="submit-score-button"
           onClick={handleSubmit}
           disabled={submit.isPending}
-          className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white transition-transform duration-100 hover:bg-[#3a8bc2] active:scale-[0.98]"
+          className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white transition-transform duration-100 hover:bg-[#3a8bc2] active:scale-95"
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
@@ -578,7 +608,21 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             drillName={drill.name}
             distanceFt={pendingPutt.distanceFt}
             initialMade={pendingPutt.made}
-            onSave={(log) => persistPuttLog(log)}
+            initialSlope={pendingPutt.slope}
+            initialBreakAmount={pendingPutt.breakAmount}
+            onSave={(log) => {
+              persistPuttLog(log);
+              if (pendingPutt.fromRandomSG) {
+                setRandomSgCompletion((prev) => ({
+                  seq: (prev?.seq ?? 0) + 1,
+                  distanceFt: log.distanceFt,
+                  made: log.made,
+                  leaveFt: log.leaveDistanceFt ?? 0,
+                  slope: log.slope,
+                  breakAmount: log.breakAmount,
+                }));
+              }
+            }}
             onClose={() => setPendingPutt(null)}
           />
         )}
