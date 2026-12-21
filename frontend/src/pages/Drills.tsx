@@ -34,11 +34,12 @@ export default function Drills() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState<Drill | null>(null);
   const [shuffle, setShuffle] = useState<string | null>(null);
-   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
     typeof window !== "undefined" && window.innerWidth < 640
       ? { Putting: true, "Full Swing": true, "Short Game": true }
       : ({} as Record<string, boolean>),
   );
+
   const me = useDevicePlayer();
   const orderKey = `carolina-golf:drill-order:${me?.id ?? "guest"}`;
   const [customOrder, setCustomOrder] = useState<string[]>(() => {
@@ -59,15 +60,6 @@ export default function Drills() {
       setCustomOrder([]);
     }
   }, [orderKey]);
-
-  const saveOrder = (ids: string[]) => {
-    setCustomOrder(ids);
-    try {
-      localStorage.setItem(orderKey, JSON.stringify(ids));
-    } catch {
-      // ignore storage quota errors
-    }
-  };
 
   const resetOrder = () => {
     setCustomOrder([]);
@@ -92,13 +84,14 @@ export default function Drills() {
   }, [rawDrills, customOrder]);
 
   const kings = useDrillKings(drills);
-
-  // Press-and-hold drag-and-drop state
+  // Press-and-hold & grip-handle drag-and-drop state
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const draggingIdRef = useRef<string | null>(null);
+  const overIdRef = useRef<string | null>(null);
 
   const clearHoldTimer = () => {
     if (holdTimerRef.current !== null) {
@@ -107,64 +100,104 @@ export default function Drills() {
     }
   };
 
-  const reorderDrills = (fromId: string, toId: string) => {
-    if (fromId === toId) return;
-    const currentIds = drills.map((d) => d.id);
-    const fromIdx = currentIds.indexOf(fromId);
-    const toIdx = currentIds.indexOf(toId);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const next = [...currentIds];
-    const [moved] = next.splice(fromIdx, 1);
-    next.splice(toIdx, 0, moved);
-    saveOrder(next);
+  const startDrag = (drillId: string) => {
+    didDragRef.current = true;
+    draggingIdRef.current = drillId;
+    overIdRef.current = drillId;
+    setDraggingId(drillId);
+    setOverId(drillId);
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(25);
+    }
   };
 
-  const handlePointerDown = (e: React.PointerEvent, drillId: string) => {
+  const reorderDrills = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    setCustomOrder((prev) => {
+      const currentIds = drills.map((d) => d.id);
+      const fromIdx = currentIds.indexOf(fromId);
+      const toIdx = currentIds.indexOf(toId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...currentIds];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      try {
+        localStorage.setItem(orderKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!draggingId) return;
+
+    const onWindowPointerMove = (e: PointerEvent) => {
+      e.preventDefault();
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const card = el?.closest("[data-drill-id]") as HTMLElement | null;
+      const targetId = card?.getAttribute("data-drill-id");
+      if (targetId && targetId !== overIdRef.current && draggingIdRef.current) {
+        overIdRef.current = targetId;
+        setOverId(targetId);
+        reorderDrills(draggingIdRef.current, targetId);
+      }
+    };
+
+    const onWindowTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+
+    const onWindowPointerUp = () => {
+      clearHoldTimer();
+      startPosRef.current = null;
+      draggingIdRef.current = null;
+      overIdRef.current = null;
+      setDraggingId(null);
+      setOverId(null);
+      window.setTimeout(() => {
+        didDragRef.current = false;
+      }, 80);
+    };
+
+    window.addEventListener("pointermove", onWindowPointerMove, { passive: false });
+    window.addEventListener("touchmove", onWindowTouchMove, { passive: false });
+    window.addEventListener("pointerup", onWindowPointerUp);
+    window.addEventListener("pointercancel", onWindowPointerUp);
+
+    return () => {
+      window.removeEventListener("pointermove", onWindowPointerMove);
+      window.removeEventListener("touchmove", onWindowTouchMove);
+      window.removeEventListener("pointerup", onWindowPointerUp);
+      window.removeEventListener("pointercancel", onWindowPointerUp);
+    };
+  }, [draggingId, drills]);
+
+  const handleCardPointerDown = (e: React.PointerEvent, drillId: string) => {
     if ((e.target as HTMLElement).closest("button")) return;
     startPosRef.current = { x: e.clientX, y: e.clientY };
     didDragRef.current = false;
     clearHoldTimer();
     holdTimerRef.current = window.setTimeout(() => {
-      didDragRef.current = true;
-      setDraggingId(drillId);
-      setOverId(drillId);
-      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-        navigator.vibrate(25);
-      }
+      startDrag(drillId);
     }, 250);
   };
 
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!draggingId) {
-      if (startPosRef.current) {
-        const dx = Math.abs(e.clientX - startPosRef.current.x);
-        const dy = Math.abs(e.clientY - startPosRef.current.y);
-        if (dx > 8 || dy > 8) {
-          clearHoldTimer();
-          startPosRef.current = null;
-        }
-      }
-      return;
-    }
-    e.preventDefault();
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const card = el?.closest("[data-drill-id]") as HTMLElement | null;
-    const targetId = card?.getAttribute("data-drill-id");
-    if (targetId && targetId !== overId) {
-      setOverId(targetId);
-      reorderDrills(draggingId, targetId);
+  const handleCardPointerMove = (e: React.PointerEvent) => {
+    if (draggingIdRef.current || !startPosRef.current) return;
+    const dx = Math.abs(e.clientX - startPosRef.current.x);
+    const dy = Math.abs(e.clientY - startPosRef.current.y);
+    if (dx > 8 || dy > 8) {
+      clearHoldTimer();
+      startPosRef.current = null;
     }
   };
 
-  const handlePointerEnd = () => {
-    clearHoldTimer();
-    startPosRef.current = null;
-    if (draggingId) {
-      setDraggingId(null);
-      setOverId(null);
-      window.setTimeout(() => {
-        didDragRef.current = false;
-      }, 60);
+  const handleCardPointerUp = () => {
+    if (!draggingIdRef.current) {
+      clearHoldTimer();
+      startPosRef.current = null;
     }
   };
 
@@ -211,10 +244,9 @@ export default function Drills() {
         tabIndex={0}
         data-drill-id={d.id}
         data-testid={`drill-card-${d.id}`}
-        onPointerDown={(e) => handlePointerDown(e, d.id)}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
+        onPointerDown={(e) => handleCardPointerDown(e, d.id)}
+        onPointerMove={handleCardPointerMove}
+        onPointerUp={handleCardPointerUp}
         onContextMenu={(e) => {
           if (draggingId || didDragRef.current) e.preventDefault();
         }}
@@ -227,16 +259,25 @@ export default function Drills() {
         className={cn(
           "animate-rise-in group flex cursor-pointer flex-col justify-between gap-1.5 rounded-xl border bg-white px-2.5 py-2 text-left select-none transition-[border-color,transform,box-shadow] duration-150",
           isDragging
-            ? "z-20 scale-[1.03] border-carolina shadow-lg ring-2 ring-carolina/40 touch-none"
+            ? "z-20 scale-[1.03] border-carolina bg-ice-2/30 shadow-lg ring-2 ring-carolina/40 touch-none"
             : isOver
               ? "border-dashed border-carolina bg-ice-2/40"
               : "border-slate-200/90 hover:border-carolina active:scale-[0.99]",
         )}
       >
-        {/* Row 1: Grip + Drill Title + Inline Goal/Timer + Star */}
+        {/* Row 1: Touch-Action Grip Handle + Drill Title + Inline Goal/Timer + Star */}
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1">
-            <GripVertical className="size-3.5 shrink-0 text-slate-300 group-hover:text-slate-400" />
+            <span
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                startDrag(d.id);
+              }}
+              className="-ml-1 flex shrink-0 cursor-grab items-center justify-center p-1 touch-none active:cursor-grabbing"
+              aria-label="Drag to reorder"
+            >
+              <GripVertical className="size-4 text-slate-400 group-hover:text-carolina" />
+            </span>
             <p className="truncate text-[14px] leading-tight font-extrabold text-navy group-hover:text-carolina transition-colors">
               {d.name}
             </p>
@@ -257,7 +298,7 @@ export default function Drills() {
         </div>
 
         {/* Row 2: King of the Hill Pill + Compact Log Button */}
-        <div className="flex items-center justify-between gap-2 pl-4">
+        <div className="flex items-center justify-between gap-2 pl-5">
           <div className="min-w-0 flex-1">
             <DrillKingBadge drill={d} king={kings[d.id]} compact />
           </div>
@@ -269,10 +310,10 @@ export default function Drills() {
     );
   };
   return (
-    <div onPointerMove={draggingId ? handlePointerMove : undefined} onPointerUp={draggingId ? handlePointerEnd : undefined}>
+    <div>
       <PageHeading
         title="Drill Library"
-        sub={me ? `Logging as ${me.name}` : "Tap a drill to log • Hold & drag to reorder"}
+        sub={me ? `Logging as ${me.name}` : "Tap a drill to log • Drag dots to reorder"}
       />
 
       {starred.length > 0 && filter !== "favorites" && (
