@@ -16,6 +16,8 @@ interface PuttLoggerModalProps {
   drillName: string;
   distanceFt: number;
   initialMade?: boolean;
+  initialSlope?: PuttSlope;
+  initialBreakAmount?: BreakAmount;
   onSave: (log: DetailedPuttLog) => void;
   onClose: () => void;
 }
@@ -36,14 +38,18 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   drillName,
   distanceFt,
   initialMade = true,
+  initialSlope = 'Flat',
+  initialBreakAmount = 'Straight',
   onSave,
   onClose,
 }) => {
   const [made, setMade] = useState<boolean>(initialMade);
   const [distanceInput, setDistanceInput] = useState<string>(String(distanceFt || 10));
-  const [slope, setSlope] = useState<PuttSlope>('Flat');
-  const [breakDirection, setBreakDirection] = useState<BreakDirection>('Straight');
-  const [breakAmount, setBreakAmount] = useState<BreakAmount>('Straight');
+  const [slope, setSlope] = useState<PuttSlope>(initialSlope);
+  const [breakDirection, setBreakDirection] = useState<BreakDirection>(
+    initialBreakAmount === 'Straight' ? 'Straight' : 'Left-to-Right'
+  );
+  const [breakAmount, setBreakAmount] = useState<BreakAmount>(initialBreakAmount);
   const [missZone, setMissZone] = useState<MissZone>('Short');
   const [leaveDistanceFt, setLeaveDistanceFt] = useState<number>(1.5);
   const [readError, setReadError] = useState<ReadError>('Good Read');
@@ -53,16 +59,14 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
     if (isOpen) {
       setMade(initialMade);
       setDistanceInput(distanceFt ? String(distanceFt) : '');
+      setSlope(initialSlope);
+      setBreakAmount(initialBreakAmount);
+      setBreakDirection(initialBreakAmount === 'Straight' ? 'Straight' : 'Left-to-Right');
       setExecutionErrors([]);
       setReadError('Good Read');
       setLeaveDistanceFt(1.5);
     }
-  }, [initialMade, isOpen, distanceFt]);
-
-  if (!isOpen) return null;
-
-  const parsedDistance = Math.max(1, Math.min(100, Number(distanceInput) || 1));
-  const sgPreview = calculatePuttStrokesGained(parsedDistance, made, made ? 0 : leaveDistanceFt);
+  }, [initialMade, isOpen, distanceFt, initialSlope, initialBreakAmount]);
 
   const toggleExecutionError = (err: ExecutionError) => {
     setExecutionErrors((prev) =>
