@@ -68,6 +68,11 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
     }
   }, [initialMade, isOpen, distanceFt, initialSlope, initialBreakAmount]);
 
+  if (!isOpen) return null;
+
+  const parsedDistance = Math.max(1, Math.min(100, Number(distanceInput) || 1));
+  const sgPreview = calculatePuttStrokesGained(parsedDistance, made, made ? 0 : leaveDistanceFt);
+
   const toggleExecutionError = (err: ExecutionError) => {
     setExecutionErrors((prev) =>
       prev.includes(err) ? prev.filter((item) => item !== err) : [...prev, err]
