@@ -46,14 +46,41 @@ export function useDrillKings(drills: Drill[]) {
 export function DrillKingBadge({
   drill,
   king,
+  compact = false,
 }: {
   drill: Drill;
   king?: { name: string; score: number };
+  compact?: boolean;
 }) {
-  if (!king) return null;
+  if (!king) {
+    if (!compact) return null;
+    return (
+      <div
+        data-testid={`drill-king-${drill.id}`}
+        className="inline-flex h-7 max-w-full items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50 px-2 text-[11px] font-semibold text-slate-400"
+      >
+        <Crown className="size-3 shrink-0 text-slate-300" />
+        <span className="truncate">Open Throne</span>
+      </div>
+    );
+  }
 
   const formatted =
     drill.scoring_type === "pass_fail" ? "Passed" : formatScore(king.score, drill);
+
+  if (compact) {
+    return (
+      <div
+        title={`King of the Hill: ${king.name} (${formatted})`}
+        data-testid={`drill-king-${drill.id}`}
+        className="inline-flex h-7 max-w-full items-center gap-1 rounded-lg border border-[#F2B705]/60 bg-[#FFF8E1] px-2 text-[11px] font-bold text-navy"
+      >
+        <Crown className="size-3 shrink-0 fill-[#F2B705] text-[#9A6B00]" />
+        <span className="truncate font-extrabold">{king.name}</span>
+        <span className="tnum shrink-0 font-bold text-[#9A6B00]">• {formatted}</span>
+      </div>
+    );
+  }
 
   return (
     <div
