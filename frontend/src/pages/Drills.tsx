@@ -35,7 +35,7 @@ export default function Drills() {
   const [active, setActive] = useState<Drill | null>(null);
   const [shuffle, setShuffle] = useState<string | null>(null);
   const me = useDevicePlayer();
-    const kings = useDrillKings(drills);
+  const kings = useDrillKings(drills);
 
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -70,14 +70,19 @@ export default function Drills() {
       <PageHeading title="Drill Library" sub={me ? `Logging as ${me.name} — tap a drill to enter a score` : "Tap any drill to log a score"} />
 
       {starred.length > 0 && (
-        <section className="mb-5" data-testid="starred-strip">
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-navy uppercase">
-            <Star className="size-4 fill-[#F2B705] text-[#F2B705]" /> My Starred Drills
+        <section className="mb-3" data-testid="starred-strip">
+          <p className="mb-1.5 flex items-center gap-1 text-[11px] font-extrabold tracking-wider text-navy uppercase">
+            <Star className="size-3.5 fill-[#F2B705] text-[#F2B705]" /> Starred
           </p>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
             {starred.map((d) => (
-              <button key={d.id} type="button" data-testid={`starred-drill-${d.id}`} onClick={() => setActive(d)}
-                className="h-11 shrink-0 rounded-xl border-2 border-[#F2B705] bg-white px-3 text-sm font-bold text-navy transition-transform duration-100 active:scale-95">
+              <button
+                key={d.id}
+                type="button"
+                data-testid={`starred-drill-${d.id}`}
+                onClick={() => setActive(d)}
+                className="h-9 shrink-0 rounded-lg border-2 border-[#F2B705] bg-white px-2.5 text-xs font-bold text-navy transition-transform duration-100 active:scale-95"
+              >
                 {d.name}
               </button>
             ))}
@@ -85,22 +90,41 @@ export default function Drills() {
         </section>
       )}
 
-      <div className="mb-3 flex gap-2">
+      {/* Compact Search + Surprise Row */}
+      <div className="mb-2.5 flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-ink" />
-          <Input data-testid="drill-search-input" placeholder="Search drills…" value={q} onChange={(e) => setQ(e.target.value)} className="h-12 bg-white pl-9 text-base" />
+          <Input
+            data-testid="drill-search-input"
+            placeholder="Search drills…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="h-10 bg-white pl-9 text-sm"
+          />
         </div>
-        <button type="button" data-testid="surprise-me-button" onClick={surprise}
-          className="h-12 shrink-0 rounded-xl bg-navy px-4 text-sm font-extrabold text-white transition-transform duration-100 active:scale-95">
+        <button
+          type="button"
+          data-testid="surprise-me-button"
+          onClick={surprise}
+          className="h-10 shrink-0 rounded-xl bg-navy px-3.5 text-xs font-extrabold text-white transition-transform duration-100 active:scale-95"
+        >
           Surprise Me 🎲
         </button>
       </div>
 
-      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1" data-testid="category-filter">
+      {/* Compact Category Filter Pills */}
+      <div className="-mx-4 mb-3.5 flex gap-1.5 overflow-x-auto px-4 pb-1" data-testid="category-filter">
         {FILTERS.map(([f, label]) => (
-          <button key={f} type="button" data-testid={`category-filter-${slug(f)}`} onClick={() => setFilter(f)}
-            className={cn("h-11 shrink-0 rounded-full px-4 text-sm font-bold transition-colors duration-150",
-              filter === f ? "bg-carolina text-white" : "border bg-white text-navy hover:bg-ice-2")}>
+          <button
+            key={f}
+            type="button"
+            data-testid={`category-filter-${slug(f)}`}
+            onClick={() => setFilter(f)}
+            className={cn(
+              "h-9 shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors duration-150",
+              filter === f ? "bg-carolina text-white" : "border bg-white text-navy hover:bg-ice-2",
+            )}
+          >
             {label}
           </button>
         ))}
@@ -114,35 +138,62 @@ export default function Drills() {
         </p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2" data-testid="drill-grid">
+      {/* High-Density Sleek Drill Grid */}
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="drill-grid">
         {visible.map((d, i) => (
-          <div key={d.id} role="button" tabIndex={0} data-testid={`drill-card-${d.id}`} onClick={() => setActive(d)}
+          <div
+            key={d.id}
+            role="button"
+            tabIndex={0}
+            data-testid={`drill-card-${d.id}`}
+            onClick={() => setActive(d)}
             onKeyDown={(e) => e.key === "Enter" && setActive(d)}
-            style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
-            className="animate-rise-in group flex cursor-pointer flex-col gap-3 rounded-xl border bg-white p-4 text-left transition-[border-color,transform] duration-150 hover:border-carolina active:scale-[0.99]">
+            style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
+            className="animate-rise-in group flex cursor-pointer flex-col justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-3 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-150 hover:border-carolina hover:shadow-sm active:scale-[0.99]"
+          >
+            {/* Top Row: Category + Title + Star */}
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold tracking-wider text-carolina uppercase">{d.category}</p>
-                <p className="text-lg leading-snug font-extrabold text-navy">{d.name}</p>
-                <p className="text-xs font-medium text-slate-ink">{SCORING_TYPES[d.scoring_type]}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-extrabold tracking-wider text-carolina uppercase">
+                    {d.category}
+                  </span>
+                  <span className="text-[10px] text-slate-300">•</span>
+                  <span className="truncate text-[11px] font-medium text-slate-ink">
+                    {SCORING_TYPES[d.scoring_type]}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[15px] leading-snug font-extrabold text-navy group-hover:text-carolina transition-colors">
+                  {d.name}
+                </p>
               </div>
-              <StarButton drillId={d.id} />
+              <div className="-mt-1 -mr-1 shrink-0">
+                <StarButton drillId={d.id} />
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+
+            {/* Middle Row: Direction, Goal & Timer Badges */}
+            <div className="flex flex-wrap items-center gap-1.5">
               <DirectionBadge direction={d.direction} />
-              <span className="tnum inline-flex items-center gap-1 rounded-full bg-ice-2 px-2.5 py-1 text-xs font-bold text-navy">
-                <Target className="size-3.5" /> Goal {goalText(d)}
+              <span className="tnum inline-flex items-center gap-1 rounded-full bg-ice-2 px-2 py-0.5 text-[11px] font-bold text-navy">
+                <Target className="size-3" /> {goalText(d)}
               </span>
               {d.timer_minutes ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8E1] px-2.5 py-1 text-xs font-bold text-navy">
-                  <Timer className="size-3.5" /> {d.timer_minutes}:00
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8E1] px-2 py-0.5 text-[11px] font-bold text-navy">
+                  <Timer className="size-3" /> {d.timer_minutes}:00
                 </span>
               ) : null}
             </div>
-                       <DrillKingBadge drill={d} king={kings[d.id]} />
-            <span className="flex h-11 items-center justify-between rounded-lg bg-carolina px-4 text-sm font-extrabold text-white transition-colors duration-150 group-hover:bg-[#3a8bc2]">
-              Log Score <ChevronRight className="size-5 transition-transform duration-150 group-hover:translate-x-0.5" />
-            </span>
+
+            {/* Bottom Row: King of the Hill + Sleek Inline Log Action */}
+            <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+              <div className="min-w-0 flex-1">
+                <DrillKingBadge drill={d} king={kings[d.id]} />
+              </div>
+              <span className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-lg bg-carolina px-2.5 text-xs font-extrabold text-white transition-colors duration-150 group-hover:bg-[#3a8bc2]">
+                Log <ChevronRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </span>
+            </div>
           </div>
         ))}
       </div>
