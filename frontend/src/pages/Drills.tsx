@@ -34,7 +34,10 @@ export default function Drills() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState<Drill | null>(null);
   const [shuffle, setShuffle] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
+    return isMobile ? { Putting: true, "Full Swing": true, "Short Game": true } : {};
+  });
   const me = useDevicePlayer();
   const kings = useDrillKings(drills);
 
