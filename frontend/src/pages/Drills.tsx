@@ -188,7 +188,7 @@ export default function Drills() {
             {/* Bottom Row: King of the Hill + Sleek Inline Log Action */}
             <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
               <div className="min-w-0 flex-1">
-                <DrillKingBadge drill={d} king={kings[d.id]} />
+               <DrillKingBadge drill={d} king={kings[d.id]} compact />
               </div>
               <span className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-lg bg-carolina px-2.5 text-xs font-extrabold text-white transition-colors duration-150 group-hover:bg-[#3a8bc2]">
                 Log <ChevronRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
