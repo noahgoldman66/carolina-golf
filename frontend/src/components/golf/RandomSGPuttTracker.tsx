@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Dices, RotateCcw } from "lucide-react";
 import {
   calculatePuttStrokesGained,
@@ -16,6 +16,16 @@ export interface GeneratedPuttPrompt {
 interface RandomSGPuttTrackerProps {
   minFt: number;
   maxFt: number;
+  detailedLogging?: boolean;
+  externalCompletion?: {
+    seq: number;
+    distanceFt: number;
+    made: boolean;
+    leaveFt: number;
+    slope: PuttSlope;
+    breakAmount: PuttBreakAmount;
+  } | null;
+  onRequestDetailedPutt?: (prompt: GeneratedPuttPrompt, made: boolean) => void;
   onTotal: (totalSg: number, shots: number) => void;
   onLogPutt?: (prompt: GeneratedPuttPrompt, made: boolean, leaveFt?: number) => void;
 }
@@ -32,16 +42,15 @@ function rollPutt(minFt: number, maxFt: number): GeneratedPuttPrompt {
   const distanceFt = Math.floor(Math.random() * (maxFt - minFt + 1)) + minFt;
   const slope = SLOPES[Math.floor(Math.random() * SLOPES.length)];
   const breakAmount = BREAK_AMOUNTS[Math.floor(Math.random() * BREAK_AMOUNTS.length)];
-  return {
-    distanceFt,
-    slope,
-    breakAmount,
-  };
+  return { distanceFt, slope, breakAmount };
 }
 
 export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
   minFt,
   maxFt,
+  detailedLogging = true,
+  externalCompletion,
+  onRequestDetailedPutt,
   onTotal,
   onLogPutt,
 }) => {
@@ -50,10 +59,48 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
   const [history, setHistory] = useState<{ prompt: GeneratedPuttPrompt; made: boolean; sg: number }[]>([]);
   const [pickingLeave, setPickingLeave] = useState<boolean>(false);
   const [leaveFt, setLeaveFt] = useState<number>(2);
+  const [lastHandledSeq, setLastHandledSeq] = useState<number>(0);
 
   const totalSg = Number(history.reduce((sum, item) => sum + item.sg, 0).toFixed(2));
   const madeCount = history.filter((h) => h.made).length;
   const isComplete = history.length >= holes;
+
+  const advanceWithResult = (
+    prompt: GeneratedPuttPrompt,
+    made: boolean,
+    leave: number,
+    skipOnLogPutt = false
+  ) => {
+    if (history.length >= holes) return;
+    const sg = calculatePuttStrokesGained(prompt.distanceFt, made, made ? 0 : leave);
+    const updated = [...history, { prompt, made, sg }];
+    const nextTotal = Number(updated.reduce((sum, item) => sum + item.sg, 0).toFixed(2));
+    setHistory(updated);
+    onTotal(nextTotal, updated.length);
+    if (!skipOnLogPutt) {
+      onLogPutt?.(prompt, made, made ? 0 : leave);
+    }
+    setPickingLeave(false);
+    setLeaveFt(2);
+    if (updated.length < holes) {
+      setCurrent(rollPutt(minFt, maxFt));
+    }
+  };
+
+  useEffect(() => {
+    if (!externalCompletion || externalCompletion.seq === lastHandledSeq) return;
+    setLastHandledSeq(externalCompletion.seq);
+    advanceWithResult(
+      {
+        distanceFt: externalCompletion.distanceFt,
+        slope: externalCompletion.slope,
+        breakAmount: externalCompletion.breakAmount,
+      },
+      externalCompletion.made,
+      externalCompletion.leaveFt,
+      true
+    );
+  }, [externalCompletion, lastHandledSeq]);
 
   const generateNext = () => {
     setPickingLeave(false);
@@ -65,18 +112,21 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
     setHoles(targetHoles);
   };
 
-  const recordOutcome = (made: boolean, leave = 0) => {
+  const handleMadeClick = () => {
     if (isComplete) return;
-    const sg = calculatePuttStrokesGained(current.distanceFt, made, made ? 0 : leave);
-    const updated = [...history, { prompt: current, made, sg }];
-    const nextTotal = Number(updated.reduce((sum, item) => sum + item.sg, 0).toFixed(2));
-    setHistory(updated);
-    onTotal(nextTotal, updated.length);
-    onLogPutt?.(current, made, made ? 0 : leave);
-    setPickingLeave(false);
-    setLeaveFt(2);
-    if (updated.length < holes) {
-      setCurrent(rollPutt(minFt, maxFt));
+    if (detailedLogging && onRequestDetailedPutt) {
+      onRequestDetailedPutt(current, true);
+    } else {
+      advanceWithResult(current, true, 0);
+    }
+  };
+
+  const handleMissedClick = () => {
+    if (isComplete) return;
+    if (detailedLogging && onRequestDetailedPutt) {
+      onRequestDetailedPutt(current, false);
+    } else {
+      setPickingLeave(true);
     }
   };
 
@@ -88,7 +138,6 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
   };
   return (
     <div className="rounded-2xl border-2 border-carolina bg-[#EBF4FA] p-3.5 space-y-3">
-      {/* Header + 9/18 Hole Toggle + Live SG */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1e5f8e]">
@@ -175,7 +224,6 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
         </div>
       ) : (
         <>
-          {/* Generated Putt Callout Card */}
           <div className="rounded-xl bg-navy p-2.5 text-white shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-0 text-center">
@@ -210,19 +258,18 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
             </div>
           </div>
 
-          {/* Action Buttons: Made / Missed */}
           {!pickingLeave ? (
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => recordOutcome(true)}
+                onClick={handleMadeClick}
                 className="h-11 rounded-xl bg-emerald-600 text-sm font-extrabold text-white shadow-xs transition-transform hover:bg-emerald-500 active:scale-[0.98]"
               >
                 ✓ Made {current.distanceFt} ft
               </button>
               <button
                 type="button"
-                onClick={() => setPickingLeave(true)}
+                onClick={handleMissedClick}
                 className="h-11 rounded-xl bg-rose-600 text-sm font-extrabold text-white shadow-xs transition-transform hover:bg-rose-500 active:scale-[0.98]"
               >
                 ✕ Missed {current.distanceFt} ft
@@ -253,7 +300,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => recordOutcome(false, leaveFt)}
+                  onClick={() => advanceWithResult(current, false, leaveFt)}
                   className="flex-1 rounded-lg bg-rose-600 py-1.5 text-xs font-extrabold text-white"
                 >
                   Confirm Miss
