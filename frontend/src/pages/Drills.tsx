@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Search, Star, Target, Timer } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, RotateCcw, Search, Star, Target, Timer } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -28,18 +28,145 @@ export function useDrills() {
 
 export default function Drills() {
   const { data, isLoading, isError } = useDrills();
-  const drills = useMemo(() => (isError ? [] : data ?? []), [data, isError]);
+  const rawDrills = useMemo(() => (isError ? [] : data ?? []), [data, isError]);
   const { ids: favIds } = useFavorites();
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [active, setActive] = useState<Drill | null>(null);
   const [shuffle, setShuffle] = useState<string | null>(null);
-    const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
     return isMobile ? { Putting: true, "Full Swing": true, "Short Game": true } : {};
   });
+
   const me = useDevicePlayer();
+  const orderKey = `carolina-golf:drill-order:${me?.id ?? "guest"}`;
+  const [customOrder, setCustomOrder] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(orderKey);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(orderKey);
+      setCustomOrder(saved ? (JSON.parse(saved) as string[]) : []);
+    } catch {
+      setCustomOrder([]);
+    }
+  }, [orderKey]);
+
+  const saveOrder = (ids: string[]) => {
+    setCustomOrder(ids);
+    try {
+      localStorage.setItem(orderKey, JSON.stringify(ids));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const resetOrder = () => {
+    setCustomOrder([]);
+    try {
+      localStorage.removeItem(orderKey);
+    } catch {
+      // ignore
+    }
+  };
+
+  const drills = useMemo(() => {
+    if (!customOrder.length) return rawDrills;
+    const rank = new Map(customOrder.map((id, idx) => [id, idx]));
+    return [...rawDrills].sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return 0;
+    });
+  }, [rawDrills, customOrder]);
+
   const kings = useDrillKings(drills);
+
+  // Press-and-hold drag-and-drop state
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const startPosRef = useRef<{ x: number; y: number } | null>(null);
+  const didDragRef = useRef(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  const reorderDrills = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const currentIds = drills.map((d) => d.id);
+    const fromIdx = currentIds.indexOf(fromId);
+    const toIdx = currentIds.indexOf(toId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...currentIds];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    saveOrder(next);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent, drillId: string) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    startPosRef.current = { x: e.clientX, y: e.clientY };
+    didDragRef.current = false;
+    clearHoldTimer();
+    holdTimerRef.current = window.setTimeout(() => {
+      didDragRef.current = true;
+      setDraggingId(drillId);
+      setOverId(drillId);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(25);
+      }
+    }, 250);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!draggingId) {
+      if (startPosRef.current) {
+        const dx = Math.abs(e.clientX - startPosRef.current.x);
+        const dy = Math.abs(e.clientY - startPosRef.current.y);
+        if (dx > 8 || dy > 8) {
+          clearHoldTimer();
+          startPosRef.current = null;
+        }
+      }
+      return;
+    }
+    e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const card = el?.closest("[data-drill-id]") as HTMLElement | null;
+    const targetId = card?.getAttribute("data-drill-id");
+    if (targetId && targetId !== overId) {
+      setOverId(targetId);
+      reorderDrills(draggingId, targetId);
+    }
+  };
+
+  const handlePointerEnd = () => {
+    clearHoldTimer();
+    startPosRef.current = null;
+    if (draggingId) {
+      setDraggingId(null);
+      setOverId(null);
+      window.setTimeout(() => {
+        didDragRef.current = false;
+      }, 60);
+    }
+  };
 
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -73,55 +200,79 @@ export default function Drills() {
     }, 80);
   };
 
-  const renderDrillCard = (d: Drill, i: number) => (
-    <div
-      key={d.id}
-      role="button"
-      tabIndex={0}
-      data-testid={`drill-card-${d.id}`}
-      onClick={() => setActive(d)}
-      onKeyDown={(e) => e.key === "Enter" && setActive(d)}
-      style={{ animationDelay: `${Math.min(i, 10) * 20}ms` }}
-      className="animate-rise-in group flex cursor-pointer flex-col justify-between gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 text-left transition-[border-color,transform] duration-150 hover:border-carolina active:scale-[0.99]"
-    >
-      {/* Row 1: Drill Title + Inline Goal/Timer + Star */}
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <p className="truncate text-[14px] leading-tight font-extrabold text-navy group-hover:text-carolina transition-colors">
-            {d.name}
-          </p>
-          <span className="tnum inline-flex shrink-0 items-center gap-0.5 rounded bg-ice-2 px-1.5 py-0.5 text-[10px] font-bold text-navy">
-            <Target className="size-2.5" />
-            {goalText(d)}
-          </span>
-          {d.timer_minutes ? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#FFF8E1] px-1.5 py-0.5 text-[10px] font-bold text-navy">
-              <Timer className="size-2.5" />
-              {d.timer_minutes}m
-            </span>
-          ) : null}
-        </div>
-        <div className="-my-1 -mr-1 shrink-0 scale-90">
-          <StarButton drillId={d.id} />
-        </div>
-      </div>
+  const renderDrillCard = (d: Drill, i: number) => {
+    const isDragging = draggingId === d.id;
+    const isOver = overId === d.id && draggingId !== d.id;
 
-      {/* Row 2: King of the Hill Pill + Compact Log Button */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <DrillKingBadge drill={d} king={kings[d.id]} compact />
+    return (
+      <div
+        key={d.id}
+        role="button"
+        tabIndex={0}
+        data-drill-id={d.id}
+        data-testid={`drill-card-${d.id}`}
+        onPointerDown={(e) => handlePointerDown(e, d.id)}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onContextMenu={(e) => {
+          if (draggingId || didDragRef.current) e.preventDefault();
+        }}
+        onClick={() => {
+          if (didDragRef.current) return;
+          setActive(d);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && setActive(d)}
+        style={{ animationDelay: `${Math.min(i, 10) * 20}ms` }}
+        className={cn(
+          "animate-rise-in group flex cursor-pointer flex-col justify-between gap-1.5 rounded-xl border bg-white px-2.5 py-2 text-left select-none transition-[border-color,transform,box-shadow] duration-150",
+          isDragging
+            ? "z-20 scale-[1.03] border-carolina shadow-lg ring-2 ring-carolina/40 touch-none"
+            : isOver
+              ? "border-dashed border-carolina bg-ice-2/40"
+              : "border-slate-200/90 hover:border-carolina active:scale-[0.99]",
+        )}
+      >
+        {/* Row 1: Grip + Drill Title + Inline Goal/Timer + Star */}
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <GripVertical className="size-3.5 shrink-0 text-slate-300 group-hover:text-slate-400" />
+            <p className="truncate text-[14px] leading-tight font-extrabold text-navy group-hover:text-carolina transition-colors">
+              {d.name}
+            </p>
+            <span className="tnum inline-flex shrink-0 items-center gap-0.5 rounded bg-ice-2 px-1.5 py-0.5 text-[10px] font-bold text-navy">
+              <Target className="size-2.5" />
+              {goalText(d)}
+            </span>
+            {d.timer_minutes ? (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#FFF8E1] px-1.5 py-0.5 text-[10px] font-bold text-navy">
+                <Timer className="size-2.5" />
+                {d.timer_minutes}m
+              </span>
+            ) : null}
+          </div>
+          <div className="-my-1 -mr-1 shrink-0 scale-90">
+            <StarButton drillId={d.id} />
+          </div>
         </div>
-        <span className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md bg-carolina px-2 text-[11px] font-extrabold text-white transition-colors duration-150 group-hover:bg-[#3a8bc2]">
-          Log <ChevronRight className="size-3" />
-        </span>
+
+        {/* Row 2: King of the Hill Pill + Compact Log Button */}
+        <div className="flex items-center justify-between gap-2 pl-4">
+          <div className="min-w-0 flex-1">
+            <DrillKingBadge drill={d} king={kings[d.id]} compact />
+          </div>
+          <span className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md bg-carolina px-2 text-[11px] font-extrabold text-white transition-colors duration-150 group-hover:bg-[#3a8bc2]">
+            Log <ChevronRight className="size-3" />
+          </span>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
   return (
-    <div>
+    <div onPointerMove={draggingId ? handlePointerMove : undefined} onPointerUp={draggingId ? handlePointerEnd : undefined}>
       <PageHeading
         title="Drill Library"
-        sub={me ? `Logging as ${me.name}` : "Tap any drill to log a score"}
+        sub={me ? `Logging as ${me.name}` : "Tap a drill to log • Hold & drag to reorder"}
       />
 
       {starred.length > 0 && filter !== "favorites" && (
@@ -167,8 +318,8 @@ export default function Drills() {
         </button>
       </div>
 
-      {/* Slim Category Filter Pills */}
-      <div className="-mx-4 mb-2.5 flex gap-1.5 overflow-x-auto px-4 pb-0.5" data-testid="category-filter">
+      {/* Slim Category Filter Pills + Optional Reset Order */}
+      <div className="-mx-4 mb-2.5 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5" data-testid="category-filter">
         {FILTERS.map(([f, label]) => (
           <button
             key={f}
@@ -183,6 +334,16 @@ export default function Drills() {
             {label}
           </button>
         ))}
+        {customOrder.length > 0 && (
+          <button
+            type="button"
+            onClick={resetOrder}
+            title="Reset custom drill order"
+            className="ml-auto inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-ink hover:bg-slate-50"
+          >
+            <RotateCcw className="size-3" /> Reset Order
+          </button>
+        )}
       </div>
 
       {isLoading && <p className="text-sm text-slate-ink">Loading drills…</p>}
