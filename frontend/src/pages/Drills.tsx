@@ -34,11 +34,11 @@ export default function Drills() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState<Drill | null>(null);
   const [shuffle, setShuffle] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-    const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
-    return isMobile ? { Putting: true, "Full Swing": true, "Short Game": true } : {};
-  });
-
+   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
+    typeof window !== "undefined" && window.innerWidth < 640
+      ? { Putting: true, "Full Swing": true, "Short Game": true }
+      : ({} as Record<string, boolean>),
+  );
   const me = useDevicePlayer();
   const orderKey = `carolina-golf:drill-order:${me?.id ?? "guest"}`;
   const [customOrder, setCustomOrder] = useState<string[]>(() => {
