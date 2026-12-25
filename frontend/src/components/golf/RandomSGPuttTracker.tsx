@@ -11,7 +11,7 @@ export type RandomPuttBreakDirection = 'Left-to-Right' | 'Right-to-Left' | 'Stra
 export interface RolledPuttPrompt {
   distanceFt: number;
   slope: RandomPuttSlope;
-  slopeShort: 'Up' | 'Down' | 'Flat';
+  slopeShort: 'Up' | 'Dwn' | 'Flat';
   breakAmount: RandomPuttBreakAmount;
   breakDirection: RandomPuttBreakDirection;
   breakDirShort: 'L→R' | 'R→L' | '';
@@ -37,9 +37,9 @@ interface RandomSGPuttTrackerProps {
   onLogPutt: (prompt: RolledPuttPrompt, made: boolean, leaveFt?: number) => void;
 }
 
-const SLOPES: { label: 'Up' | 'Down' | 'Flat'; value: RandomPuttSlope }[] = [
+const SLOPES: { label: 'Up' | 'Dwn' | 'Flat'; value: RandomPuttSlope }[] = [
   { label: 'Up', value: 'Uphill' },
-  { label: 'Down', value: 'Downhill' },
+  { label: 'Dwn', value: 'Downhill' },
   { label: 'Flat', value: 'Flat' },
 ];
 
@@ -249,17 +249,17 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
       {/* Main Prompt Card */}
       {!isComplete ? (
         <>
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-3.5 py-3 shadow-sm">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 rounded-lg bg-white border border-slate-200 px-3 py-3 shadow-sm">
+            <div className="flex items-center gap-2 min-w-0">
               <span className="text-3xl font-extrabold tracking-tight text-[#13294B] whitespace-nowrap">
                 {currentPutt.distanceFt} ft
               </span>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1 text-sm font-extrabold text-slate-800 whitespace-nowrap">
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-extrabold text-slate-800 whitespace-nowrap">
                   {currentPutt.slopeShort}
                 </span>
-                <span className="inline-flex items-center rounded-lg bg-[#4B9CD3]/15 px-3 py-1 text-sm font-extrabold text-[#13294B] whitespace-nowrap">
+                <span className="inline-flex items-center rounded-lg bg-[#4B9CD3]/15 px-2.5 py-1 text-sm font-extrabold text-[#13294B] whitespace-nowrap">
                   {currentPutt.breakAmount === 'Straight'
                     ? 'Straight'
                     : `${currentPutt.breakAmount} ${currentPutt.breakDirShort}`}
