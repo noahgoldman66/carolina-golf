@@ -249,17 +249,17 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
       {/* Main Prompt Card */}
       {!isComplete ? (
         <>
-          <div className="flex items-center justify-between rounded-lg bg-white border border-slate-200 px-3.5 py-3 shadow-sm">
-            <div className="flex items-baseline gap-2.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-3.5 py-3 shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
               <span className="text-3xl font-extrabold tracking-tight text-[#13294B] whitespace-nowrap">
                 {currentPutt.distanceFt} ft
               </span>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 whitespace-nowrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1 text-sm font-extrabold text-slate-800 whitespace-nowrap">
                   {currentPutt.slopeShort}
                 </span>
-                <span className="inline-flex items-center rounded-md bg-[#4B9CD3]/15 px-2 py-0.5 text-xs font-bold text-[#13294B] whitespace-nowrap">
+                <span className="inline-flex items-center rounded-lg bg-[#4B9CD3]/15 px-3 py-1 text-sm font-extrabold text-[#13294B] whitespace-nowrap">
                   {currentPutt.breakAmount === 'Straight'
                     ? 'Straight'
                     : `${currentPutt.breakAmount} ${currentPutt.breakDirShort}`}
