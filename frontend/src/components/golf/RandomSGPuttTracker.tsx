@@ -1,62 +1,74 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RefreshCw, Check, X, RotateCcw } from 'lucide-react';
-import { PuttSlope, PuttBreakAmount, PuttBreakDirection } from '@/lib/golf';
+import { calculatePuttStrokesGained } from '@/lib/golf';
+
+export type RandomPuttSlope = 'Uphill' | 'Downhill' | 'Flat';
+export type RandomPuttBreakAmount = 'Straight' | '1%' | '2%' | '3%';
+export type RandomPuttBreakDirection = 'Left-to-Right' | 'Right-to-Left' | 'Straight';
 
 export interface RolledPuttPrompt {
-  distance: number;
-  slope: PuttSlope;
+  distanceFt: number;
+  slope: RandomPuttSlope;
   slopeShort: 'Up' | 'Down' | 'Flat';
-  breakAmount: PuttBreakAmount;
-  breakDirection: PuttBreakDirection;
+  breakAmount: RandomPuttBreakAmount;
+  breakDirection: RandomPuttBreakDirection;
   breakDirShort: 'L→R' | 'R→L' | '';
 }
 
-interface RandomSGPuttTrackerProps {
-  drillName: string;
-  minDist: number;
-  maxDist: number;
-  onLogPuttRequest: (prompt: RolledPuttPrompt, isMade: boolean) => void;
-  holesCompleted: number;
-  totalHoles: number;
-  onChangeTotalHoles: (holes: number) => void;
-  totalSg: number;
-  onResetSession: () => void;
+export interface RandomSgCompletionPayload {
+  seq: number;
+  distanceFt: number;
+  made: boolean;
+  leaveFt: number;
+  slope: RandomPuttSlope;
+  breakAmount: RandomPuttBreakAmount;
+  breakDirection: RandomPuttBreakDirection;
 }
 
-const SLOPES: { label: 'Up' | 'Down' | 'Flat'; value: PuttSlope }[] = [
-  { label: 'Up', value: 'uphill' },
-  { label: 'Down', value: 'downhill' },
-  { label: 'Flat', value: 'flat' },
+interface RandomSGPuttTrackerProps {
+  minFt: number;
+  maxFt: number;
+  detailedLogging: boolean;
+  externalCompletion: RandomSgCompletionPayload | null;
+  onRequestDetailedPutt: (prompt: RolledPuttPrompt, made: boolean) => void;
+  onTotal: (totalSg: number, holesCompleted: number) => void;
+  onLogPutt: (prompt: RolledPuttPrompt, made: boolean, leaveFt?: number) => void;
+}
+
+const SLOPES: { label: 'Up' | 'Down' | 'Flat'; value: RandomPuttSlope }[] = [
+  { label: 'Up', value: 'Uphill' },
+  { label: 'Down', value: 'Downhill' },
+  { label: 'Flat', value: 'Flat' },
 ];
 
-const BREAK_AMOUNTS: PuttBreakAmount[] = ['Straight', '1%', '2%', '3%'];
+const BREAK_AMOUNTS: RandomPuttBreakAmount[] = ['Straight', '1%', '2%', '3%'];
 
-const BREAK_DIRECTIONS: { short: 'L→R' | 'R→L'; value: PuttBreakDirection }[] = [
-  { short: 'L→R', value: 'left-to-right' },
-  { short: 'R→L', value: 'right-to-left' },
+const BREAK_DIRECTIONS: { short: 'L→R' | 'R→L'; value: RandomPuttBreakDirection }[] = [
+  { short: 'L→R', value: 'Left-to-Right' },
+  { short: 'R→L', value: 'Right-to-Left' },
 ];
 
-function rollPutt(minDist: number, maxDist: number): RolledPuttPrompt {
-  const distance = Math.floor(Math.random() * (maxDist - minDist + 1)) + minDist;
+function rollPutt(minFt: number, maxFt: number): RolledPuttPrompt {
+  const distanceFt = Math.floor(Math.random() * (maxFt - minFt + 1)) + minFt;
   const slopeObj = SLOPES[Math.floor(Math.random() * SLOPES.length)];
   const breakAmount = BREAK_AMOUNTS[Math.floor(Math.random() * BREAK_AMOUNTS.length)];
 
   if (breakAmount === 'Straight') {
     return {
-      distance,
+      distanceFt,
       slope: slopeObj.value,
       slopeShort: slopeObj.label,
       breakAmount,
-      breakDirection: 'straight',
+      breakDirection: 'Straight',
       breakDirShort: '',
     };
   }
 
   const dirObj = BREAK_DIRECTIONS[Math.floor(Math.random() * BREAK_DIRECTIONS.length)];
   return {
-    distance,
+    distanceFt,
     slope: slopeObj.value,
     slopeShort: slopeObj.label,
     breakAmount,
@@ -66,34 +78,123 @@ function rollPutt(minDist: number, maxDist: number): RolledPuttPrompt {
 }
 
 export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
-  minDist,
-  maxDist,
-  onLogPuttRequest,
-  holesCompleted,
-  totalHoles,
-  onChangeTotalHoles,
-  totalSg,
-  onResetSession,
+  minFt,
+  maxFt,
+  detailedLogging,
+  externalCompletion,
+  onRequestDetailedPutt,
+  onTotal,
+  onLogPutt,
 }) => {
+  const [totalHoles, setTotalHoles] = useState<number>(18);
+  const [holesCompleted, setHolesCompleted] = useState<number>(0);
+  const [totalSg, setTotalSg] = useState<number>(0);
+  const [lastProcessedSeq, setLastProcessedSeq] = useState<number>(0);
+  const [quickMissMode, setQuickMissMode] = useState<boolean>(false);
+  const [quickLeaveFt, setQuickLeaveFt] = useState<string>('2');
   const [currentPutt, setCurrentPutt] = useState<RolledPuttPrompt>(() =>
-    rollPutt(minDist, maxDist)
+    rollPutt(minFt, maxFt)
   );
 
-  const reroll = () => {
-    setCurrentPutt(rollPutt(minDist, maxDist));
+  // Reset if drill range changes
+  useEffect(() => {
+    setHolesCompleted(0);
+    setTotalSg(0);
+    setQuickMissMode(false);
+    setCurrentPutt(rollPutt(minFt, maxFt));
+    onTotal(0, 0);
+  }, [minFt, maxFt, onTotal]);
+
+  // Handle completion coming back from PuttLoggerModal
+  useEffect(() => {
+    if (!externalCompletion) return;
+    if (externalCompletion.seq <= lastProcessedSeq) return;
+
+    setLastProcessedSeq(externalCompletion.seq);
+    const puttSg = calculatePuttStrokesGained(
+      externalCompletion.distanceFt,
+      externalCompletion.made,
+      externalCompletion.made ? 0 : externalCompletion.leaveFt
+    );
+
+    const nextHoles = holesCompleted + 1;
+    const nextSg = Math.round((totalSg + puttSg) * 100) / 100;
+
+    setHolesCompleted(nextHoles);
+    setTotalSg(nextSg);
+    setQuickMissMode(false);
+    onTotal(nextSg, nextHoles);
+
+    if (nextHoles < totalHoles) {
+      setCurrentPutt(rollPutt(minFt, maxFt));
+    }
+  }, [
+    externalCompletion,
+    lastProcessedSeq,
+    holesCompleted,
+    totalSg,
+    totalHoles,
+    minFt,
+    maxFt,
+    onTotal,
+  ]);
+
+  const reroll = useCallback(() => {
+    setQuickMissMode(false);
+    setCurrentPutt(rollPutt(minFt, maxFt));
+  }, [minFt, maxFt]);
+
+  const handleResetSession = () => {
+    setHolesCompleted(0);
+    setTotalSg(0);
+    setQuickMissMode(false);
+    setCurrentPutt(rollPutt(minFt, maxFt));
+    onTotal(0, 0);
+  };
+  const handleChangeTotalHoles = (newTotal: number) => {
+    setTotalHoles(newTotal);
+    if (holesCompleted > newTotal) {
+      setHolesCompleted(0);
+      setTotalSg(0);
+      onTotal(0, 0);
+    }
+  };
+
+  const recordQuickPutt = (made: boolean, leaveFt = 0) => {
+    const puttSg = calculatePuttStrokesGained(currentPutt.distanceFt, made, made ? 0 : leaveFt);
+    const nextHoles = holesCompleted + 1;
+    const nextSg = Math.round((totalSg + puttSg) * 100) / 100;
+
+    onLogPutt(currentPutt, made, made ? undefined : leaveFt);
+    setHolesCompleted(nextHoles);
+    setTotalSg(nextSg);
+    setQuickMissMode(false);
+    onTotal(nextSg, nextHoles);
+
+    if (nextHoles < totalHoles) {
+      setCurrentPutt(rollPutt(minFt, maxFt));
+    }
+  };
+
+  const handleMadeClick = () => {
+    if (detailedLogging) {
+      onRequestDetailedPutt(currentPutt, true);
+    } else {
+      recordQuickPutt(true, 0);
+    }
+  };
+
+  const handleMissedClick = () => {
+    if (detailedLogging) {
+      onRequestDetailedPutt(currentPutt, false);
+    } else {
+      setQuickLeaveFt('2');
+      setQuickMissMode(true);
+    }
   };
 
   const isComplete = holesCompleted >= totalHoles;
   const formattedSg = `${totalSg >= 0 ? '+' : ''}${totalSg.toFixed(2)}`;
-
-  // Expose reroll to parent via custom event after a putt is saved
-  React.useEffect(() => {
-    const handlePuttSaved = () => {
-      setCurrentPutt(rollPutt(minDist, maxDist));
-    };
-    window.addEventListener('random-sg-putt-saved', handlePuttSaved);
-    return () => window.removeEventListener('random-sg-putt-saved', handlePuttSaved);
-  }, [minDist, maxDist]);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">
@@ -105,7 +206,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
               <button
                 key={h}
                 type="button"
-                onClick={() => onChangeTotalHoles(h)}
+                onClick={() => handleChangeTotalHoles(h)}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition ${
                   totalHoles === h
                     ? 'bg-[#13294B] text-white shadow-sm'
@@ -135,7 +236,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
           {holesCompleted > 0 && (
             <button
               type="button"
-              onClick={onResetSession}
+              onClick={handleResetSession}
               title="Reset Session"
               className="p-1 text-slate-400 hover:text-slate-700"
             >
@@ -151,7 +252,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
           <div className="flex items-center justify-between rounded-lg bg-white border border-slate-200 px-3.5 py-3 shadow-sm">
             <div className="flex items-baseline gap-2.5 min-w-0">
               <span className="text-3xl font-extrabold tracking-tight text-[#13294B] whitespace-nowrap">
-                {currentPutt.distance} ft
+                {currentPutt.distanceFt} ft
               </span>
 
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -178,26 +279,69 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
             </Button>
           </div>
 
-          {/* Action Buttons */}
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              onClick={() => onLogPuttRequest(currentPutt, true)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-10"
-            >
-              <Check className="h-4 w-4 mr-1.5" />
-              Made
-            </Button>
-            <Button
-              type="button"
-              onClick={() => onLogPuttRequest(currentPutt, false)}
-              variant="outline"
-              className="border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-rose-700 font-semibold h-10"
-            >
-              <X className="h-4 w-4 mr-1.5" />
-              Missed
-            </Button>
-          </div>
+          {/* Quick Leave Distance Prompt (when Detail toggle is OFF) */}
+          {quickMissMode ? (
+            <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-rose-900">Leave distance (ft):</span>
+                <div className="flex items-center gap-1">
+                  {['1', '2', '3', '5', '8'].map((ft) => (
+                    <button
+                      key={ft}
+                      type="button"
+                      onClick={() => setQuickLeaveFt(ft)}
+                      className={`px-2 py-1 text-xs font-bold rounded ${
+                        quickLeaveFt === ft
+                          ? 'bg-rose-700 text-white'
+                          : 'bg-white text-rose-800 border border-rose-200'
+                      }`}
+                    >
+                      {ft}ft
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => recordQuickPutt(false, parseFloat(quickLeaveFt) || 2)}
+                  className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold h-8"
+                >
+                  Confirm Miss ({quickLeaveFt} ft leave)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setQuickMissMode(false)}
+                  className="h-8 text-xs text-slate-600"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                onClick={handleMadeClick}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-10"
+              >
+                <Check className="h-4 w-4 mr-1.5" />
+                Made
+              </Button>
+              <Button
+                type="button"
+                onClick={handleMissedClick}
+                variant="outline"
+                className="border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-rose-700 font-semibold h-10"
+              >
+                <X className="h-4 w-4 mr-1.5" />
+                Missed
+              </Button>
+            </div>
+          )}
         </>
       ) : (
         <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-center space-y-1">
@@ -205,7 +349,7 @@ export const RandomSGPuttTracker: React.FC<RandomSGPuttTrackerProps> = ({
             {totalHoles}-Hole Round Complete ({formattedSg} SG)
           </p>
           <p className="text-xs text-emerald-700">
-            Click Save Score below to post your total Strokes Gained.
+            Click Submit Score below to post your total Strokes Gained.
           </p>
         </div>
       )}
