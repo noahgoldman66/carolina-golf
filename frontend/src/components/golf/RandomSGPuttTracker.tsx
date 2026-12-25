@@ -43,17 +43,23 @@ const SLOPES: { label: 'Up' | 'Dwn' | 'Flat'; value: RandomPuttSlope }[] = [
   { label: 'Flat', value: 'Flat' },
 ];
 
-const BREAK_AMOUNTS: RandomPuttBreakAmount[] = ['Straight', '1%', '2%', '3%'];
-
 const BREAK_DIRECTIONS: { short: 'L→R' | 'R→L'; value: RandomPuttBreakDirection }[] = [
   { short: 'L→R', value: 'Left-to-Right' },
   { short: 'R→L', value: 'Right-to-Left' },
 ];
 
+function rollWeightedBreakAmount(): RandomPuttBreakAmount {
+  const r = Math.random();
+  if (r < 0.15) return 'Straight';
+  if (r < 0.50) return '1%';
+  if (r < 0.85) return '2%';
+  return '3%';
+}
+
 function rollPutt(minFt: number, maxFt: number): RolledPuttPrompt {
   const distanceFt = Math.floor(Math.random() * (maxFt - minFt + 1)) + minFt;
   const slopeObj = SLOPES[Math.floor(Math.random() * SLOPES.length)];
-  const breakAmount = BREAK_AMOUNTS[Math.floor(Math.random() * BREAK_AMOUNTS.length)];
+  const breakAmount = rollWeightedBreakAmount();
 
   if (breakAmount === 'Straight') {
     return {
