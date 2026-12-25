@@ -100,6 +100,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     made: boolean;
     slope?: "Uphill" | "Downhill" | "Flat";
     breakAmount?: "Straight" | "1%" | "2%" | "3%";
+    breakDirection?: "Left-to-Right" | "Right-to-Left" | "Straight";
     fromRandomSG?: boolean;
   } | null>(null);
   const [randomSgCompletion, setRandomSgCompletion] = useState<{
@@ -109,6 +110,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     leaveFt: number;
     slope: "Uphill" | "Downhill" | "Flat";
     breakAmount: "Straight" | "1%" | "2%" | "3%";
+    breakDirection: "Left-to-Right" | "Right-to-Left" | "Straight";
   } | null>(null);
 
   useEffect(() => {
@@ -120,8 +122,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const playerId = usingSaved ? me.id : picked?.id ?? "";
   const playerName = usingSaved ? me.name : picked?.name ?? "Player";
   const effectivePin = usingSaved ? me.pin : pin;
-
-    const persistPuttLog = async (log: DetailedPuttLog) => {
+  const persistPuttLog = async (log: DetailedPuttLog) => {
     const enrichedLog: DetailedPuttLog = {
       ...log,
       userId: playerId || log.userId,
@@ -220,7 +221,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     });
   }, []);
 
-    const submit = useMutation({
+  const submit = useMutation({
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
       if (!usingSaved && remember && picked) setDevicePlayer({ id: picked.id, name: picked.name, team: picked.team, pin });
@@ -252,7 +253,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       } else toast.error("Could not save score");
     },
   });
-
   const handleSubmit = () => {
     primeAudio();
     if (!playerId) return toast.error("Select your name first");
@@ -354,7 +354,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     );
   }
 
-    return (
+  return (
     <div className="min-w-0">
       <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
         <DialogHeader className="text-left">
@@ -440,7 +440,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </div>
           </div>
         )}
-
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
@@ -503,6 +502,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                   made,
                   slope: prompt.slope,
                   breakAmount: prompt.breakAmount,
+                  breakDirection: prompt.breakDirection,
                   fromRandomSG: true,
                 })
               }
@@ -519,7 +519,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                   distanceFt: prompt.distanceFt,
                   made,
                   slope: prompt.slope,
-                  breakDirection: prompt.breakAmount === "Straight" ? "Straight" : "Left-to-Right",
+                  breakDirection: prompt.breakDirection,
                   breakAmount: prompt.breakAmount,
                   leaveDistanceFt: made ? undefined : leaveFt,
                   strokesGained: sg,
@@ -528,7 +528,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             />
           )}
 
-                    {drill.scoring_type === "numeric" && (
+          {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
                 {drill.tool ? "Total (auto-filled, or enter directly)" : `Score${drill.unit ? ` (${drill.unit})` : ""}`}
@@ -610,6 +610,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             initialMade={pendingPutt.made}
             initialSlope={pendingPutt.slope}
             initialBreakAmount={pendingPutt.breakAmount}
+            initialBreakDirection={pendingPutt.breakDirection}
             onSave={(log) => {
               persistPuttLog(log);
               if (pendingPutt.fromRandomSG) {
@@ -620,6 +621,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                   leaveFt: log.leaveDistanceFt ?? 0,
                   slope: log.slope,
                   breakAmount: log.breakAmount,
+                  breakDirection: log.breakDirection,
                 }));
               }
             }}
