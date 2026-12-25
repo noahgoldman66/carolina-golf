@@ -18,6 +18,7 @@ interface PuttLoggerModalProps {
   initialMade?: boolean;
   initialSlope?: PuttSlope;
   initialBreakAmount?: BreakAmount;
+  initialBreakDirection?: BreakDirection;
   onSave: (log: DetailedPuttLog) => void;
   onClose: () => void;
 }
@@ -40,14 +41,24 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   initialMade = true,
   initialSlope = 'Flat',
   initialBreakAmount = 'Straight',
+  initialBreakDirection,
   onSave,
   onClose,
 }) => {
+  const resolveBreakDirection = (
+    amt: BreakAmount,
+    dir?: BreakDirection
+  ): BreakDirection => {
+    if (amt === 'Straight') return 'Straight';
+    if (dir && dir !== 'Straight') return dir;
+    return 'Left-to-Right';
+  };
+
   const [made, setMade] = useState<boolean>(initialMade);
   const [distanceInput, setDistanceInput] = useState<string>(String(distanceFt || 10));
   const [slope, setSlope] = useState<PuttSlope>(initialSlope);
-  const [breakDirection, setBreakDirection] = useState<BreakDirection>(
-    initialBreakAmount === 'Straight' ? 'Straight' : 'Left-to-Right'
+  const [breakDirection, setBreakDirection] = useState<BreakDirection>(() =>
+    resolveBreakDirection(initialBreakAmount, initialBreakDirection)
   );
   const [breakAmount, setBreakAmount] = useState<BreakAmount>(initialBreakAmount);
   const [missZone, setMissZone] = useState<MissZone>('Short');
@@ -55,18 +66,18 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   const [readError, setReadError] = useState<ReadError>('Good Read');
   const [executionErrors, setExecutionErrors] = useState<ExecutionError[]>([]);
 
-   useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       setMade(initialMade);
       setDistanceInput(distanceFt ? String(distanceFt) : '');
       setSlope(initialSlope);
       setBreakAmount(initialBreakAmount);
-      setBreakDirection(initialBreakAmount === 'Straight' ? 'Straight' : 'Left-to-Right');
+      setBreakDirection(resolveBreakDirection(initialBreakAmount, initialBreakDirection));
       setExecutionErrors([]);
       setReadError('Good Read');
       setLeaveDistanceFt(1.5);
     }
-  }, [initialMade, isOpen, distanceFt, initialSlope, initialBreakAmount]);
+  }, [initialMade, isOpen, distanceFt, initialSlope, initialBreakAmount, initialBreakDirection]);
 
   if (!isOpen) return null;
 
@@ -98,6 +109,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
     onSave(log);
     onClose();
   };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2">
       <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-700 p-3 text-white shadow-2xl text-xs">
@@ -145,7 +157,6 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
             SG {sgPreview >= 0 ? `+${sgPreview.toFixed(2)}` : sgPreview.toFixed(2)}
           </span>
         </div>
-
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -202,7 +213,11 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                 <button
                   key={amt}
                   type="button"
-                  onClick={() => setBreakAmount(amt)}
+                  onClick={() => {
+                    setBreakAmount(amt);
+                    if (amt === 'Straight') setBreakDirection('Straight');
+                    else if (breakDirection === 'Straight') setBreakDirection('Left-to-Right');
+                  }}
                   className={`py-1 rounded font-semibold border ${
                     breakAmount === amt ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
                   }`}
@@ -212,6 +227,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
               ))}
             </div>
           </div>
+
           {!made && (
             <div className="space-y-2 border-t border-slate-800 pt-2">
               <div className="grid grid-cols-12 gap-2 items-center">
