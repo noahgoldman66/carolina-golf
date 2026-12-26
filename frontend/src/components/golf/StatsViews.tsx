@@ -119,7 +119,6 @@ function Tile({ label, value, testId, dark }: { label: string; value: string | n
     </div>
   );
 }
-
 function Card({ title, children, testId, right }: { title: string; children: React.ReactNode; testId: string; right?: React.ReactNode }) {
   return (
     <div className="rounded-2xl border bg-white p-4" data-testid={testId}>
@@ -164,6 +163,7 @@ function bestOf(rows: AttemptView[]): AttemptView | null {
 const avg = (rows: AttemptView[]) => (rows.length ? rows.reduce((s, r) => s + r.score, 0) / rows.length : 0);
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
 // ---------------- Overview (graphs) ----------------
 export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const [range, setRange] = useDateRange();
@@ -197,8 +197,8 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const beat = rows.filter((r) => r.beat).length;
   const days = new Set(rows.map((r) => r.date)).size;
 
-  const [puttLogs, setPuttLogs] = useState<DetailedPuttLog[]>([]);
-  const [teamPuttLogs, setTeamPuttLogs] = useState<DetailedPuttLog[]>([]);
+  const [rawPuttLogs, setRawPuttLogs] = useState<DetailedPuttLog[]>([]);
+  const [rawTeamPuttLogs, setRawTeamPuttLogs] = useState<DetailedPuttLog[]>([]);
   const activePlayerId = rows[0]?.player_id;
   const playersQuery = useQuery({
     queryKey: ["players"],
@@ -209,44 +209,39 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
     const map = new Map<string, string>();
     for (const p of playersQuery.data ?? []) {
       map.set(p.id, p.team);
-      map.set(p.name.toLowerCase(), p.team);
+      map.set(p.name.trim().toLowerCase(), p.team);
     }
     return map;
   }, [playersQuery.data]);
   useEffect(() => {
     let cancelled = false;
-       const mapRow = (row: Record<string, unknown>): DetailedPuttLog => {
+    const mapRow = (row: Record<string, unknown>): DetailedPuttLog => {
       const uid = row.player_id ? String(row.player_id) : undefined;
       const uname = row.player_name ? String(row.player_name) : "Player";
-      const resolvedTeam =
-        (row.team ? String(row.team) : undefined) ??
-        (uid ? playerTeamMap.get(uid) : undefined) ??
-        playerTeamMap.get(uname.toLowerCase());
-
       return {
         id: String(row.id),
         userId: uid,
         userName: uname,
-        team: resolvedTeam,
+        team: row.team ? String(row.team) : undefined,
         drillId: String(row.drill_id),
-      drillName: String(row.drill_name),
-      timestamp: String(row.created_at),
-      distanceFt: Number(row.distance_ft),
-      made: Boolean(row.made),
-      slope: row.slope as DetailedPuttLog["slope"],
-      breakDirection: row.break_direction as DetailedPuttLog["breakDirection"],
-      breakAmount: row.break_amount as DetailedPuttLog["breakAmount"],
-      missLocation: (row.miss_zone as DetailedPuttLog["missLocation"]) ?? undefined,
-      missZone: (row.miss_zone as DetailedPuttLog["missZone"]) ?? undefined,
-      leaveDistanceFt:
-        row.leave_distance_ft !== null && row.leave_distance_ft !== undefined
-          ? Number(row.leave_distance_ft)
-          : undefined,
-      readError: (row.read_error as DetailedPuttLog["readError"]) ?? undefined,
-      executionErrors: Array.isArray(row.execution_errors)
-        ? (row.execution_errors as DetailedPuttLog["executionErrors"])
-        : [],
-              strokesGained: Number(row.strokes_gained),
+        drillName: String(row.drill_name),
+        timestamp: String(row.created_at),
+        distanceFt: Number(row.distance_ft),
+        made: Boolean(row.made),
+        slope: row.slope as DetailedPuttLog["slope"],
+        breakDirection: row.break_direction as DetailedPuttLog["breakDirection"],
+        breakAmount: row.break_amount as DetailedPuttLog["breakAmount"],
+        missLocation: (row.miss_zone as DetailedPuttLog["missLocation"]) ?? undefined,
+        missZone: (row.miss_zone as DetailedPuttLog["missZone"]) ?? undefined,
+        leaveDistanceFt:
+          row.leave_distance_ft !== null && row.leave_distance_ft !== undefined
+            ? Number(row.leave_distance_ft)
+            : undefined,
+        readError: (row.read_error as DetailedPuttLog["readError"]) ?? undefined,
+        executionErrors: Array.isArray(row.execution_errors)
+          ? (row.execution_errors as DetailedPuttLog["executionErrors"])
+          : [],
+        strokesGained: Number(row.strokes_gained),
       };
     };
 
@@ -255,8 +250,8 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
         const saved = localStorage.getItem("carolina_golf_putt_logs");
         if (saved && !cancelled) {
           const parsed: DetailedPuttLog[] = JSON.parse(saved);
-          setPuttLogs(activePlayerId ? parsed.filter((l) => !l.userId || l.userId === activePlayerId) : parsed);
-          setTeamPuttLogs(parsed);
+          setRawPuttLogs(activePlayerId ? parsed.filter((l) => !l.userId || l.userId === activePlayerId) : parsed);
+          setRawTeamPuttLogs(parsed);
         }
       } catch {}
 
@@ -275,11 +270,11 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
         const data = await res.json();
         if (!cancelled && Array.isArray(data)) {
           const allMapped = data.map(mapRow);
-          setTeamPuttLogs(allMapped);
+          setRawTeamPuttLogs(allMapped);
           if (activePlayerId) {
-            setPuttLogs(allMapped.filter((l) => l.userId === activePlayerId));
+            setRawPuttLogs(allMapped.filter((l) => l.userId === activePlayerId));
           } else {
-            setPuttLogs(allMapped);
+            setRawPuttLogs(allMapped);
           }
         }
       } catch {}
@@ -288,6 +283,19 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
     return () => { cancelled = true; };
   }, [activePlayerId]);
 
+  const enrichTeam = useMemo(() => {
+    return (list: DetailedPuttLog[]) =>
+      list.map((log) => ({
+        ...log,
+        team:
+          log.team ??
+          (log.userId ? playerTeamMap.get(log.userId) : undefined) ??
+          (log.userName ? playerTeamMap.get(log.userName.trim().toLowerCase()) : undefined),
+      }));
+  }, [playerTeamMap]);
+
+  const puttLogs = useMemo(() => enrichTeam(rawPuttLogs), [enrichTeam, rawPuttLogs]);
+  const teamPuttLogs = useMemo(() => enrichTeam(rawTeamPuttLogs), [enrichTeam, rawTeamPuttLogs]);
   return (
     <div className="space-y-4" data-testid="stats-overview">
       <DateRangeFilter value={range} onChange={setRange} id="overview" />
