@@ -134,36 +134,50 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([enrichedLog, ...existing]));
     } catch {}
 
-    if (playerId && import.meta.env.VITE_SUPABASE_URL) {
-      try {
-        await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-            Prefer: "return=minimal",
-          },
-          body: JSON.stringify({
-            id: enrichedLog.id,
-            player_id: playerId,
-            player_name: playerName,
-            drill_id: enrichedLog.drillId,
-            drill_name: enrichedLog.drillName,
-            created_at: enrichedLog.timestamp,
-            distance_ft: enrichedLog.distanceFt,
-            made: enrichedLog.made,
-            slope: enrichedLog.slope,
-            break_direction: enrichedLog.breakDirection,
-            break_amount: enrichedLog.breakAmount,
-            miss_zone: enrichedLog.missLocation ?? null,
-            leave_distance_ft: enrichedLog.leaveDistanceFt ?? null,
-            read_error: enrichedLog.readError ?? null,
-            execution_errors: enrichedLog.executionErrors ?? [],
-            strokes_gained: enrichedLog.strokesGained,
-          }),
-        });
-      } catch {}
+    if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
+      toast.error("Supabase env vars missing in build — trigger a fresh Redeploy in Vercel");
+      return;
+    }
+
+    if (!playerId) {
+      toast.error("Select your player name before logging putts to sync to team leaderboard");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          id: enrichedLog.id,
+          player_id: playerId,
+          player_name: playerName,
+          drill_id: enrichedLog.drillId,
+          drill_name: enrichedLog.drillName,
+          created_at: enrichedLog.timestamp,
+          distance_ft: enrichedLog.distanceFt,
+          made: enrichedLog.made,
+          slope: enrichedLog.slope,
+          break_direction: enrichedLog.breakDirection,
+          break_amount: enrichedLog.breakAmount,
+          miss_zone: enrichedLog.missLocation ?? null,
+          leave_distance_ft: enrichedLog.leaveDistanceFt ?? null,
+          read_error: enrichedLog.readError ?? null,
+          execution_errors: enrichedLog.executionErrors ?? [],
+          strokes_gained: enrichedLog.strokesGained,
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        toast.error(`Supabase sync failed (${res.status}): ${errText}`);
+      }
+    } catch (err) {
+      toast.error(`Network error syncing putt: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -220,7 +234,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       return shots;
     });
   }, []);
-
   const submit = useMutation({
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
@@ -253,6 +266,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       } else toast.error("Could not save score");
     },
   });
+
   const handleSubmit = () => {
     primeAudio();
     if (!playerId) return toast.error("Select your name first");
@@ -353,7 +367,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       </div>
     );
   }
-
   return (
     <div className="min-w-0">
       <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
@@ -440,6 +453,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </div>
           </div>
         )}
+
         <section className="space-y-2">
           <Label className="text-sm font-bold text-navy">Player</Label>
           {usingSaved ? (
@@ -474,7 +488,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </>
           )}
         </section>
-
         <section className="space-y-3">
           <GhostModeBar
             drill={drill}
