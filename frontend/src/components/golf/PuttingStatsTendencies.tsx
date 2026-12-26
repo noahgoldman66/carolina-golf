@@ -53,7 +53,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     setBreakAmountFilter('all');
   };
 
-  const matchesFilters = (log: DetailedPuttLog) => {
+  const matchesBaseFilters = (log: DetailedPuttLog) => {
     if (distanceBand === '<6' && log.distanceFt >= 6) return false;
     if (distanceBand === '7-13' && (log.distanceFt < 7 || log.distanceFt > 13)) return false;
     if (distanceBand === '14-23' && (log.distanceFt < 14 || log.distanceFt > 23)) return false;
@@ -72,11 +72,26 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     }
 
     if (slopeFilter !== 'all' && log.slope.toLowerCase() !== slopeFilter.toLowerCase()) return false;
-    if (breakFilter !== 'all' && log.breakDirection.toLowerCase() !== breakFilter.toLowerCase()) return false;
     if (breakAmountFilter !== 'all' && log.breakAmount !== breakAmountFilter) return false;
 
     return true;
   };
+
+  const matchesFilters = (log: DetailedPuttLog) => {
+    if (!matchesBaseFilters(log)) return false;
+    if (breakFilter !== 'all' && log.breakDirection.toLowerCase() !== breakFilter.toLowerCase()) return false;
+    return true;
+  };
+
+  const baseFilteredLogs = useMemo(() => logs.filter(matchesBaseFilters), [
+    logs,
+    distanceBand,
+    customMin,
+    customMax,
+    missFilter,
+    slopeFilter,
+    breakAmountFilter,
+  ]);
 
   const filteredLogs = useMemo(() => logs.filter(matchesFilters), [
     logs,
@@ -93,6 +108,30 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     () => (teamLogs && teamLogs.length > 0 ? teamLogs : logs).filter(matchesFilters),
     [teamLogs, logs, distanceBand, customMin, customMax, missFilter, slopeFilter, breakFilter, breakAmountFilter]
   );
+
+  const breakComparison = useMemo(() => {
+    const directions: { id: BreakDirection; label: string }[] = [
+      { id: 'Left-to-Right', label: 'L → R' },
+      { id: 'Straight', label: 'Straight' },
+      { id: 'Right-to-Left', label: 'R → L' },
+    ];
+
+    return directions.map((dir) => {
+      const subset = baseFilteredLogs.filter(
+        (l) => l.breakDirection.toLowerCase() === dir.id.toLowerCase()
+      );
+      const count = subset.length;
+      const made = subset.filter((l) => l.made).length;
+      const totalSG = subset.reduce((acc, l) => acc + l.strokesGained, 0);
+      return {
+        ...dir,
+        count,
+        makePct: count > 0 ? Math.round((made / count) * 100) : 0,
+        totalSG: Number(totalSG.toFixed(2)),
+        sgPerPutt: count > 0 ? Number((totalSG / count).toFixed(3)) : 0,
+      };
+    });
+  }, [baseFilteredLogs]);
 
   const stats = useMemo(() => {
     const total = filteredLogs.length;
@@ -156,7 +195,6 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
       topExecErrors,
     };
   }, [filteredLogs]);
-
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 text-white space-y-4">
@@ -317,6 +355,75 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
             <div className="text-lg font-bold text-sky-400">{stats.avgLeave} ft</div>
           </div>
         </div>
+        {/* Side-by-Side Break Direction Comparison */}
+        <div className="border-t border-slate-800 pt-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] uppercase font-semibold text-sky-400">
+              Break Direction Comparison (Tap to Filter)
+            </span>
+            {breakFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setBreakFilter('all')}
+                className="text-[11px] font-semibold text-slate-400 hover:text-white underline"
+              >
+                Show All
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {breakComparison.map((dir) => {
+              const active = breakFilter.toLowerCase() === dir.id.toLowerCase();
+              return (
+                <button
+                  key={dir.id}
+                  type="button"
+                  onClick={() => setBreakFilter(active ? 'all' : dir.id)}
+                  className={`text-left rounded-lg p-2.5 border transition ${
+                    active
+                      ? 'bg-sky-950/70 border-sky-400 ring-1 ring-sky-400'
+                      : 'bg-slate-800/60 border-slate-700/70 hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-xs font-extrabold text-white">{dir.label}</span>
+                    <span className="text-[10px] text-slate-400 tabular-nums">{dir.count}p</span>
+                  </div>
+                  <div className="text-sm font-bold text-white tabular-nums">
+                    {dir.count > 0 ? `${dir.makePct}%` : '—'}
+                    <span className="ml-1 text-[10px] font-normal text-slate-400">make</span>
+                  </div>
+                  <div
+                    className={`text-xs font-bold tabular-nums mt-0.5 ${
+                      dir.count === 0
+                        ? 'text-slate-500'
+                        : dir.sgPerPutt >= 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                    }`}
+                  >
+                    {dir.count > 0
+                      ? `${dir.sgPerPutt >= 0 ? '+' : ''}${dir.sgPerPutt.toFixed(3)}/p`
+                      : '0.000/p'}
+                  </div>
+                  <div
+                    className={`text-[10px] font-semibold tabular-nums ${
+                      dir.count === 0
+                        ? 'text-slate-500'
+                        : dir.totalSG >= 0
+                          ? 'text-emerald-300/80'
+                          : 'text-rose-300/80'
+                    }`}
+                  >
+                    {dir.count > 0
+                      ? `Total: ${dir.totalSG >= 0 ? '+' : ''}${dir.totalSG.toFixed(2)}`
+                      : 'Total: 0.00'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {stats.missCount > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-800 pt-3">
@@ -363,7 +470,6 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     </div>
   );
 };
-
 interface TeamLeaderboardRow {
   userId: string;
   userName: string;
