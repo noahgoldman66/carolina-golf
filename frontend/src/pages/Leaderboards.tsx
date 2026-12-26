@@ -204,6 +204,7 @@ export default function Leaderboards() {
                   );
                 })}
               </div>
+
               <div className="overflow-hidden rounded-2xl border bg-white" data-testid="leaderboard-list">
                 {rows.map((r) => (
                   <div
@@ -303,7 +304,7 @@ function PowerRankingsView() {
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-white" data-testid="power-rankings-table">
-        <div className="grid grid-cols-[44px_1fr_84px_84px] border-b bg-ice px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-ink">
+        <div className="grid grid-cols-[40px_minmax(0,1fr)_64px_64px] border-b bg-ice px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-ink">
           <span>Rank</span>
           <span>Player</span>
           <span className="text-right">Rating</span>
@@ -313,7 +314,7 @@ function PowerRankingsView() {
           <div
             key={row.player}
             className={cn(
-              "grid grid-cols-[44px_1fr_84px_84px] items-center border-b px-3 py-3 last:border-b-0",
+              "grid grid-cols-[40px_minmax(0,1fr)_64px_64px] items-center border-b px-3 py-3 last:border-b-0",
               row.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
             )}
           >
@@ -325,8 +326,8 @@ function PowerRankingsView() {
             >
               {row.rank}
             </span>
-            <div className="flex items-center gap-1.5 pr-1">
-              <span className="whitespace-nowrap text-sm font-bold text-navy">
+            <div className="flex min-w-0 items-center gap-1.5 pr-1">
+              <span className="truncate text-sm font-bold text-navy">
                 {formatPowerLastName(row.player)}
               </span>
               {row.rankChange > 0 && (
