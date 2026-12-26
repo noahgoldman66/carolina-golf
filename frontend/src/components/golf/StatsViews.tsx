@@ -255,14 +255,20 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
         }
       } catch {}
 
-      if (!import.meta.env.VITE_SUPABASE_URL) return;
+      const baseSupabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "")
+        .trim()
+        .replace(/\/+$/, "")
+        .replace(/\/rest\/v1$/i, "");
+      const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+      if (!baseSupabaseUrl || !supabaseAnonKey) return;
+
       try {
         const res = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs?order=created_at.desc&limit=2000`,
+          `${baseSupabaseUrl}/rest/v1/putt_logs?order=created_at.desc&limit=2000`,
           {
             headers: {
-              apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+              apikey: supabaseAnonKey,
+              Authorization: `Bearer ${supabaseAnonKey}`,
             },
           }
         );
