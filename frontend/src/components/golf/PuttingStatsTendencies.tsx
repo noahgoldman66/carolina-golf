@@ -24,6 +24,18 @@ const BAND_OPTIONS: { id: DistanceBand; label: string }[] = [
   { id: 'custom', label: 'Custom Range' },
 ];
 
+const HEATMAP_CELLS: ({ id: MissZone; label: string } | 'HOLE')[] = [
+  { id: 'Long / Left', label: 'Long/L' },
+  { id: 'Long', label: 'Long' },
+  { id: 'Long / Right', label: 'Long/R' },
+  { id: 'Left', label: 'Left' },
+  'HOLE',
+  { id: 'Right', label: 'Right' },
+  { id: 'Short / Left', label: 'Short/L' },
+  { id: 'Short', label: 'Short' },
+  { id: 'Short / Right', label: 'Short/R' },
+];
+
 export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
   logs,
   teamLogs,
@@ -53,7 +65,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     setBreakAmountFilter('all');
   };
 
-  const matchesBaseFilters = (log: DetailedPuttLog) => {
+  const matchesConditionFilters = (log: DetailedPuttLog) => {
     if (distanceBand === '<6' && log.distanceFt >= 6) return false;
     if (distanceBand === '7-13' && (log.distanceFt < 7 || log.distanceFt > 13)) return false;
     if (distanceBand === '14-23' && (log.distanceFt < 14 || log.distanceFt > 23)) return false;
@@ -66,14 +78,18 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
       return false;
     }
 
+    if (slopeFilter !== 'all' && log.slope.toLowerCase() !== slopeFilter.toLowerCase()) return false;
+    if (breakAmountFilter !== 'all' && log.breakAmount !== breakAmountFilter) return false;
+
+    return true;
+  };
+
+  const matchesBaseFilters = (log: DetailedPuttLog) => {
+    if (!matchesConditionFilters(log)) return false;
     const logMiss = log.missLocation || log.missZone;
     if (missFilter !== 'all') {
       if (log.made || logMiss !== missFilter) return false;
     }
-
-    if (slopeFilter !== 'all' && log.slope.toLowerCase() !== slopeFilter.toLowerCase()) return false;
-    if (breakAmountFilter !== 'all' && log.breakAmount !== breakAmountFilter) return false;
-
     return true;
   };
 
@@ -82,6 +98,15 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     if (breakFilter !== 'all' && log.breakDirection.toLowerCase() !== breakFilter.toLowerCase()) return false;
     return true;
   };
+
+  const conditionLogs = useMemo(() => logs.filter(matchesConditionFilters), [
+    logs,
+    distanceBand,
+    customMin,
+    customMax,
+    slopeFilter,
+    breakAmountFilter,
+  ]);
 
   const baseFilteredLogs = useMemo(() => logs.filter(matchesBaseFilters), [
     logs,
@@ -133,6 +158,29 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
     });
   }, [baseFilteredLogs]);
 
+  const heatmapStats = useMemo(() => {
+    const scoped = conditionLogs.filter(
+      (l) => breakFilter === 'all' || l.breakDirection.toLowerCase() === breakFilter.toLowerCase()
+    );
+    const total = scoped.length;
+    const made = scoped.filter((l) => l.made).length;
+    const misses = scoped.filter((l) => !l.made);
+    const counts = new Map<MissZone, number>();
+
+    for (const m of misses) {
+      const z = m.missLocation || m.missZone;
+      if (z) counts.set(z, (counts.get(z) || 0) + 1);
+    }
+
+    const maxCount = Math.max(1, ...Array.from(counts.values()));
+    return {
+      total,
+      makePct: total > 0 ? Math.round((made / total) * 100) : 0,
+      missTotal: misses.length,
+      counts,
+      maxCount,
+    };
+  }, [conditionLogs, breakFilter]);
   const stats = useMemo(() => {
     const total = filteredLogs.length;
     if (total === 0) {
@@ -195,6 +243,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
       topExecErrors,
     };
   }, [filteredLogs]);
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 text-white space-y-4">
@@ -329,7 +378,6 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
             </select>
           </div>
         </div>
-
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           <div className="rounded-lg bg-slate-800/80 p-3 border border-slate-700/70">
             <div className="text-[11px] text-slate-400">Total SG</div>
@@ -355,6 +403,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
             <div className="text-lg font-bold text-sky-400">{stats.avgLeave} ft</div>
           </div>
         </div>
+
         {/* Side-by-Side Break Direction Comparison */}
         <div className="border-t border-slate-800 pt-3 space-y-2">
           <div className="flex items-center justify-between">
@@ -424,6 +473,81 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
             })}
           </div>
         </div>
+
+        {/* 3x3 Miss-Zone Heatmap */}
+        {heatmapStats.missTotal > 0 && (
+          <div className="border-t border-slate-800 pt-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] uppercase font-semibold text-rose-400">
+                Miss-Zone Heatmap ({heatmapStats.missTotal} Misses · Tap Zone)
+              </span>
+              {missFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setMissFilter('all')}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-white underline"
+                >
+                  Clear Zone
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 max-w-sm mx-auto">
+              {HEATMAP_CELLS.map((cell) => {
+                if (cell === 'HOLE') {
+                  return (
+                    <div
+                      key="HOLE"
+                      className="flex flex-col items-center justify-center rounded-lg bg-slate-950 border border-slate-700 py-2.5 px-1 text-center"
+                    >
+                      <span className="text-[10px] font-extrabold tracking-wider text-emerald-400">
+                        HOLE
+                      </span>
+                      <span className="text-xs font-bold text-white tabular-nums mt-0.5">
+                        {heatmapStats.makePct}% make
+                      </span>
+                    </div>
+                  );
+                }
+
+                const count = heatmapStats.counts.get(cell.id) || 0;
+                const zonePct =
+                  heatmapStats.missTotal > 0
+                    ? Math.round((count / heatmapStats.missTotal) * 100)
+                    : 0;
+                const intensity = count / heatmapStats.maxCount;
+                const isSelected = missFilter === cell.id;
+
+                const heatStyle =
+                  count === 0
+                    ? 'bg-slate-800/40 border-slate-800 text-slate-500'
+                    : intensity >= 0.75
+                      ? 'bg-rose-600/45 border-rose-400 text-white'
+                      : intensity >= 0.4
+                        ? 'bg-rose-600/25 border-rose-500/60 text-rose-100'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-100';
+
+                return (
+                  <button
+                    key={cell.id}
+                    type="button"
+                    onClick={() => setMissFilter(isSelected ? 'all' : cell.id)}
+                    className={`flex flex-col items-center justify-center rounded-lg border py-2.5 px-1 text-center transition ${heatStyle} ${
+                      isSelected ? 'ring-2 ring-sky-400' : 'hover:brightness-110'
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold uppercase opacity-85">
+                      {cell.label}
+                    </span>
+                    <span className="text-xs font-extrabold tabular-nums mt-0.5">
+                      {zonePct}% <span className="text-[10px] font-normal opacity-80">({count})</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {stats.missCount > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-800 pt-3">
