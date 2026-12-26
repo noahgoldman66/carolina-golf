@@ -134,7 +134,10 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       localStorage.setItem("carolina_golf_putt_logs", JSON.stringify([enrichedLog, ...existing]));
     } catch {}
 
-    if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
+    const rawSupabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
+    const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+
+    if (!rawSupabaseUrl || !supabaseAnonKey) {
       toast.error("Supabase env vars missing in build — trigger a fresh Redeploy in Vercel");
       return;
     }
@@ -144,13 +147,18 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       return;
     }
 
+    const baseSupabaseUrl = rawSupabaseUrl
+      .replace(/\/+$/, "")
+      .replace(/\/rest\/v1$/i, "");
+    const targetUrl = `${baseSupabaseUrl}/rest/v1/putt_logs`;
+
     try {
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/putt_logs`, {
+      const res = await fetch(targetUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
           Prefer: "return=minimal",
         },
         body: JSON.stringify({
@@ -174,7 +182,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       });
       if (!res.ok) {
         const errText = await res.text();
-        toast.error(`Supabase sync failed (${res.status}): ${errText}`);
+        toast.error(`Supabase sync failed (${res.status}) at ${targetUrl}: ${errText}`);
       }
     } catch (err) {
       toast.error(`Network error syncing putt: ${err instanceof Error ? err.message : String(err)}`);
@@ -488,6 +496,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             </>
           )}
         </section>
+
         <section className="space-y-3">
           <GhostModeBar
             drill={drill}
