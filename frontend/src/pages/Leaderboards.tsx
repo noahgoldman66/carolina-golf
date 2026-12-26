@@ -204,7 +204,6 @@ export default function Leaderboards() {
                   );
                 })}
               </div>
-
               <div className="overflow-hidden rounded-2xl border bg-white" data-testid="leaderboard-list">
                 {rows.map((r) => (
                   <div
@@ -246,12 +245,14 @@ export default function Leaderboards() {
     </div>
   );
 }
+
 function formatPowerLastName(fullName: string): string {
   const trimmed = fullName.trim();
   if (trimmed === "Niall Sheils Donegan") return "Sheils Donegan";
   const parts = trimmed.split(/\s+/);
   return parts.length > 1 ? parts.slice(1).join(" ") : trimmed;
 }
+
 function PowerRankingsView() {
   const { rounds } = usePowerRounds();
   const [tournamentsOnly, setTournamentsOnly] = useState(false);
@@ -306,7 +307,7 @@ function PowerRankingsView() {
           <span>Rank</span>
           <span>Player</span>
           <span className="text-right">Rating</span>
-          <span className="text-right">Prev Wk</span>
+          <span className="text-right">Prev</span>
         </div>
         {rankings.map((row) => (
           <div
@@ -324,8 +325,7 @@ function PowerRankingsView() {
             >
               {row.rank}
             </span>
-
-                       <div className="flex items-center gap-1.5 pr-1">
+            <div className="flex items-center gap-1.5 pr-1">
               <span className="whitespace-nowrap text-sm font-bold text-navy">
                 {formatPowerLastName(row.player)}
               </span>
@@ -358,6 +358,7 @@ function PowerRankingsView() {
           </div>
         ))}
       </div>
+
       {players.length >= 2 && h2h && (
         <div className="space-y-4 rounded-2xl border bg-white p-4" data-testid="power-h2h-card">
           <div className="flex items-center gap-2">
