@@ -344,47 +344,66 @@ const ARG_EXPECTED_STROKES_TABLE: Record<
   number,
   Record<ScrambleLie, number>
 > = {
-  10: { fairway: 2.224, rough: 2.5, sand: 2.39 },
-  15: { fairway: 2.3, rough: 2.52, sand: 2.48 },
+  7: { fairway: 2.11, rough: 2.26, sand: 2.4 },
+  8: { fairway: 2.14, rough: 2.29, sand: 2.41 },
+  9: { fairway: 2.16, rough: 2.31, sand: 2.42 },
+  10: { fairway: 2.18, rough: 2.34, sand: 2.43 },
+  11: { fairway: 2.2, rough: 2.36, sand: 2.44 },
+  12: { fairway: 2.22, rough: 2.39, sand: 2.45 },
+  13: { fairway: 2.25, rough: 2.42, sand: 2.46 },
+  14: { fairway: 2.27, rough: 2.44, sand: 2.47 },
+  15: { fairway: 2.29, rough: 2.46, sand: 2.48 },
+  16: { fairway: 2.31, rough: 2.49, sand: 2.49 },
+  17: { fairway: 2.33, rough: 2.51, sand: 2.5 },
+  18: { fairway: 2.36, rough: 2.54, sand: 2.51 },
+  19: { fairway: 2.38, rough: 2.56, sand: 2.52 },
   20: { fairway: 2.4, rough: 2.59, sand: 2.53 },
-  25: { fairway: 2.455, rough: 2.6375, sand: 2.6025 },
-  30: { fairway: 2.51, rough: 2.69, sand: 2.68 },
-  35: { fairway: 2.555, rough: 2.73, sand: 2.745 },
+  21: { fairway: 2.41, rough: 2.6, sand: 2.54 },
+  22: { fairway: 2.42, rough: 2.61, sand: 2.56 },
+  23: { fairway: 2.44, rough: 2.62, sand: 2.57 },
+  24: { fairway: 2.45, rough: 2.63, sand: 2.58 },
+  25: { fairway: 2.46, rough: 2.65, sand: 2.59 },
+  26: { fairway: 2.47, rough: 2.66, sand: 2.61 },
+  27: { fairway: 2.48, rough: 2.67, sand: 2.62 },
+  28: { fairway: 2.5, rough: 2.68, sand: 2.63 },
+  29: { fairway: 2.51, rough: 2.69, sand: 2.65 },
+  30: { fairway: 2.52, rough: 2.7, sand: 2.66 },
+  31: { fairway: 2.53, rough: 2.71, sand: 2.68 },
+  32: { fairway: 2.54, rough: 2.72, sand: 2.69 },
+  33: { fairway: 2.54, rough: 2.72, sand: 2.71 },
+  34: { fairway: 2.55, rough: 2.73, sand: 2.72 },
+  35: { fairway: 2.56, rough: 2.74, sand: 2.74 },
+  36: { fairway: 2.57, rough: 2.75, sand: 2.76 },
+  37: { fairway: 2.58, rough: 2.76, sand: 2.77 },
+  38: { fairway: 2.58, rough: 2.76, sand: 2.79 },
+  39: { fairway: 2.59, rough: 2.77, sand: 2.8 },
   40: { fairway: 2.6, rough: 2.78, sand: 2.82 },
-  45: { fairway: 2.628, rough: 2.819, sand: 2.919 },
-  50: { fairway: 2.65, rough: 2.85, sand: 2.99 },
-  55: { fairway: 2.68, rough: 2.88, sand: 3.084 },
-  60: { fairway: 2.7, rough: 2.91, sand: 3.15 },
 };
 
 export function getExpectedStrokesARG(
   yards: number,
   lie: ScrambleLie
 ): number {
-  const clamped = Math.max(10, Math.min(60, yards));
-  if (ARG_EXPECTED_STROKES_TABLE[clamped]) {
-    return ARG_EXPECTED_STROKES_TABLE[clamped][lie];
-  }
-
-  const lower = Math.floor(clamped / 5) * 5;
-  const upper = Math.ceil(clamped / 5) * 5;
-  const t = (clamped - lower) / (upper - lower);
-
-  const lowerVal = ARG_EXPECTED_STROKES_TABLE[lower][lie];
-  const upperVal = ARG_EXPECTED_STROKES_TABLE[upper][lie];
-
-  return Number((lowerVal + t * (upperVal - lowerVal)).toFixed(4));
+  const rounded = Math.round(yards);
+  const clamped = Math.max(7, Math.min(40, rounded));
+  return ARG_EXPECTED_STROKES_TABLE[clamped][lie];
 }
 
 export function calculateArgStrokesGained(
   yards: number,
   lie: ScrambleLie,
-  leaveFeet: number
+  leaveFeet: number,
+  nextLie: "green" | ScrambleLie = "green",
+  nextYards: number = 0
 ): number {
   const startExpected = getExpectedStrokesARG(yards, lie);
-  if (leaveFeet <= 0) {
-    return Number((startExpected - 1).toFixed(3));
+  if (nextLie === "green") {
+    if (leaveFeet <= 0) {
+      return Number((startExpected - 1).toFixed(3));
+    }
+    const endExpected = 1 + getExpectedPutts(leaveFeet);
+    return Number((startExpected - endExpected).toFixed(3));
   }
-  const endExpected = 1 + getExpectedPutts(leaveFeet);
+  const endExpected = 1 + getExpectedStrokesARG(nextYards, nextLie);
   return Number((startExpected - endExpected).toFixed(3));
 }
