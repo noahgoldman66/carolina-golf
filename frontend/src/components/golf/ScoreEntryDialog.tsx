@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { PuttLoggerModal } from "./PuttLoggerModal";
 import { RandomSGPuttTracker } from "./RandomSGPuttTracker";
+import { ScrambleSimTracker } from "./ScrambleSimTracker";
 import { calculatePuttStrokesGained, type DetailedPuttLog } from "../../lib/golf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -102,6 +103,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     breakAmount?: "Straight" | "1%" | "2%" | "3%";
     breakDirection?: "Left-to-Right" | "Right-to-Left" | "Straight";
     fromRandomSG?: boolean;
+    onScrambleSave?: (result: { made: boolean; sg: number; leaveFeet?: number }) => void;
   } | null>(null);
   const [randomSgCompletion, setRandomSgCompletion] = useState<{
     seq: number;
@@ -212,7 +214,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       });
     }
   };
-
   const ctx = useQuery({
     queryKey: ["drill-context", drill.id, playerId],
     queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
@@ -221,6 +222,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const isSGCorridor = drill.tool === "sg_corridor" || drill.name.trim().toLowerCase() === "sg corridor challenge";
   const isRaceTo50 = drill.tool === "race_to_50" || drill.name.toLowerCase().includes("race to 50");
   const isWedgeWindows = drill.tool === "wedge_windows" || drill.name.toLowerCase().includes("wedge windows");
+  const isScrambleSim = drill.tool === "scramble_sim" || drill.name.toLowerCase().includes("scramble");
   const randomSgRange = (() => {
     const key = `${drill.tool ?? ""} ${drill.name}`.toLowerCase();
     if (key.includes("random_sg_3_10") || (key.includes("random sg") && key.includes("3-10"))) return [3, 10] as const;
@@ -242,6 +244,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       return shots;
     });
   }, []);
+
   const submit = useMutation({
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
@@ -275,12 +278,14 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     },
   });
 
-  const handleSubmit = () => {
+  const handleSubmitWithScore = (overrideScore?: number) => {
     primeAudio();
     if (!playerId) return toast.error("Select your name first");
     if (effectivePin.length !== 4) return toast.error("Enter your 4-digit PIN");
     let value: number;
-    if (drill.scoring_type === "pass_fail") {
+    if (overrideScore !== undefined) {
+      value = overrideScore;
+    } else if (drill.scoring_type === "pass_fail") {
       if (passed === null) return toast.error("Choose PASS or FAIL");
       value = passed ? 1 : 0;
     } else if (drill.scoring_type === "time") {
@@ -299,6 +304,8 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     submit.mutate({ player_id: playerId, pin: effectivePin, drill_id: drill.id, score: value, notes });
   };
 
+  const handleSubmit = () => handleSubmitWithScore();
+
   const recordElapsed = (secs: number) => {
     setMm(String(Math.floor(secs / 60)));
     setSs(String(secs % 60).padStart(2, "0"));
@@ -315,6 +322,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     setTrackerShots(0);
     setPuttLogs([]);
     setRandomSgCompletion(null);
+    setPendingPutt(null);
   };
 
   const madeCount = puttLogs.filter((l) => l.made).length;
@@ -512,6 +520,21 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           {isSGCorridor && <SGCorridorTracker onTotal={onTrackerTotal} />}
           {isRaceTo50 && <RaceTo50Tracker onTotal={onTrackerTotal} />}
           {isWedgeWindows && <WedgeWindowsTracker onTotal={onTrackerTotal} />}
+          {isScrambleSim && (
+            <ScrambleSimTracker
+              onOpenPuttModal={({ distanceFeet, onSavePutt }) => {
+                setPendingPutt({
+                  distanceFt: distanceFeet,
+                  made: true,
+                  onScrambleSave: onSavePutt,
+                });
+              }}
+              onCompleteRound={({ totalSG }) => {
+                setScore(String(totalSG));
+                handleSubmitWithScore(totalSG);
+              }}
+            />
+          )}
           {randomSgRange && (
             <RandomSGPuttTracker
               minFt={randomSgRange[0]}
@@ -549,7 +572,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
               }}
             />
           )}
-
           {drill.scoring_type === "numeric" && (
             <>
               <Label className="text-sm font-bold text-navy">
@@ -623,7 +645,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
 
-        {drill.category === "Putting" && pendingPutt && (
+        {(drill.category === "Putting" || isScrambleSim) && pendingPutt && (
           <PuttLoggerModal
             isOpen={Boolean(pendingPutt)}
             drillId={drill.id}
@@ -635,6 +657,13 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
             initialBreakDirection={pendingPutt.breakDirection}
             onSave={(log) => {
               persistPuttLog(log);
+              if (pendingPutt.onScrambleSave) {
+                pendingPutt.onScrambleSave({
+                  made: log.made,
+                  sg: log.strokesGained,
+                  leaveFeet: log.leaveDistanceFt,
+                });
+              }
               if (pendingPutt.fromRandomSG) {
                 setRandomSgCompletion((prev) => ({
                   seq: (prev?.seq ?? 0) + 1,
