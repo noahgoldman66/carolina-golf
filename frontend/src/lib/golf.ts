@@ -338,3 +338,53 @@ export function calculatePuttStrokesGained(
   const leaveExpected = getExpectedPutts(Math.max(0.5, leaveDistanceFt));
   return Number((startExpected - (1 + leaveExpected)).toFixed(3));
 }
+export type ScrambleLie = "fairway" | "rough" | "sand";
+
+const ARG_EXPECTED_STROKES_TABLE: Record<
+  number,
+  Record<ScrambleLie, number>
+> = {
+  10: { fairway: 2.224, rough: 2.5, sand: 2.39 },
+  15: { fairway: 2.3, rough: 2.52, sand: 2.48 },
+  20: { fairway: 2.4, rough: 2.59, sand: 2.53 },
+  25: { fairway: 2.455, rough: 2.6375, sand: 2.6025 },
+  30: { fairway: 2.51, rough: 2.69, sand: 2.68 },
+  35: { fairway: 2.555, rough: 2.73, sand: 2.745 },
+  40: { fairway: 2.6, rough: 2.78, sand: 2.82 },
+  45: { fairway: 2.628, rough: 2.819, sand: 2.919 },
+  50: { fairway: 2.65, rough: 2.85, sand: 2.99 },
+  55: { fairway: 2.68, rough: 2.88, sand: 3.084 },
+  60: { fairway: 2.7, rough: 2.91, sand: 3.15 },
+};
+
+export function getExpectedStrokesARG(
+  yards: number,
+  lie: ScrambleLie
+): number {
+  const clamped = Math.max(10, Math.min(60, yards));
+  if (ARG_EXPECTED_STROKES_TABLE[clamped]) {
+    return ARG_EXPECTED_STROKES_TABLE[clamped][lie];
+  }
+
+  const lower = Math.floor(clamped / 5) * 5;
+  const upper = Math.ceil(clamped / 5) * 5;
+  const t = (clamped - lower) / (upper - lower);
+
+  const lowerVal = ARG_EXPECTED_STROKES_TABLE[lower][lie];
+  const upperVal = ARG_EXPECTED_STROKES_TABLE[upper][lie];
+
+  return Number((lowerVal + t * (upperVal - lowerVal)).toFixed(4));
+}
+
+export function calculateArgStrokesGained(
+  yards: number,
+  lie: ScrambleLie,
+  leaveFeet: number
+): number {
+  const startExpected = getExpectedStrokesARG(yards, lie);
+  if (leaveFeet <= 0) {
+    return Number((startExpected - 1).toFixed(3));
+  }
+  const endExpected = 1 + getExpectedPutts(leaveFeet);
+  return Number((startExpected - endExpected).toFixed(3));
+}
