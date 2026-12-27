@@ -6,12 +6,16 @@ import {
 } from "@/lib/golf";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { RefreshCw, CheckCircle2, Flag } from "lucide-react";
+
+export type PinSide = "Green to Work With" | "Short-Sided";
 
 export interface ScrambleHoleRecord {
   hole: number;
   yards: number;
   lie: ScrambleLie;
+  pinSide: PinSide;
   leaveFeet: number;
   argSG: number;
   puttSG: number;
@@ -46,7 +50,9 @@ function rollScenario(lieFilter: ScrambleLie | "all") {
     lieFilter === "all"
       ? LIES[Math.floor(Math.random() * LIES.length)]
       : lieFilter;
-  return { yards, lie };
+  const pinSide: PinSide =
+    Math.random() < 0.25 ? "Short-Sided" : "Green to Work With";
+  return { yards, lie, pinSide };
 }
 
 export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
@@ -57,10 +63,17 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
   const [lieFilter, setLieFilter] = useState<ScrambleLie | "all">("all");
   const [scenario, setScenario] = useState(() => rollScenario("all"));
   const [leaveFeet, setLeaveFeet] = useState<number>(6);
+  const [leaveInput, setLeaveInput] = useState<string>("6");
   const [records, setRecords] = useState<ScrambleHoleRecord[]>([]);
 
   const currentHole = records.length + 1;
   const isComplete = records.length >= totalHoles;
+
+  const updateLeave = (ft: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(ft)));
+    setLeaveFeet(clamped);
+    setLeaveInput(String(clamped));
+  };
 
   const stats = useMemo(() => {
     const argSG = records.reduce((sum, r) => sum + r.argSG, 0);
@@ -105,6 +118,7 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
           hole: currentHole,
           yards: scenario.yards,
           lie: scenario.lie,
+          pinSide: scenario.pinSide,
           leaveFeet: 0,
           argSG,
           puttSG: 0,
@@ -115,7 +129,7 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
       setRecords(nextRecords);
       if (nextRecords.length < totalHoles) {
         setScenario(rollScenario(lieFilter));
-        setLeaveFeet(6);
+        updateLeave(6);
       }
       return;
     }
@@ -130,6 +144,7 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
             hole: currentHole,
             yards: scenario.yards,
             lie: scenario.lie,
+            pinSide: scenario.pinSide,
             leaveFeet,
             argSG,
             puttSG: sg,
@@ -140,12 +155,11 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
         setRecords(nextRecords);
         if (nextRecords.length < totalHoles) {
           setScenario(rollScenario(lieFilter));
-          setLeaveFeet(6);
+          updateLeave(6);
         }
       },
     });
   };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -216,19 +230,29 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
 
       {!isComplete ? (
         <div className="rounded-xl border p-4 space-y-4 bg-card">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="outline">
                 Hole {currentHole} of {totalHoles}
               </Badge>
               <Badge className="capitalize">{scenario.lie}</Badge>
+              <Badge
+                variant="outline"
+                className={
+                  scenario.pinSide === "Short-Sided"
+                    ? "border-amber-500/50 bg-amber-500/10 text-amber-700 font-semibold"
+                    : "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 font-semibold"
+                }
+              >
+                {scenario.pinSide}
+              </Badge>
             </div>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={handleReroll}
-              className="h-7 px-2 text-xs"
+              className="h-7 px-2 text-xs shrink-0"
             >
               <RefreshCw className="w-3.5 h-3.5 mr-1" /> Re-roll
             </Button>
@@ -243,33 +267,56 @@ export const ScrambleSimTracker: React.FC<ScrambleSimTrackerProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="font-medium">Chip Proximity (Leave)</span>
-              <span className="font-bold">
-                {leaveFeet === 0 ? "0 ft (Holed!)" : `${leaveFeet} ft`}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={100}
+                  value={leaveInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setLeaveInput(raw);
+                    if (raw === "") {
+                      setLeaveFeet(0);
+                      return;
+                    }
+                    const parsed = Number(raw);
+                    if (!Number.isNaN(parsed)) {
+                      setLeaveFeet(Math.max(0, Math.min(100, Math.round(parsed))));
+                    }
+                  }}
+                  onBlur={() => updateLeave(leaveFeet)}
+                  className="h-8 w-16 text-center font-bold px-1.5"
+                />
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {leaveFeet === 0 ? "ft (Holed!)" : "ft"}
+                </span>
+              </div>
             </div>
 
             <input
               type="range"
               min={0}
-              max={30}
+              max={40}
               step={1}
-              value={leaveFeet}
-              onChange={(e) => setLeaveFeet(Number(e.target.value))}
+              value={Math.min(40, leaveFeet)}
+              onChange={(e) => updateLeave(Number(e.target.value))}
               className="w-full accent-primary"
             />
 
-            <div className="grid grid-cols-6 gap-1.5 pt-1">
-              {[0, 2, 4, 6, 10, 15].map((ft) => (
+            <div className="grid grid-cols-6 gap-1.5 pt-0.5">
+              {[0, 2, 4, 6, 12, 25].map((ft) => (
                 <Button
                   key={ft}
                   type="button"
                   size="sm"
                   variant={leaveFeet === ft ? "default" : "outline"}
                   className="text-xs px-1"
-                  onClick={() => setLeaveFeet(ft)}
+                  onClick={() => updateLeave(ft)}
                 >
                   {ft === 0 ? "Hole" : `${ft}ft`}
                 </Button>
