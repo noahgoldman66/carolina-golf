@@ -114,6 +114,13 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     breakAmount: "Straight" | "1%" | "2%" | "3%";
     breakDirection: "Left-to-Right" | "Right-to-Left" | "Straight";
   } | null>(null);
+  useEffect(() => {
+    if (!pendingPutt) return;
+    const modalEl = document.querySelector('[data-testid="score-entry-modal"]');
+    if (modalEl) {
+      modalEl.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [pendingPutt]);
 
   useEffect(() => {
     const timed = Boolean(drill.timer_minutes || drill.name?.toLowerCase().includes("hurricane"));
@@ -662,7 +669,19 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                   made: log.made,
                   sg: log.strokesGained,
                   leaveFeet: log.leaveDistanceFt,
+                });              if (pendingPutt.onScrambleSave) {
+                pendingPutt.onScrambleSave({
+                  made: log.made,
+                  sg: log.strokesGained,
+                  leaveFeet: log.leaveDistanceFt,
                 });
+                requestAnimationFrame(() => {
+                  const modalEl = document.querySelector('[data-testid="score-entry-modal"]');
+                  if (modalEl) {
+                    modalEl.scrollTo({ top: modalEl.scrollHeight, behavior: "smooth" });
+                  }
+                });
+              }
               }
               if (pendingPutt.fromRandomSG) {
                 setRandomSgCompletion((prev) => ({
