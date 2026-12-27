@@ -77,6 +77,7 @@ DRILLS = [
     N("6 for 5 Up & Down Challenge", SG, "lower", 5, "attempts", "Set up 5 different short game shots (relatively straightforward, all different types). Hit from one location trying to get up and down, then move to the next location for all 5 locations. To complete the drill, get 4 shots up and down AND hole at least 1 of the 5 shots during a single 5-station rotation. Score = total attempts needed to complete (Goal: 5 attempts or less)."),
     P("3 Foot Circle Chipping Drill", SG, "Set up 3 ft circles around holes (or measure as you chip) across 9 bump-and-run chipping locations. Land the ball inside the 3 ft circle to move up to the next location; miss and move back 1 location. Goal is to finish all 9 locations."),
     P("Chipping Spot Ladder Drill", SG, "Lay down 1 alignment stick/club 20 ft away, horizontal to your chipping line. Pace 3 ft forward and lay another stick/club, repeating 3 more times until you have 5 sticks/clubs creating 4 zones (each 3 ft deep). Starting with the closest zone, land a chip between clubs 1 & 2 to advance to zone 2. Make = move up 1 zone, miss = move back 1 zone. Move all the way up the ladder (zones 1-4) and all the way back down (zones 4-1); drill is completed when you hit all 8 zones."),
+    N("Scramble Simulator (10-40 yds)", SG, "higher", 0, "SG", "Play a 9- or 18-hole scramble round from 10–40 yards across Fairway, Rough, and Sand lies. Enter your chip proximity to log Around-the-Green SG and finish out each putt.", decimal=True, step=0.1, tool="scramble_sim"),        
 ]
 
 
