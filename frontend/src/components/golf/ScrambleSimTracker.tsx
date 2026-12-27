@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import {
-  ScrambleLie,
+  type ScrambleLie,
   getExpectedStrokesARG,
   calculateArgStrokesGained,
 } from "@/lib/golf";
