@@ -22,7 +22,7 @@ import { PageHeading } from "@/components/golf/AppShell";
 import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput } from "@/components/golf/PlayerPicker";
 import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
-import { INITIAL_POWER_ROUNDS, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
+import { INITIAL_POWER_ROUNDS, POWER_ROUNDS_KEY, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 import { DEFAULT_MENS_ROSTER, useQualifyingState, useSaveQualifyingState, type QualifyingRound } from "@/lib/qualifying";
 
 export default function Coach() {
@@ -52,7 +52,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-      <TabsContent value="export" className="space-y-4"><QualifyingAdmin /><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+      <TabsContent value="export" className="space-y-4"><QualifyingAdmin pin={pin} /><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -1085,9 +1085,12 @@ function PowerRankingsAdmin({ pin }: { pin: string }) {
   );
 }
 // ---------------- Qualifying Leaderboard Admin ----------------
-function QualifyingAdmin() {
+function QualifyingAdmin({ pin }: { pin: string }) {
+  const qc = useQueryClient();
   const { qualifying } = useQualifyingState();
-  const save = useSaveQualifyingState();
+  const saveQualifying = useSaveQualifyingState();
+  const { rounds: loadedPowerRounds } = usePowerRounds();
+  const savePowerRounds = useSavePowerRounds(pin);
 
   const [titleInput, setTitleInput] = useState(qualifying.title);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1104,10 +1107,58 @@ function QualifyingAdmin() {
     setScoresText("");
   };
 
+  const getLatestPowerRounds = (): PowerRound[] => {
+    const cached = qc.getQueryData<PowerRound[]>(POWER_ROUNDS_KEY);
+    return cached && cached.length > 0 ? cached : loadedPowerRounds;
+  };
+
+  const syncRoundToPowerRankings = (
+    round: QualifyingRound,
+    qualifierTitle: string,
+    isNew: boolean,
+  ) => {
+    if (Object.keys(round.scores).length < 2) {
+      toast.info("Saved to Qualifying (enter 2+ players to include in Power Rankings)");
+      return;
+    }
+
+    const currentPower = getLatestPowerRounds();
+    const powerEntry: PowerRound = {
+      id: round.id,
+      name: `${qualifierTitle} · ${round.label}`,
+      date: round.date,
+      type: "Qualifying",
+      scores: round.scores,
+    };
+
+    const exists = currentPower.some((r) => r.id === round.id);
+    const nextPower = exists
+      ? currentPower.map((r) => (r.id === round.id ? powerEntry : r))
+      : [...currentPower, powerEntry];
+
+    savePowerRounds.mutate(
+      {
+        rounds: nextPower,
+        notifyTitle: isNew ? `${qualifierTitle} (${round.label})` : undefined,
+        notifyMessage: isNew
+          ? `${round.label} scores posted — Qualifying & Power Rankings updated!`
+          : undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.success(`${round.label} synced to Power Rankings!`);
+        },
+        onError: (e) => {
+          toast.error(errMsg(e, "Saved Qualifying, but Power Rankings sync failed"));
+        },
+      },
+    );
+  };
+
   const handleSaveTitle = () => {
     const trimmed = titleInput.trim();
     if (!trimmed) return toast.error("Enter a qualifier title");
-    save.mutate(
+    saveQualifying.mutate(
       { ...qualifying, title: trimmed },
       { onSuccess: () => toast.success(`Qualifier title set to "${trimmed}"`) },
     );
@@ -1128,6 +1179,8 @@ function QualifyingAdmin() {
       return toast.error("Enter at least 1 player score (e.g., Carson Bertagnole: 67)");
     }
 
+    const finalTitle = activeTitle.trim() || qualifying.title;
+    const isNew = !editingId;
     const updatedRound: QualifyingRound = {
       id: editingId ?? `q_${Date.now()}`,
       label,
@@ -1139,11 +1192,11 @@ function QualifyingAdmin() {
       ? qualifying.rounds.map((r) => (r.id === editingId ? updatedRound : r))
       : [...qualifying.rounds, updatedRound];
 
-    save.mutate(
-      { title: activeTitle.trim() || qualifying.title, rounds: nextRounds },
+    saveQualifying.mutate(
+      { title: finalTitle, rounds: nextRounds },
       {
         onSuccess: () => {
-          toast.success(`${editingId ? "Updated" : "Saved"} ${updatedRound.label}`);
+          syncRoundToPowerRankings(updatedRound, finalTitle, isNew);
           clearForm();
         },
       },
@@ -1164,24 +1217,28 @@ function QualifyingAdmin() {
   const handleDeleteRound = (r: QualifyingRound) => {
     if (!window.confirm(`Delete "${r.label}" from ${qualifying.title}?`)) return;
     const nextRounds = qualifying.rounds.filter((item) => item.id !== r.id);
-    save.mutate(
+    saveQualifying.mutate(
       { ...qualifying, rounds: nextRounds },
       {
         onSuccess: () => {
+          const currentPower = getLatestPowerRounds();
+          const nextPower = currentPower.filter((item) => item.id !== r.id);
+          if (nextPower.length !== currentPower.length) {
+            savePowerRounds.mutate({ rounds: nextPower });
+          }
           toast.success(`Deleted ${r.label}`);
           if (editingId === r.id) clearForm();
         },
       },
     );
   };
-
   return (
     <div className="argyle-corner space-y-4 rounded-2xl border bg-white p-6" data-testid="qualifying-admin">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-lg font-extrabold text-navy">Qualifying Leaderboard</p>
           <p className="text-sm text-slate-ink">
-            {qualifying.rounds.length} round{qualifying.rounds.length === 1 ? "" : "s"} active · Gross totals &amp; round-over-round movement
+            {qualifying.rounds.length} round{qualifying.rounds.length === 1 ? "" : "s"} active · Auto-syncs to Power Rankings (1.0x)
           </p>
         </div>
         {qualifying.rounds.length > 0 && (
@@ -1190,10 +1247,10 @@ function QualifyingAdmin() {
             variant="outline"
             className="h-10 text-xs text-lose"
             onClick={() => {
-              if (!window.confirm("Clear all rounds to start a fresh qualifier?")) return;
-              save.mutate(
+              if (!window.confirm("Clear rounds to start a new qualifier? (Rounds stay saved in Power Rankings history.)")) return;
+              saveQualifying.mutate(
                 { title: activeTitle.trim() || qualifying.title, rounds: [] },
-                { onSuccess: () => { clearForm(); toast.success("Qualifier cleared"); } },
+                { onSuccess: () => { clearForm(); toast.success("Started fresh qualifier"); } },
               );
             }}
           >
@@ -1215,7 +1272,7 @@ function QualifyingAdmin() {
           <Button
             type="button"
             onClick={handleSaveTitle}
-            disabled={save.isPending}
+            disabled={saveQualifying.isPending}
             className="h-11 shrink-0 rounded-xl bg-carolina px-4 font-extrabold text-white hover:bg-[#3a8bc2]"
           >
             Save Title
@@ -1278,10 +1335,10 @@ function QualifyingAdmin() {
 
         <Button
           type="submit"
-          disabled={save.isPending}
+          disabled={saveQualifying.isPending || savePowerRounds.isPending}
           className="h-11 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]"
         >
-          {editingId ? "Update Qualifying Round" : "Save Qualifying Round"}
+          {editingId ? "Update Round & Sync Power Rankings" : "Save Round & Sync Power Rankings"}
         </Button>
       </form>
 
