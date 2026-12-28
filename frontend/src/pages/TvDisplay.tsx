@@ -1,0 +1,490 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Crown, Flame, Minus, Radio, Trophy } from "lucide-react";
+import { apiGet } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { formatScore, shortName, teamShort, timeAgo } from "@/lib/golf";
+import type { FeedOut, LeaderRow } from "@/lib/types";
+import { computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
+import {
+  computeQualifyingStandings,
+  formatQualifyingLastName,
+  useQualifyingState,
+} from "@/lib/qualifying";
+
+type SlideId = "qualifying-power" | "season-activity";
+
+export default function TvDisplay() {
+  const [slide, setSlide] = useState<SlideId>("qualifying-power");
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setSlide((prev) =>
+        prev === "qualifying-power" ? "season-activity" : "qualifying-power",
+      );
+    }, 18_000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    let wakeLock: { release?: () => Promise<void> } | null = null;
+    const requestWakeLock = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock) {
+          wakeLock = await nav.wakeLock.request("screen");
+        }
+      } catch {}
+    };
+    requestWakeLock();
+    return () => {
+      wakeLock?.release?.();
+    };
+  }, []);
+
+  const { qualifying } = useQualifyingState();
+  const { rounds: powerRounds } = usePowerRounds();
+
+  const seasonLb = useQuery({
+    queryKey: ["tv-season-lb"],
+    queryFn: () => apiGet<LeaderRow[]>("/leaderboard?mode=season&team=all&season=current"),
+    refetchInterval: 30_000,
+  });
+
+  const feedQuery = useQuery({
+    queryKey: ["tv-feed"],
+    queryFn: () => apiGet<FeedOut>("/feed?offset=0&limit=15"),
+    refetchInterval: 30_000,
+  });
+
+  const qualifyingRows = useMemo(
+    () => computeQualifyingStandings(qualifying.rounds),
+    [qualifying.rounds],
+  );
+  const powerRows = useMemo(
+    () => computePowerRankings(powerRounds, false),
+    [powerRounds],
+  );
+
+  const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
+  const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? []).slice(0, 8);
+  const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? []).slice(0, 6);
+  const tickerItems = useMemo(() => {
+    const items: { tag: string; text: string; highlight?: boolean }[] = [];
+
+    if (qualifyingRows.length > 0) {
+      const qSummary = qualifyingRows
+        .slice(0, 8)
+        .map((r) => {
+          const scoreStr =
+            r.roundScores.length > 1
+              ? `${r.roundScores.join("-")}: ${r.total}`
+              : `${r.total}`;
+          const move =
+            r.rankChange > 0
+              ? ` ▲${r.rankChange}`
+              : r.rankChange < 0
+              ? ` ▼${Math.abs(r.rankChange)}`
+              : "";
+          return `${r.rank}. ${formatQualifyingLastName(r.player)} (${scoreStr}${move})`;
+        })
+        .join("   •   ");
+      items.push({
+        tag: qualifying.title.toUpperCase(),
+        text: qSummary,
+        highlight: true,
+      });
+    }
+
+    feedEvents.forEach((e) => {
+      const tag =
+        e.kind === "crown"
+          ? "CROWN CAPTURED"
+          : e.kind === "match"
+          ? "21 RESULT"
+          : "BADGE UNLOCKED";
+      const text =
+        e.kind === "match"
+          ? e.label
+          : `${shortName(e.player_name)} (${teamShort(e.team)}) ${e.kind === "crown" ? "captured" : "earned"} ${e.label}`;
+      items.push({
+        tag,
+        text,
+        highlight: true,
+      });
+    });
+
+    if (powerRows.length > 0) {
+      const pSummary = powerRows
+        .slice(0, 8)
+        .map((r) => `${r.rank}. ${formatQualifyingLastName(r.player)} (${r.rating.toFixed(2)})`)
+        .join("   •   ");
+      items.push({
+        tag: "MEN'S POWER RANKINGS",
+        text: pSummary,
+      });
+    }
+
+    feedItems.forEach((a) => {
+      const badge = a.is_record
+        ? " [NEW #1 RECORD!]"
+        : a.is_pb
+        ? " [NEW PB]"
+        : "";
+      items.push({
+        tag: a.is_record ? "RECORD ALERT" : "PRACTICE LOG",
+        text: `${shortName(a.player_name)} (${teamShort(a.team)}) — ${a.drill_name}: ${formatScore(a.score, a)}${badge}`,
+        highlight: a.is_record,
+      });
+    });
+
+    if (seasonRows.length > 0) {
+      const sSummary = seasonRows
+        .slice(0, 6)
+        .map((r) => `${r.rank}. ${r.name} (${r.value} pts)`)
+        .join("   •   ");
+      items.push({
+        tag: "SEASON POINTS",
+        text: sSummary,
+      });
+    }
+
+    if (items.length === 0) {
+      items.push({
+        tag: "CAROLINA GOLF",
+        text: "Locker Room Command Center Live · Log drills on your phone to appear here in real time",
+      });
+    }
+
+    return items;
+  }, [qualifying.title, qualifyingRows, powerRows, feedEvents, feedItems, seasonRows]);
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B192E] text-white select-none">
+      <header className="argyle-bg flex shrink-0 items-center justify-between border-b-2 border-carolina px-8 py-4">
+        <div className="flex items-center gap-4">
+          <div className="flex size-12 rotate-45 items-center justify-center rounded-xl bg-carolina shadow-md">
+            <Trophy className="size-6 -rotate-45 text-navy" strokeWidth={2.5} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl font-black tracking-tight uppercase">
+                Carolina Golf
+              </h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-300">
+                <Radio className="size-3.5 animate-pulse" /> LIVE
+              </span>
+            </div>
+            <p className="text-xs font-semibold tracking-wider text-carolina uppercase">
+              Locker Room Command Center
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1.5">
+          <button
+            type="button"
+            onClick={() => setSlide("qualifying-power")}
+            className={cn(
+              "rounded-lg px-4 py-1.5 text-xs font-extrabold uppercase transition-colors",
+              slide === "qualifying-power"
+                ? "bg-carolina text-navy"
+                : "text-white/75 hover:text-white",
+            )}
+          >
+            Qualifying &amp; Power Rankings
+          </button>
+          <button
+            type="button"
+            onClick={() => setSlide("season-activity")}
+            className={cn(
+              "rounded-lg px-4 py-1.5 text-xs font-extrabold uppercase transition-colors",
+              slide === "season-activity"
+                ? "bg-carolina text-navy"
+                : "text-white/75 hover:text-white",
+            )}
+          >
+            Season Standings &amp; Feed
+          </button>
+        </div>
+
+        <div className="text-right">
+          <p className="tnum text-2xl font-black tracking-tight">
+            {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+          </p>
+          <p className="text-xs font-semibold text-white/70">
+            {now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+          </p>
+        </div>
+      </header>
+      <main className="min-h-0 flex-1 overflow-hidden p-6">
+        {slide === "qualifying-power" ? (
+          <div className="grid h-full grid-cols-2 gap-6">
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
+                <div>
+                  <p className="text-xs font-extrabold tracking-wider text-carolina uppercase">
+                    Active Qualifier
+                  </p>
+                  <h2 className="text-xl font-black text-white">{qualifying.title}</h2>
+                </div>
+                <span className="rounded-full bg-carolina/20 px-3 py-1 text-xs font-extrabold text-carolina">
+                  {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
+                </span>
+              </div>
+
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                {qualifyingRows.length === 0 ? (
+                  <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">
+                    No rounds entered yet for {qualifying.title}.
+                  </div>
+                ) : (
+                  qualifyingRows.slice(0, 10).map((row) => {
+                    const scoreDisplay =
+                      row.roundScores.length > 1
+                        ? `${row.roundScores.join("-")}: ${row.total}`
+                        : `${row.total}`;
+                    return (
+                      <div
+                        key={row.player}
+                        className={cn(
+                          "flex items-center justify-between px-6 py-3",
+                          row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
+                        )}
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <span
+                            className={cn(
+                              "tnum flex size-8 items-center justify-center rounded-full text-sm font-black",
+                              row.rank === 1
+                                ? "bg-carolina text-navy"
+                                : row.rank <= 5
+                                ? "bg-white text-navy"
+                                : "bg-white/15 text-white",
+                            )}
+                          >
+                            {row.rank}
+                          </span>
+                          <span className="text-lg font-extrabold text-white">
+                            {formatQualifyingLastName(row.player)}
+                          </span>
+                          {row.rankChange > 0 && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
+                              <ArrowUp className="size-3.5" />
+                              {row.rankChange}
+                            </span>
+                          )}
+                          {row.rankChange < 0 && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
+                              <ArrowDown className="size-3.5" />
+                              {Math.abs(row.rankChange)}
+                            </span>
+                          )}
+                          {row.rankChange === 0 && row.prevRank !== null && (
+                            <Minus className="size-3.5 text-white/40" />
+                          )}
+                        </div>
+                        <span className="tnum text-lg font-black text-carolina">
+                          {scoreDisplay}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
+                <div>
+                  <p className="text-xs font-extrabold tracking-wider text-carolina uppercase">
+                    Program Standings
+                  </p>
+                  <h2 className="text-xl font-black text-white">Men&apos;s Team Power Rankings</h2>
+                </div>
+                <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
+                  {powerRounds.length} Rounds
+                </span>
+              </div>
+
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                {powerRows.slice(0, 10).map((row) => (
+                  <div
+                    key={row.player}
+                    className={cn(
+                      "flex items-center justify-between px-6 py-3",
+                      row.rank <= 3 && "border-l-4 border-l-carolina bg-carolina/10",
+                    )}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <span
+                        className={cn(
+                          "tnum flex size-8 items-center justify-center rounded-full text-sm font-black",
+                          row.rank === 1
+                            ? "bg-carolina text-navy"
+                            : row.rank <= 3
+                            ? "bg-white text-navy"
+                            : "bg-white/15 text-white",
+                        )}
+                      >
+                        {row.rank}
+                      </span>
+                      <span className="text-lg font-extrabold text-white">
+                        {formatQualifyingLastName(row.player)}
+                      </span>
+                      {row.rankChange > 0 && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
+                          <ArrowUp className="size-3.5" />
+                          {row.rankChange}
+                        </span>
+                      )}
+                      {row.rankChange < 0 && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
+                          <ArrowDown className="size-3.5" />
+                          {Math.abs(row.rankChange)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <span className="tnum text-lg font-black text-white">
+                        {row.rating.toFixed(2)}
+                      </span>
+                      <span className="tnum w-14 text-right text-xs font-semibold text-white/50">
+                        {row.prevRating !== null ? row.prevRating.toFixed(2) : "—"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : (
+          <div className="grid h-full grid-cols-2 gap-6">
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
+                <div className="flex items-center gap-2.5">
+                  <Crown className="size-6 text-carolina" />
+                  <h2 className="text-xl font-black text-white">Season Points Leaders</h2>
+                </div>
+                <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
+                  All Teams
+                </span>
+              </div>
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                {seasonRows.map((r) => (
+                  <div
+                    key={r.player_id}
+                    className={cn(
+                      "flex items-center justify-between px-6 py-3.5",
+                      r.rank <= 3 && "border-l-4 border-l-carolina bg-carolina/10",
+                    )}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <span
+                        className={cn(
+                          "tnum flex size-8 items-center justify-center rounded-full text-sm font-black",
+                          r.rank === 1 ? "bg-carolina text-navy" : "bg-white/15 text-white",
+                        )}
+                      >
+                        {r.rank}
+                      </span>
+                      <div>
+                        <p className="text-base font-extrabold text-white">{r.name}</p>
+                        <p className="text-xs font-semibold text-white/60">{teamShort(r.team)}</p>
+                      </div>
+                    </div>
+                    <span className="tnum text-lg font-black text-carolina">{r.value} pts</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
+                <div className="flex items-center gap-2.5">
+                  <Flame className="size-6 text-carolina" />
+                  <h2 className="text-xl font-black text-white">Latest Team Activity</h2>
+                </div>
+                <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-300">
+                  Auto-Updating
+                </span>
+              </div>
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                {feedItems.map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center justify-between gap-4 px-6 py-3.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-base font-extrabold text-white">
+                          {shortName(a.player_name)}
+                        </p>
+                        {a.is_record && (
+                          <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-navy uppercase">
+                            #1 Record
+                          </span>
+                        )}
+                        {!a.is_record && a.is_pb && (
+                          <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300 uppercase">
+                            PB
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs text-white/70">
+                        {a.drill_name} · {teamShort(a.team)} · {timeAgo(a.created_at)}
+                      </p>
+                    </div>
+                    <span className="tnum shrink-0 text-lg font-black text-carolina">
+                      {formatScore(a.score, a)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+      </main>
+
+      <footer className="flex h-14 shrink-0 items-center border-t-2 border-carolina bg-[#081222]">
+        <div className="flex h-full shrink-0 items-center gap-2 bg-carolina px-5 text-navy">
+          <span className="size-2.5 animate-ping rounded-full bg-navy" />
+          <span className="text-sm font-black tracking-wider uppercase">
+            Carolina Golf
+          </span>
+        </div>
+
+        <div className="relative min-w-0 flex-1 overflow-hidden py-2">
+          <div className="animate-tv-ticker items-center">
+            {[...tickerItems, ...tickerItems].map((item, idx) => (
+              <div key={idx} className="flex shrink-0 items-center gap-3 px-6">
+                <span
+                  className={cn(
+                    "rounded px-2 py-0.5 text-xs font-black tracking-wide uppercase",
+                    item.highlight
+                      ? "bg-amber-400 text-navy"
+                      : "bg-white/15 text-carolina",
+                  )}
+                >
+                  {item.tag}
+                </span>
+                <span className="text-sm font-bold tracking-wide text-white">
+                  {item.text}
+                </span>
+                <span className="pl-3 text-carolina/50">◆</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
