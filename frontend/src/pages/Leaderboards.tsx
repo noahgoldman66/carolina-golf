@@ -18,11 +18,10 @@ import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
 import { computeHeadToHead, computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
 import { computeQualifyingStandings, formatQualifyingLastName, useQualifyingState } from "@/lib/qualifying";
 
-type Mode = "qualifying" | "power" | "drill" | "category" | "season" | "challenges" | "h2h";
+type Mode = "qualifying" | "power" | "drill" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
   { id: "season", label: "Season Points" },
   { id: "drill", label: "Individual Drill" },
-  { id: "category", label: "Category" },
   { id: "challenges", label: "Challenges" },
   { id: "h2h", label: "21 Head-to-Head" },
   { id: "power", label: "Power Rankings" },
@@ -101,7 +100,7 @@ export default function Leaderboards() {
             ))}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
           {MODES.map((m) => (
             <button
               key={m.id}
