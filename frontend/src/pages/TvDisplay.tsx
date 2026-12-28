@@ -169,32 +169,51 @@ export default function TvDisplay() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B192E] text-white select-none">
-      <header className="argyle-bg flex shrink-0 items-center justify-between border-b-2 border-carolina px-8 py-4">
-        <div className="flex items-center gap-4">
-          <div className="flex size-12 rotate-45 items-center justify-center rounded-xl bg-carolina shadow-md">
-            <Trophy className="size-6 -rotate-45 text-navy" strokeWidth={2.5} />
+      <style>{`
+        @keyframes carolinaTvMarquee {
+          0% { transform: translate3d(0, 0, 0); }
+          100% { transform: translate3d(-50%, 0, 0); }
+        }
+        .carolina-tv-ticker-track {
+          display: flex !important;
+          flex-direction: row !important;
+          flex-wrap: nowrap !important;
+          align-items: center !important;
+          width: max-content !important;
+          white-space: nowrap !important;
+          animation: carolinaTvMarquee 45s linear infinite !important;
+        }
+        .carolina-tv-ticker-track:hover {
+          animation-play-state: paused !important;
+        }
+      `}</style>
+
+      <header className="argyle-bg flex shrink-0 items-center justify-between border-b-2 border-carolina px-6 py-3">
+        <div className="flex items-center gap-3.5">
+          <div className="flex size-10 rotate-45 items-center justify-center rounded-xl bg-carolina shadow-md">
+            <Trophy className="size-5 -rotate-45 text-navy" strokeWidth={2.5} />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-black tracking-tight uppercase">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-black tracking-tight uppercase">
                 Carolina Golf
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-300">
-                <Radio className="size-3.5 animate-pulse" /> LIVE
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
+                <Radio className="size-3 animate-pulse" /> LIVE
               </span>
             </div>
-            <p className="text-xs font-semibold tracking-wider text-carolina uppercase">
+            <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">
               Locker Room Command Center
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1.5">
+        <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1">
           <button
             type="button"
             onClick={() => setSlide("qualifying-power")}
             className={cn(
-              "rounded-lg px-4 py-1.5 text-xs font-extrabold uppercase transition-colors",
+              "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
               slide === "qualifying-power"
                 ? "bg-carolina text-navy"
                 : "text-white/75 hover:text-white",
@@ -206,7 +225,7 @@ export default function TvDisplay() {
             type="button"
             onClick={() => setSlide("season-activity")}
             className={cn(
-              "rounded-lg px-4 py-1.5 text-xs font-extrabold uppercase transition-colors",
+              "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
               slide === "season-activity"
                 ? "bg-carolina text-navy"
                 : "text-white/75 hover:text-white",
@@ -217,24 +236,24 @@ export default function TvDisplay() {
         </div>
 
         <div className="text-right">
-          <p className="tnum text-2xl font-black tracking-tight">
+          <p className="tnum text-xl font-black tracking-tight">
             {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
           </p>
-          <p className="text-xs font-semibold text-white/70">
+          <p className="text-[11px] font-semibold text-white/70">
             {now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
           </p>
         </div>
       </header>
-      <main className="min-h-0 flex-1 overflow-hidden p-6">
+      <main className="min-h-0 flex-1 overflow-hidden p-4">
         {slide === "qualifying-power" ? (
-          <div className="grid h-full grid-cols-2 gap-6">
+          <div className="grid h-full grid-cols-2 gap-4">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
-              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
-                  <p className="text-xs font-extrabold tracking-wider text-carolina uppercase">
+                  <p className="text-[11px] font-extrabold tracking-wider text-carolina uppercase">
                     Active Qualifier
                   </p>
-                  <h2 className="text-xl font-black text-white">{qualifying.title}</h2>
+                  <h2 className="text-lg font-black text-white">{qualifying.title}</h2>
                 </div>
                 <span className="rounded-full bg-carolina/20 px-3 py-1 text-xs font-extrabold text-carolina">
                   {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
@@ -256,14 +275,14 @@ export default function TvDisplay() {
                       <div
                         key={row.player}
                         className={cn(
-                          "flex items-center justify-between px-6 py-3",
+                          "flex items-center justify-between px-5 py-2",
                           row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
                         )}
                       >
-                        <div className="flex items-center gap-3.5">
+                        <div className="flex items-center gap-3">
                           <span
                             className={cn(
-                              "tnum flex size-8 items-center justify-center rounded-full text-sm font-black",
+                              "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
                               row.rank === 1
                                 ? "bg-carolina text-navy"
                                 : row.rank <= 5
@@ -273,26 +292,26 @@ export default function TvDisplay() {
                           >
                             {row.rank}
                           </span>
-                          <span className="text-lg font-extrabold text-white">
+                          <span className="text-base font-extrabold text-white">
                             {formatQualifyingLastName(row.player)}
                           </span>
                           {row.rankChange > 0 && (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
-                              <ArrowUp className="size-3.5" />
+                              <ArrowUp className="size-3" />
                               {row.rankChange}
                             </span>
                           )}
                           {row.rankChange < 0 && (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
-                              <ArrowDown className="size-3.5" />
+                              <ArrowDown className="size-3" />
                               {Math.abs(row.rankChange)}
                             </span>
                           )}
                           {row.rankChange === 0 && row.prevRank !== null && (
-                            <Minus className="size-3.5 text-white/40" />
+                            <Minus className="size-3 text-white/40" />
                           )}
                         </div>
-                        <span className="tnum text-lg font-black text-carolina">
+                        <span className="tnum text-base font-black text-carolina">
                           {scoreDisplay}
                         </span>
                       </div>
@@ -303,12 +322,12 @@ export default function TvDisplay() {
             </section>
 
             <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
-              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
-                  <p className="text-xs font-extrabold tracking-wider text-carolina uppercase">
+                  <p className="text-[11px] font-extrabold tracking-wider text-carolina uppercase">
                     Program Standings
                   </p>
-                  <h2 className="text-xl font-black text-white">Men&apos;s Team Power Rankings</h2>
+                  <h2 className="text-lg font-black text-white">Men&apos;s Team Power Rankings</h2>
                 </div>
                 <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
                   {powerRounds.length} Rounds
@@ -320,14 +339,14 @@ export default function TvDisplay() {
                   <div
                     key={row.player}
                     className={cn(
-                      "flex items-center justify-between px-6 py-3",
+                      "flex items-center justify-between px-5 py-2",
                       row.rank <= 3 && "border-l-4 border-l-carolina bg-carolina/10",
                     )}
                   >
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex items-center gap-3">
                       <span
                         className={cn(
-                          "tnum flex size-8 items-center justify-center rounded-full text-sm font-black",
+                          "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
                           row.rank === 1
                             ? "bg-carolina text-navy"
                             : row.rank <= 3
@@ -337,27 +356,27 @@ export default function TvDisplay() {
                       >
                         {row.rank}
                       </span>
-                      <span className="text-lg font-extrabold text-white">
+                      <span className="text-base font-extrabold text-white">
                         {formatQualifyingLastName(row.player)}
                       </span>
                       {row.rankChange > 0 && (
                         <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
-                          <ArrowUp className="size-3.5" />
+                          <ArrowUp className="size-3" />
                           {row.rankChange}
                         </span>
                       )}
                       {row.rankChange < 0 && (
                         <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
-                          <ArrowDown className="size-3.5" />
+                          <ArrowDown className="size-3" />
                           {Math.abs(row.rankChange)}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-4">
-                      <span className="tnum text-lg font-black text-white">
+                    <div className="flex items-center gap-3">
+                      <span className="tnum text-base font-black text-white">
                         {row.rating.toFixed(2)}
                       </span>
-                      <span className="tnum w-14 text-right text-xs font-semibold text-white/50">
+                      <span className="tnum w-12 text-right text-xs font-semibold text-white/50">
                         {row.prevRating !== null ? row.prevRating.toFixed(2) : "—"}
                       </span>
                     </div>
@@ -367,12 +386,12 @@ export default function TvDisplay() {
             </section>
           </div>
         ) : (
-          <div className="grid h-full grid-cols-2 gap-6">
+          <div className="grid h-full grid-cols-2 gap-4">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
-              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
-                <div className="flex items-center gap-2.5">
-                  <Crown className="size-6 text-carolina" />
-                  <h2 className="text-xl font-black text-white">Season Points Leaders</h2>
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
+                <div className="flex items-center gap-2">
+                  <Crown className="size-5 text-carolina" />
+                  <h2 className="text-lg font-black text-white">Season Points Leaders</h2>
                 </div>
                 <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
                   All Teams
@@ -383,35 +402,35 @@ export default function TvDisplay() {
                   <div
                     key={r.player_id}
                     className={cn(
-                      "flex items-center justify-between px-6 py-3.5",
+                      "flex items-center justify-between px-5 py-2.5",
                       r.rank <= 3 && "border-l-4 border-l-carolina bg-carolina/10",
                     )}
                   >
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex items-center gap-3">
                       <span
                         className={cn(
-                          "tnum flex size-8 items-center justify-center rounded-full text-sm font-black",
+                          "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
                           r.rank === 1 ? "bg-carolina text-navy" : "bg-white/15 text-white",
                         )}
                       >
                         {r.rank}
                       </span>
                       <div>
-                        <p className="text-base font-extrabold text-white">{r.name}</p>
-                        <p className="text-xs font-semibold text-white/60">{teamShort(r.team)}</p>
+                        <p className="text-sm font-extrabold text-white">{r.name}</p>
+                        <p className="text-[11px] font-semibold text-white/60">{teamShort(r.team)}</p>
                       </div>
                     </div>
-                    <span className="tnum text-lg font-black text-carolina">{r.value} pts</span>
+                    <span className="tnum text-base font-black text-carolina">{r.value} pts</span>
                   </div>
                 ))}
               </div>
             </section>
 
             <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
-              <div className="flex items-center justify-between border-b border-white/15 bg-white/5 px-6 py-4">
-                <div className="flex items-center gap-2.5">
-                  <Flame className="size-6 text-carolina" />
-                  <h2 className="text-xl font-black text-white">Latest Team Activity</h2>
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
+                <div className="flex items-center gap-2">
+                  <Flame className="size-5 text-amber-400" />
+                  <h2 className="text-lg font-black text-white">Latest Team Activity</h2>
                 </div>
                 <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-300">
                   Auto-Updating
@@ -419,13 +438,10 @@ export default function TvDisplay() {
               </div>
               <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
                 {feedItems.map((a) => (
-                  <div
-                    key={a.id}
-                    className="flex items-center justify-between gap-4 px-6 py-3.5"
-                  >
-                    <div className="min-w-0 flex-1">
+                  <div key={a.id} className="flex items-center justify-between px-5 py-2.5">
+                    <div className="min-w-0 pr-4">
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-base font-extrabold text-white">
+                        <p className="truncate text-sm font-extrabold text-white">
                           {shortName(a.player_name)}
                         </p>
                         {a.is_record && (
@@ -434,16 +450,16 @@ export default function TvDisplay() {
                           </span>
                         )}
                         {!a.is_record && a.is_pb && (
-                          <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300 uppercase">
+                          <span className="rounded bg-carolina px-1.5 py-0.5 text-[10px] font-black text-navy uppercase">
                             PB
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-xs text-white/70">
+                      <p className="truncate text-[11px] font-semibold text-white/65">
                         {a.drill_name} · {teamShort(a.team)} · {timeAgo(a.created_at)}
                       </p>
                     </div>
-                    <span className="tnum shrink-0 text-lg font-black text-carolina">
+                    <span className="tnum shrink-0 text-base font-black text-carolina">
                       {formatScore(a.score, a)}
                     </span>
                   </div>
@@ -454,18 +470,18 @@ export default function TvDisplay() {
         )}
       </main>
 
-      <footer className="flex h-14 shrink-0 items-center border-t-2 border-carolina bg-[#081222]">
-        <div className="flex h-full shrink-0 items-center gap-2 bg-carolina px-5 text-navy">
-          <span className="size-2.5 animate-ping rounded-full bg-navy" />
-          <span className="text-sm font-black tracking-wider uppercase">
+      <footer className="relative z-20 flex h-14 w-full shrink-0 items-center overflow-hidden border-t-2 border-carolina bg-[#081222]">
+        <div className="z-10 flex h-full shrink-0 items-center gap-2 bg-carolina px-5 text-navy shadow-md">
+          <span className="size-2.5 animate-pulse rounded-full bg-navy" />
+          <span className="text-sm font-black tracking-wider uppercase whitespace-nowrap">
             Carolina Golf
           </span>
         </div>
 
-        <div className="relative min-w-0 flex-1 overflow-hidden py-2">
-          <div className="animate-tv-ticker items-center">
+        <div className="relative flex h-full min-w-0 flex-1 items-center overflow-hidden">
+          <div className="carolina-tv-ticker-track">
             {[...tickerItems, ...tickerItems].map((item, idx) => (
-              <div key={idx} className="flex shrink-0 items-center gap-3 px-6">
+              <div key={idx} className="inline-flex shrink-0 items-center gap-3 px-6 whitespace-nowrap">
                 <span
                   className={cn(
                     "rounded px-2 py-0.5 text-xs font-black tracking-wide uppercase",
