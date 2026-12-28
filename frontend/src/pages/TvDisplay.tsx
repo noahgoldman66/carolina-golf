@@ -181,7 +181,7 @@ export default function TvDisplay() {
           align-items: center !important;
           width: max-content !important;
           white-space: nowrap !important;
-          animation: carolinaTvMarquee 45s linear infinite !important;
+          animation: carolinaTvMarquee 135s linear infinite !important;
         }
         .carolina-tv-ticker-track:hover {
           animation-play-state: paused !important;
