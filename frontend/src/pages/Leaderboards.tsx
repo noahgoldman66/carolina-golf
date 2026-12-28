@@ -132,7 +132,7 @@ export default function Leaderboards() {
             <DirectionBadge direction={drill.direction} />
           </div>
         )}
-        {(mode === "category" || mode === "season") && (
+                {mode === "season" && (
           <p className="text-xs text-slate-ink" data-testid="lb-points-rule">Points: 1 per drill completed.</p>
         )}
       </div>
