@@ -46,7 +46,6 @@ export default function Leaderboards() {
     if (to) params.set("end", to);
   }
   if (mode === "drill" && drill) params.set("drill_id", drill.id);
-  if (mode === "category") params.set("category", category);
 
   const lb = useQuery({
     queryKey: ["leaderboard", params.toString()],
@@ -132,20 +131,6 @@ export default function Leaderboards() {
             </Select>
             <DirectionBadge direction={drill.direction} />
           </div>
-        )}
-        {mode === "category" && (
-          <Select value={category} onValueChange={(v: string) => setCategory(v)}>
-            <SelectTrigger data-testid="lb-category-select" className="h-12 w-full bg-white font-semibold sm:w-96">
-              <SelectValue>{(v) => String(v)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {["All", ...CATEGORIES].map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         )}
         {(mode === "category" || mode === "season") && (
           <p className="text-xs text-slate-ink" data-testid="lb-points-rule">Points: 1 per drill completed.</p>
