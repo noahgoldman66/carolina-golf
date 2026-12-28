@@ -55,7 +55,7 @@ export default function TvDisplay() {
 
   const seasonLb = useQuery({
     queryKey: ["tv-season-lb"],
-    queryFn: () => apiGet<LeaderRow[]>("/leaderboard?mode=season&team=all&season=current"),
+    queryFn: () => apiGet<LeaderRow[]>("/leaderboard?mode=season&team=Men's%20Team&season=current"),
     refetchInterval: 30_000,
   });
 
@@ -394,7 +394,7 @@ export default function TvDisplay() {
                   <h2 className="text-lg font-black text-white">Season Points Leaders</h2>
                 </div>
                 <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
-                  All Teams
+                  Men&apos;s Team
                 </span>
               </div>
               <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
