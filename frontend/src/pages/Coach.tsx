@@ -23,6 +23,7 @@ import { Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { PinInput } from "@/components/golf/PlayerPicker";
 import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 import { INITIAL_POWER_ROUNDS, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
+import { DEFAULT_MENS_ROSTER, useQualifyingState, useSaveQualifyingState, type QualifyingRound } from "@/lib/qualifying";
 
 export default function Coach() {
   const [pin, setPin] = useState(getCoachPin());
@@ -51,7 +52,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-       <TabsContent value="export" className="space-y-4"><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+      <TabsContent value="export" className="space-y-4"><QualifyingAdmin /><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -1080,6 +1081,254 @@ function PowerRankingsAdmin({ pin }: { pin: string }) {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+// ---------------- Qualifying Leaderboard Admin ----------------
+function QualifyingAdmin() {
+  const { qualifying } = useQualifyingState();
+  const save = useSaveQualifyingState();
+
+  const [titleInput, setTitleInput] = useState(qualifying.title);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [roundLabel, setRoundLabel] = useState("");
+  const [roundDate, setRoundDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [scoresText, setScoresText] = useState("");
+
+  const activeTitle = titleInput || qualifying.title;
+
+  const clearForm = () => {
+    setEditingId(null);
+    setRoundLabel("");
+    setRoundDate(new Date().toISOString().slice(0, 10));
+    setScoresText("");
+  };
+
+  const handleSaveTitle = () => {
+    const trimmed = titleInput.trim();
+    if (!trimmed) return toast.error("Enter a qualifier title");
+    save.mutate(
+      { ...qualifying, title: trimmed },
+      { onSuccess: () => toast.success(`Qualifier title set to "${trimmed}"`) },
+    );
+  };
+
+  const handleSaveRound = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = roundLabel.trim() || `Round ${qualifying.rounds.length + 1}`;
+    const scores: Record<string, number> = {};
+
+    scoresText.split(/\r?\n/).forEach((line) => {
+      const [rawP, rawS] = line.split(/[:,-]/).map((s) => s.trim());
+      const val = parseFloat(rawS);
+      if (rawP && !Number.isNaN(val)) scores[rawP] = val;
+    });
+
+    if (Object.keys(scores).length === 0) {
+      return toast.error("Enter at least 1 player score (e.g., Carson Bertagnole: 67)");
+    }
+
+    const updatedRound: QualifyingRound = {
+      id: editingId ?? `q_${Date.now()}`,
+      label,
+      date: roundDate,
+      scores,
+    };
+
+    const nextRounds = editingId
+      ? qualifying.rounds.map((r) => (r.id === editingId ? updatedRound : r))
+      : [...qualifying.rounds, updatedRound];
+
+    save.mutate(
+      { title: activeTitle.trim() || qualifying.title, rounds: nextRounds },
+      {
+        onSuccess: () => {
+          toast.success(`${editingId ? "Updated" : "Saved"} ${updatedRound.label}`);
+          clearForm();
+        },
+      },
+    );
+  };
+
+  const handleEditRound = (r: QualifyingRound) => {
+    setEditingId(r.id);
+    setRoundLabel(r.label);
+    setRoundDate(r.date);
+    setScoresText(
+      Object.entries(r.scores)
+        .map(([player, score]) => `${player}: ${score}`)
+        .join("\n"),
+    );
+  };
+
+  const handleDeleteRound = (r: QualifyingRound) => {
+    if (!window.confirm(`Delete "${r.label}" from ${qualifying.title}?`)) return;
+    const nextRounds = qualifying.rounds.filter((item) => item.id !== r.id);
+    save.mutate(
+      { ...qualifying, rounds: nextRounds },
+      {
+        onSuccess: () => {
+          toast.success(`Deleted ${r.label}`);
+          if (editingId === r.id) clearForm();
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="argyle-corner space-y-4 rounded-2xl border bg-white p-6" data-testid="qualifying-admin">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-lg font-extrabold text-navy">Qualifying Leaderboard</p>
+          <p className="text-sm text-slate-ink">
+            {qualifying.rounds.length} round{qualifying.rounds.length === 1 ? "" : "s"} active · Gross totals &amp; round-over-round movement
+          </p>
+        </div>
+        {qualifying.rounds.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 text-xs text-lose"
+            onClick={() => {
+              if (!window.confirm("Clear all rounds to start a fresh qualifier?")) return;
+              save.mutate(
+                { title: activeTitle.trim() || qualifying.title, rounds: [] },
+                { onSuccess: () => { clearForm(); toast.success("Qualifier cleared"); } },
+              );
+            }}
+          >
+            New Qualifier (Clear Rounds)
+          </Button>
+        )}
+      </div>
+
+      {/* Active Qualifier Title */}
+      <div className="space-y-1.5 rounded-xl bg-ice p-3">
+        <Label className="text-xs font-bold text-navy">Active Qualifier Title</Label>
+        <div className="flex gap-2">
+          <Input
+            value={titleInput}
+            onChange={(e) => setTitleInput(e.target.value)}
+            placeholder="e.g. Amer Ari Invitational Qualifying"
+            className="h-11 bg-white font-semibold"
+          />
+          <Button
+            type="button"
+            onClick={handleSaveTitle}
+            disabled={save.isPending}
+            className="h-11 shrink-0 rounded-xl bg-carolina px-4 font-extrabold text-white hover:bg-[#3a8bc2]"
+          >
+            Save Title
+          </Button>
+        </div>
+      </div>
+
+      {/* Add / Edit Round Form */}
+      <form onSubmit={handleSaveRound} className="space-y-3 rounded-xl border border-dashed p-3">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-extrabold text-navy">
+            {editingId ? `Editing: ${roundLabel}` : `Add Round ${qualifying.rounds.length + 1}`}
+          </p>
+          {editingId && (
+            <button type="button" onClick={clearForm} className="text-xs font-bold text-lose hover:underline">
+              Cancel Edit
+            </button>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label className="text-xs font-bold text-navy">Round Label</Label>
+            <Input
+              value={roundLabel}
+              onChange={(e) => setRoundLabel(e.target.value)}
+              placeholder={`Round ${qualifying.rounds.length + 1}`}
+              className="h-11 bg-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs font-bold text-navy">Date</Label>
+            <Input
+              type="date"
+              value={roundDate}
+              onChange={(e) => setRoundDate(e.target.value)}
+              className="h-11 bg-white"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between">
+            <Label className="text-xs font-bold text-navy">Player Gross Scores (Name: Score)</Label>
+            <button
+              type="button"
+              className="text-xs font-bold text-carolina hover:underline"
+              onClick={() => setScoresText(DEFAULT_MENS_ROSTER.map((n) => `${n}: `).join("\n"))}
+            >
+              Pre-fill Men&apos;s Roster
+            </button>
+          </div>
+          <Textarea
+            value={scoresText}
+            onChange={(e) => setScoresText(e.target.value)}
+            placeholder={"Carson Bertagnole: 67\nNiall Sheils Donegan: 69\nGrant Roscich: 70"}
+            className="min-h-28 bg-white font-mono text-xs"
+          />
+        </div>
+
+        <Button
+          type="submit"
+          disabled={save.isPending}
+          className="h-11 w-full rounded-xl bg-navy font-extrabold text-white hover:bg-[#1c3a69]"
+        >
+          {editingId ? "Update Qualifying Round" : "Save Qualifying Round"}
+        </Button>
+      </form>
+
+      {/* Qualifying Rounds List */}
+      {qualifying.rounds.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-extrabold text-navy">Rounds ({qualifying.rounds.length})</p>
+          <div className="space-y-2">
+            {qualifying.rounds.map((r) => (
+              <div
+                key={r.id}
+                className={cn(
+                  "flex items-center justify-between gap-2 rounded-xl border p-3",
+                  editingId === r.id ? "border-carolina bg-[#EBF4FA]/70" : "bg-ice",
+                )}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-navy">{r.label}</p>
+                  <p className="text-xs text-slate-ink">
+                    {prettyDate(r.date)} · {Object.keys(r.scores).length} players
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 bg-white px-2.5 font-bold text-navy"
+                    onClick={() => handleEditRound(r)}
+                  >
+                    <Pencil className="size-3.5" /> Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 bg-white px-2.5 text-lose"
+                    onClick={() => handleDeleteRound(r)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
