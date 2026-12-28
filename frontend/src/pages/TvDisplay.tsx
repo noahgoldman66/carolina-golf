@@ -122,13 +122,13 @@ export default function TvDisplay() {
       });
     });
 
-    if (powerRows.length > 0) {
+       if (powerRows.length > 0) {
       const pSummary = powerRows
-        .slice(0, 8)
+        .slice(0, 5)
         .map((r) => `${r.rank}. ${formatQualifyingLastName(r.player)} (${r.rating.toFixed(2)})`)
         .join("   •   ");
       items.push({
-        tag: "MEN'S POWER RANKINGS",
+        tag: "MEN'S POWER RANKINGS TOP 5",
         text: pSummary,
       });
     }
