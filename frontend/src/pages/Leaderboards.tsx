@@ -16,8 +16,9 @@ import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 import { H2HBoard } from "@/components/golf/HeadToHead";
 import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
 import { computeHeadToHead, computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
+import { computeQualifyingStandings, formatQualifyingLastName, useQualifyingState } from "@/lib/qualifying";
 
-type Mode = "power" | "drill" | "category" | "season" | "challenges" | "h2h";
+type Mode = "qualifying" | "power" | "drill" | "category" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
   { id: "season", label: "Season Points" },
   { id: "drill", label: "Individual Drill" },
@@ -25,8 +26,8 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "challenges", label: "Challenges" },
   { id: "h2h", label: "21 Head-to-Head" },
   { id: "power", label: "Power Rankings" },
+  { id: "qualifying", label: "Qualifying" },
 ];
-
 export default function Leaderboards() {
   const { data: drills = [] } = useDrills();
   const me = useDevicePlayer();
@@ -51,7 +52,7 @@ export default function Leaderboards() {
   const lb = useQuery({
     queryKey: ["leaderboard", params.toString()],
     queryFn: () => apiGet<LeaderRow[]>(`/leaderboard?${params.toString()}`),
-    enabled: mode !== "power" && mode !== "challenges" && mode !== "h2h" && (mode !== "drill" || !!drill),
+   enabled: mode !== "qualifying" && mode !== "power" && mode !== "challenges" && mode !== "h2h" && (mode !== "drill" || !!drill),
   });
   const rows = lb.isError ? [] : lb.data ?? [];
 
@@ -67,7 +68,7 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
-        {mode !== "challenges" && mode !== "power" && (
+        {mode !== "challenges" && mode !== "power" && mode !== "qualifying" && (
           <div className="space-y-2" data-testid="lb-period">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1 sm:w-96">
               {([["season", "By Season"], ["dates", "By Dates"]] as const).map(([v, l]) => (
@@ -82,7 +83,7 @@ export default function Leaderboards() {
               : <DateRangeFilter value={range} onChange={setRange} id="lb" />}
           </div>
         )}
-        {mode !== "power" && (
+        {mode !== "power" && mode !== "qualifying" && (
           <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
             {(["all", ...TEAMS] as const).map((t) => (
               <button
@@ -100,7 +101,7 @@ export default function Leaderboards() {
             ))}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-7">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -151,7 +152,9 @@ export default function Leaderboards() {
           <p className="text-xs text-slate-ink" data-testid="lb-points-rule">Points: 1 per drill completed.</p>
         )}
       </div>
-      {mode === "power" ? (
+            {mode === "qualifying" ? (
+        <QualifyingView />
+      ) : mode === "power" ? (
         <PowerRankingsView />
       ) : mode === "challenges" ? (
         <ChallengeBoard team={team} />
@@ -457,3 +460,95 @@ function PowerRankingsView() {
     </div>
   );
 }
+function QualifyingView() {
+  const { qualifying, isLoading } = useQualifyingState();
+  const standings = computeQualifyingStandings(qualifying.rounds);
+
+  return (
+    <div className="space-y-4" data-testid="qualifying-leaderboard-view">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3.5">
+        <div>
+          <p className="text-lg font-extrabold text-navy">{qualifying.title}</p>
+          <p className="text-xs text-slate-ink">
+            {qualifying.rounds.length === 0
+              ? "Awaiting Round 1 scores"
+              : `${qualifying.rounds.length} Round${qualifying.rounds.length === 1 ? "" : "s"} Complete · Gross Stroke Total`}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full bg-carolina/15 px-3 py-1 text-xs font-extrabold text-navy">
+          Men&apos;s Team
+        </span>
+      </div>
+
+      {isLoading ? (
+        <p className="text-sm text-slate-ink">Loading qualifying standings…</p>
+      ) : standings.length === 0 ? (
+        <div className="rounded-2xl border bg-white p-6 text-center text-sm text-slate-ink">
+          No rounds entered yet for <span className="font-bold text-navy">{qualifying.title}</span>.
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border bg-white" data-testid="qualifying-table">
+          {standings.map((row) => {
+            const lastName = formatQualifyingLastName(row.player);
+            const scoreDisplay =
+              row.roundScores.length > 1
+                ? `${row.roundScores.join("-")}: ${row.total}`
+                : `${row.total}`;
+
+            return (
+              <div
+                key={row.player}
+                className={cn(
+                  "flex items-center justify-between gap-3 border-b px-4 py-3.5 last:border-b-0",
+                  row.rank <= 5 && "border-l-4 border-l-carolina bg-[#EBF4FA]/40",
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={cn(
+                      "tnum flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
+                      row.rank === 1
+                        ? "bg-carolina text-white"
+                        : row.rank <= 5
+                        ? "bg-navy text-white"
+                        : "bg-ice-2 text-navy",
+                    )}
+                  >
+                    {row.rank}
+                  </span>
+
+                  <span className="truncate text-sm font-extrabold text-navy sm:text-base">
+                    {lastName}
+                  </span>
+
+                  {row.rankChange > 0 && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                      <ArrowUp className="size-3" />
+                      {row.rankChange}
+                    </span>
+                  )}
+                  {row.rankChange < 0 && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-700">
+                      <ArrowDown className="size-3" />
+                      {Math.abs(row.rankChange)}
+                    </span>
+                  )}
+                  {row.rankChange === 0 && row.prevRank !== null && (
+                    <span className="inline-flex shrink-0 items-center text-slate-400">
+                      <Minus className="size-3" />
+                    </span>
+                  )}
+                </div>
+
+                <span className="tnum shrink-0 text-right text-sm font-extrabold text-navy sm:text-base">
+                  {scoreDisplay}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
