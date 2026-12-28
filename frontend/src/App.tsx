@@ -6,11 +6,13 @@ import Plan from "@/pages/Plan";
 import Leaderboards from "@/pages/Leaderboards";
 import Feed from "@/pages/Feed";
 import Coach from "@/pages/Coach";
+import TvDisplay from "@/pages/TvDisplay";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
   return (
     <Routes>
+      <Route path="/tv" element={<TvDisplay />} />
       <Route element={<AppShell />}>
         <Route path="/" element={<Drills />} />
         <Route path="/plan" element={<Plan />} />
