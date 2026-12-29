@@ -47,16 +47,13 @@ export default function TvDisplay() {
     const parsed = new Date(`${param}T12:00:00`);
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
   }, []);
-  const activeDate = previewDate ?? now;
+   const activeDate = previewDate ?? now;
 
+  const dateKey = activeDate.toDateString();
 
   const celebration = useMemo(
     () => getActiveCelebrations(activeDate),
-    [
-      activeDate.getFullYear(),
-      activeDate.getMonth(),
-      activeDate.getDate(),
-    ],
+    [dateKey],
   );
 
   const { theme } = celebration;
@@ -64,26 +61,31 @@ export default function TvDisplay() {
   const motifEmojis = MOTIF_ICONS[theme.motif] ?? MOTIF_ICONS.classic;
 
    // Trigger full-screen splash on load and repeat every 20 seconds on birthdays/holidays/rivalry days
-  useEffect(() => {
+   useEffect(() => {
     if (!celebration.splashTitle) {
       setShowSplash(false);
       return;
     }
+
+    let hideTimer: ReturnType<typeof setTimeout>;
+
     const triggerSplash = () => {
       setShowSplash(true);
-      return setTimeout(() => setShowSplash(false), 6000);
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        setShowSplash(false);
+      }, 6000); // stays on screen for 6 seconds
     };
-    let hideTimer = triggerSplash();
-    const repeatTimer = setInterval(() => {
-      hideTimer = triggerSplash();
-    }, 20_000);
+
+    triggerSplash();
+    const repeatTimer = setInterval(triggerSplash, 26_000); // 6s visible + 20s leaderboard = 26s full cycle
 
     return () => {
       clearTimeout(hideTimer);
       clearInterval(repeatTimer);
     };
   }, [celebration.splashTitle]);
-
+  
   useEffect(() => {
     const t = setInterval(() => {
       setSlide((prev) =>
