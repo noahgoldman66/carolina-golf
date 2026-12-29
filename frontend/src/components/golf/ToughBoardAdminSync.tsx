@@ -17,7 +17,7 @@ interface EditableRow {
   bounce_back_opps: string;
 }
 
-const DEFAULT_PARS =;
+const DEFAULT_PARS = Array(18).fill(4);
 
 const EDIT_FIELDS: {
   key: keyof Omit<EditableRow, 'playerId' | 'playerName' | 'team'>;
