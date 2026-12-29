@@ -803,7 +803,7 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
       fontClass: "font-serif",
       motif: "claret_jug",
       badgeIcon: "",
-      backgroundImages: ["/majors/open-claret-jug.jpg"],
+      backgroundImages: ["/majors/open-claret-jug.jpeg"],
     },
     formerWinners: [
       { year: 2026, winner: "Ryan Fox" },
