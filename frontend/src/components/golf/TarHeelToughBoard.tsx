@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
+import { usePowerRounds } from '@/lib/powerRankings';
+import { DEFAULT_MENS_ROSTER } from '@/lib/qualifying';
 import {
   StatKey,
   ToughBoardPlayer,
   AllTimeRecord,
   calculateMomentumStats,
-  calculateScoringAverages,
+  calculateScoringAveragesFromPowerRounds,
   rankToughBoardPlayers,
   LOWER_IS_BETTER,
 } from '@/lib/toughBoard';
@@ -29,7 +31,9 @@ const COLUMNS: {
 ];
 
 export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '2026-27' }) => {
-  const [rawPlayers, setRawPlayers] = useState<Omit<ToughBoardPlayer, 'ranks' | 'totalPoints'>[]>([]);
+  const { rounds: powerRounds } = usePowerRounds();
+  const [statsRows, setStatsRows] = useState<any[]>([]);
+  const [scorecardsRows, setScorecardsRows] = useState<any[]>([]);
   const [records, setRecords] = useState<Record<string, AllTimeRecord>>({});
   const [teamFilter, setTeamFilter] = useState<'Men' | 'Women'>('Men');
   const [sortBy, setSortBy] = useState<'totalPoints' | StatKey>('totalPoints');
@@ -39,10 +43,9 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
     async function loadBoard() {
       setLoading(true);
 
-      const [{ data: statsData }, { data: roundsData }, { data: scorecardsData }, { data: recData }] =
+      const [{ data: statsData }, { data: scorecardsData }, { data: recData }] =
         await Promise.all([
           supabase.from('tough_board_stats').select('*').eq('season', season),
-          supabase.from('power_rankings_rounds').select('player_id, score, round_type, season').eq('season', season),
           supabase.from('tough_board_scorecards').select('player_id, pars, scores').eq('season', season),
           supabase.from('tough_board_records').select('*'),
         ]);
@@ -52,36 +55,51 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
         recMap[r.stat_key] = r;
       });
       setRecords(recMap);
-
-      const merged = (statsData || []).map((s: any) => {
-        const playerCards = (scorecardsData || []).filter((c: any) => c.player_id === s.player_id);
-        const momentum = calculateMomentumStats(playerCards);
-        const avgs = calculateScoringAverages(roundsData || [], s.player_id);
-
-        return {
-          playerId: s.player_id,
-          playerName: s.player_name,
-          team: (s.team === 'Women' ? 'Women' : 'Men') as 'Men' | 'Women',
-          stats: {
-            scramblePct: s.scramble_pct,
-            sgSand: s.sg_sand,
-            putt3to6Pct: s.putt_3_6_pct,
-            threePuttPct: s.three_putt_pct,
-            girPct: s.gir_pct,
-            qualifyingAvg: avgs.qualifyingAvg,
-            tournamentAvg: avgs.tournamentAvg,
-            gasPedal: momentum.gasPedal ?? s.gas_pedal_manual ?? null,
-            bounceBackPct: momentum.bounceBackPct ?? s.bounce_back_manual ?? null,
-          },
-        };
-      });
-
-      setRawPlayers(merged);
+      setStatsRows(statsData || []);
+      setScorecardsRows(scorecardsData || []);
       setLoading(false);
     }
 
     loadBoard();
   }, [season]);
+
+  const rawPlayers = useMemo(() => {
+    // Ensure all Men's roster players appear automatically even before Upgame CSV upload
+    const byName = new Map<string, any>();
+    for (const name of DEFAULT_MENS_ROSTER) {
+      byName.set(name.toLowerCase(), {
+        player_id: name,
+        player_name: name,
+        team: 'Men',
+      });
+    }
+    for (const s of statsRows) {
+      byName.set(s.player_name.toLowerCase(), s);
+    }
+
+    return Array.from(byName.values()).map((s: any) => {
+      const playerCards = scorecardsRows.filter((c: any) => c.player_id === s.player_id);
+      const momentum = calculateMomentumStats(playerCards);
+      const avgs = calculateScoringAveragesFromPowerRounds(powerRounds, s.player_name);
+
+      return {
+        playerId: s.player_id || s.player_name,
+        playerName: s.player_name,
+        team: (s.team === 'Women' ? 'Women' : 'Men') as 'Men' | 'Women',
+        stats: {
+          scramblePct: s.scramble_pct ?? null,
+          sgSand: s.sg_sand ?? null,
+          putt3to6Pct: s.putt_3_6_pct ?? null,
+          threePuttPct: s.three_putt_pct ?? null,
+          girPct: s.gir_pct ?? null,
+          qualifyingAvg: avgs.qualifyingAvg,
+          tournamentAvg: avgs.tournamentAvg,
+          gasPedal: momentum.gasPedal ?? s.gas_pedal_manual ?? null,
+          bounceBackPct: momentum.bounceBackPct ?? s.bounce_back_manual ?? null,
+        },
+      };
+    });
+  }, [statsRows, scorecardsRows, powerRounds]);
 
   const rankedPlayers = useMemo(() => {
     const teamPlayers = rawPlayers.filter((p) => p.team === teamFilter);
