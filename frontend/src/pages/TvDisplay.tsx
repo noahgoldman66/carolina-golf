@@ -823,7 +823,7 @@ export default function TvDisplay() {
         )}
       </main>
 
-      <footer
+            <footer
         className={cn(
           "relative z-20 flex h-14 w-full shrink-0 items-center overflow-hidden border-t-2 bg-[#081222]",
           !isSpecialTheme && "border-carolina",
@@ -869,7 +869,8 @@ export default function TvDisplay() {
             style={{ animationDuration: `${tickerDurationSec}s` }}
           >
             {[...tickerItems, ...tickerItems].map((item, idx) => (
-                             <span
+              <div key={idx} className="inline-flex shrink-0 items-center gap-3 px-6 whitespace-nowrap">
+                <span
                   className={cn(
                     "rounded px-2 py-0.5 text-xs font-black tracking-wide uppercase",
                     item.highlight
