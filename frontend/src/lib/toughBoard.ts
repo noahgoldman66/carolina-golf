@@ -1,3 +1,5 @@
+import type { PowerRound } from './powerRankings';
+
 export type StatKey =
   | 'scramblePct'
   | 'sgSand'
@@ -28,13 +30,6 @@ export interface ScorecardRecord {
   player_id: string;
   pars: number[];
   scores: number[];
-}
-
-export interface PowerRankingRound {
-  player_id: string;
-  score: number;
-  round_type: string;
-  season?: string;
 }
 
 export const LOWER_IS_BETTER: Record<StatKey, boolean> = {
@@ -98,19 +93,29 @@ export function calculateMomentumStats(scorecards: ScorecardRecord[]) {
   };
 }
 
-export function calculateScoringAverages(rounds: PowerRankingRound[], playerId: string) {
-  const playerRounds = rounds.filter((r) => r.player_id === playerId && typeof r.score === 'number');
-  const qual = playerRounds.filter((r) => r.round_type?.toLowerCase().includes('qual'));
-  const tourn = playerRounds.filter((r) => r.round_type?.toLowerCase().includes('tourn'));
+/**
+ * Computes Qualifying & Tournament Scoring Averages directly from PowerRound[]
+ */
+export function calculateScoringAveragesFromPowerRounds(
+  rounds: PowerRound[],
+  playerName: string
+) {
+  const qualScores: number[] = [];
+  const tournScores: number[] = [];
 
-  const avg = (arr: PowerRankingRound[]) =>
-    arr.length > 0
-      ? Number((arr.reduce((sum, r) => sum + r.score, 0) / arr.length).toFixed(2))
-      : null;
+  for (const r of rounds) {
+    const score = r.scores?.[playerName];
+    if (typeof score !== 'number' || Number.isNaN(score)) continue;
+    if (r.type === 'Qualifying') qualScores.push(score);
+    if (r.type === 'Tournament') tournScores.push(score);
+  }
+
+  const avg = (arr: number[]) =>
+    arr.length > 0 ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null;
 
   return {
-    qualifyingAvg: avg(qual),
-    tournamentAvg: avg(tourn),
+    qualifyingAvg: avg(qualScores),
+    tournamentAvg: avg(tournScores),
   };
 }
 
