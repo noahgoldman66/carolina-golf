@@ -315,12 +315,18 @@ export const ToughBoardAdminSync: React.FC<{ pin?: string; season?: string }> = 
         reader.readAsDataURL(file);
       });
 
-      const { data, error } = await sb.functions.invoke('parse-clippd-scorecard', {
+            const { data, error } = await sb.functions.invoke('parse-clippd-scorecard', {
         body: { imageBase64: base64, mimeType: file.type },
       });
 
-      if (error || !data?.pars || !Array.isArray(data?.players)) {
-        throw new Error(error?.message || 'Could not parse scorecard from screenshot');
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+      if (!data?.pars || !Array.isArray(data?.players)) {
+        throw new Error('Could not find 18-hole scores in screenshot');
       }
 
       let savedCount = 0;
