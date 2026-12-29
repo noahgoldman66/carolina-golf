@@ -56,12 +56,20 @@ export const STAT_WEIGHTS: Record<StatKey, number> = {
   bounceBackPct: 1,
 };
 
-export function calculateMomentumStats(scorecards: ScorecardRecord[]) {
+export function calculateMomentumStats(
+  scorecards: ScorecardRecord[],
+  baseline?: {
+    gasPedalBase?: number | null;
+    bounceBackMadeBase?: number | null;
+    bounceBackOppsBase?: number | null;
+  }
+) {
   let birdieOpportunities = 0;
-  let nextHoleToParTotal = 0;
+  let nextHoleToParTotal = baseline?.gasPedalBase ?? 0;
+  const hasGasBase = baseline?.gasPedalBase !== null && baseline?.gasPedalBase !== undefined;
 
-  let bogeyOpportunities = 0;
-  let bounceBacks = 0;
+  let bogeyOpportunities = baseline?.bounceBackOppsBase ?? 0;
+  let bounceBacks = baseline?.bounceBackMadeBase ?? 0;
 
   for (const card of scorecards) {
     if (!card.pars || !card.scores || card.pars.length < 18 || card.scores.length < 18) continue;
@@ -85,17 +93,13 @@ export function calculateMomentumStats(scorecards: ScorecardRecord[]) {
   }
 
   return {
-    gasPedal: birdieOpportunities > 0 ? nextHoleToParTotal : null,
+    gasPedal: hasGasBase || birdieOpportunities > 0 ? nextHoleToParTotal : null,
     bounceBackPct:
       bogeyOpportunities > 0
         ? Number(((bounceBacks / bogeyOpportunities) * 100).toFixed(1))
         : null,
   };
 }
-
-/**
- * Computes Qualifying & Tournament Scoring Averages directly from PowerRound[]
- */
 export function calculateScoringAveragesFromPowerRounds(
   rounds: PowerRound[],
   playerName: string
