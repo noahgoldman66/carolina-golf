@@ -123,8 +123,12 @@ export default function TvDisplay() {
   );
 
   const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
-  const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? []).slice(0, 8);
-  const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? []).slice(0, 6);
+    const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? [])
+    .filter((a) => a.team === "Men's Team")
+    .slice(0, 8);
+  const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? [])
+    .filter((e) => e.team === "Men's Team")
+    .slice(0, 6);
   const tickerItems = useMemo(() => {
     const items: { tag: string; text: string; highlight?: boolean }[] = [];
 
@@ -201,10 +205,10 @@ export default function TvDisplay() {
           : e.kind === "match"
           ? "21 RESULT"
           : "BADGE UNLOCKED";
-      const text =
-        e.kind === "match"
-          ? e.label
-          : `${shortName(e.player_name)} (${teamShort(e.team)}) ${e.kind === "crown" ? "captured" : "earned"} ${e.label}`;
+         const text =
+     e.kind === "match"
+       ? e.label
+       : `${shortName(e.player_name)} ${e.kind === "crown" ? "captured" : "earned"} ${e.label}`;
       items.push({
         tag,
         text,
@@ -218,7 +222,7 @@ export default function TvDisplay() {
         .map((r) => `${r.rank}. ${formatQualifyingLastName(r.player)} (${r.rating.toFixed(2)})`)
         .join("   •   ");
       items.push({
-        tag: "MEN'S POWER RANKINGS TOP 5",
+        tag: "POWER RANKINGS TOP 5",
         text: pSummary,
       });
     }
@@ -229,11 +233,11 @@ export default function TvDisplay() {
         : a.is_pb
         ? " [NEW PB]"
         : "";
-      items.push({
-        tag: a.is_record ? "RECORD ALERT" : "PRACTICE LOG",
-        text: `${shortName(a.player_name)} (${teamShort(a.team)}) — ${a.drill_name}: ${formatScore(a.score, a)}${badge}`,
-        highlight: a.is_record,
-      });
+        items.push({
+     tag: a.is_record ? "RECORD ALERT" : "PRACTICE LOG",
+     text: `${shortName(a.player_name)} — ${a.drill_name}: ${formatScore(a.score, a)}${badge}`,
+     highlight: a.is_record,
+   });
     });
 
     if (seasonRows.length > 0) {
@@ -823,7 +827,7 @@ export default function TvDisplay() {
                         )}
                       </div>
                       <p className="truncate text-[11px] font-semibold text-white/65">
-                        {a.drill_name} · {teamShort(a.team)} · {timeAgo(a.created_at)}
+                        {a.drill_name} · {timeAgo(a.created_at)}
                       </p>
                     </div>
                     <span className="tnum shrink-0 text-base font-black text-carolina">
