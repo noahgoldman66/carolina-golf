@@ -143,7 +143,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
             TAR HEEL TOUGH BOARD
           </h2>
           <p className="text-xs text-[#7BAFD4]">
-            Season {season} • Lowest Total Rank Wins • Tourn Avg Weighted 1.5x
+            Season {season} • Lowest Total Rank Wins
           </p>
         </div>
 
