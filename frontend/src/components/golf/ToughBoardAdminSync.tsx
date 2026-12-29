@@ -17,7 +17,10 @@ interface EditableRow {
   bounce_back_opps: string;
 }
 
-const DEFAULT_PARS = Array(18).fill(4);
+// Finley par layout (Front 34, Back 36 = Par 70)
+const DEFAULT_PARS: number[] = '3,4,3,4,4,3,4,5,4,4,4,5,4,3,5,4,3,4'
+  .split(',')
+  .map(Number);
 
 const EDIT_FIELDS: {
   key: keyof Omit<EditableRow, 'playerId' | 'playerName' | 'team'>;
@@ -44,6 +47,19 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
   const [qualScores, setQualScores] = useState<string[]>(Array(18).fill(''));
   const [savingRound, setSavingRound] = useState<boolean>(false);
   const [scanningImg, setScanningImg] = useState<boolean>(false);
+
+  const totalPar = qualPars.reduce((sum, val) => sum + (parseInt(val, 10) || 0), 0);
+  const enteredScoresCount = qualScores.filter((v) => v.trim() !== '' && !Number.isNaN(Number(v))).length;
+  const totalScore = qualScores.reduce((sum, val) => sum + (parseInt(val, 10) || 0), 0);
+  const scoreToPar = totalScore - totalPar;
+  const scoreToParStr =
+    enteredScoresCount === 0
+      ? ''
+      : scoreToPar === 0
+      ? ' (E)'
+      : scoreToPar > 0
+      ? ` (+${scoreToPar})`
+      : ` (${scoreToPar})`;
 
   const toStr = (val: number | null | undefined) =>
     val === null || val === undefined ? '' : String(val);
@@ -165,7 +181,7 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
       setStatus(`Error saving round: ${error.message}`);
     } else {
       setQualScores(Array(18).fill(''));
-      setStatus(`Saved 18-hole Qualifying round for ${qualPlayer}! Gas Pedal & Bounce Back % updated.`);
+      setStatus(`Saved 18-hole Qualifying round (${totalScore}) for ${qualPlayer}! Gas Pedal & Bounce Back % updated.`);
     }
   };
 
@@ -350,6 +366,9 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
                     {i + 1}
                   </th>
                 ))}
+                <th className="py-1 px-2.5 bg-[#0B192E] text-[#7BAFD4] font-extrabold whitespace-nowrap">
+                  Total
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -368,6 +387,9 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
                     />
                   </td>
                 ))}
+                <td className="py-1 px-2.5 font-extrabold text-slate-700 bg-slate-200/70 tnum">
+                  {totalPar}
+                </td>
               </tr>
               <tr>
                 <td className="py-1 px-2 text-left font-bold text-[#13294B]">Score</td>
@@ -385,6 +407,9 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
                     />
                   </td>
                 ))}
+                <td className="py-1 px-2.5 font-extrabold text-[#13294B] bg-[#7BAFD4]/20 tnum whitespace-nowrap">
+                  {enteredScoresCount > 0 ? `${totalScore}${scoreToParStr}` : '—'}
+                </td>
               </tr>
             </tbody>
           </table>
