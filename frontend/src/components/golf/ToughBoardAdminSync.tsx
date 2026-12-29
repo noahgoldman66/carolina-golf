@@ -40,6 +40,24 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
   };
 
   const loadRosterStats = async () => {
+    if (!supabase) {
+      setRows(
+        DEFAULT_MENS_ROSTER.map((name) => ({
+          playerId: crypto.randomUUID(),
+          playerName: name,
+          team: 'Men',
+          scramble_pct: '',
+          sg_sand: '',
+          putt_3_6_pct: '',
+          three_putt_pct: '',
+          gir_pct: '',
+          gas_pedal_manual: '',
+          bounce_back_manual: '',
+        }))
+      );
+      return;
+    }
+
     const [{ data: players }, { data: statsData }] = await Promise.all([
       supabase.from('players').select('id, name, team'),
       supabase.from('tough_board_stats').select('*').eq('season', season),
@@ -51,7 +69,6 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
     const playerByName = new Map<string, any>();
     (players || []).forEach((p: any) => playerByName.set(p.name.toLowerCase(), p));
 
-    // Seed with Men's roster + any additional players in Supabase
     const allNames = new Set<string>([
       ...DEFAULT_MENS_ROSTER,
       ...(statsData || []).map((s: any) => s.player_name),
@@ -90,6 +107,11 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
   };
 
   const handleSaveAll = async () => {
+    if (!supabase) {
+      setStatus('Supabase is not connected in this environment.');
+      return;
+    }
+
     setSaving(true);
     setStatus('');
 
@@ -119,7 +141,6 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
       setStatus(`Saved Tough Board stats for all ${rows.length} players!`);
     }
   };
-
   const handleUpgameUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -152,9 +173,15 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
 
     setStatus(`Loaded Upgame CSV into grid (${parsedRows.length} players). Click "Save All Changes" to publish.`);
   };
+
   const handleScorecardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!supabase) {
+      setStatus('Supabase is not connected in this environment.');
+      return;
+    }
 
     const text = await file.text();
     const lines = text.trim().split(/\r?\n/).slice(1);
