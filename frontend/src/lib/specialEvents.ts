@@ -28,6 +28,7 @@ export interface ThemeSpec {
     | "floral"
     | "classic";
   badgeIcon: string;
+  backgroundImages?: string[];
 }
 
 export interface PlayerBirthday {
@@ -83,7 +84,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "fireworks",
-      badgeIcon: "🎆",
+      badgeIcon: "",
     },
   },
   {
@@ -100,7 +101,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "classic",
-      badgeIcon: "🕊️",
+      badgeIcon: "",
     },
   },
   {
@@ -108,7 +109,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     title: "UNC at Duke Men's Basketball",
     kind: "rivalry",
     date: "2027-02-13",
-    tickerMessage: "GAMEDAY: UNC AT DUKE · TIPOFF 5:30 PM ET ON ABC · GTHD!",
+    tickerMessage: "GAMEDAY: UNC AT DUKE · TIPOFF 5:30 PM ET ON ABC · BEAT DOOK!",
     theme: {
       id: "unc-duke-away",
       primaryColor: "#4B9CD3",
@@ -117,7 +118,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "tar_heel_argyle",
-      badgeIcon: "🏀",
+      badgeIcon: "",
     },
   },
   {
@@ -130,11 +131,11 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       id: "super-bowl",
       primaryColor: "#1B4D3E",
       secondaryColor: "#D4AF37",
-      accentColor: "#E11D48",
+      accentColor: "#8B1E24",
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "football",
-      badgeIcon: "🏈",
+      badgeIcon: "",
     },
   },
   {
@@ -146,12 +147,12 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     theme: {
       id: "presidents",
       primaryColor: "#041E42",
-      secondaryColor: "#BF0D3E",
+      secondaryColor: "#8B1E24",
       accentColor: "#FFFFFF",
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "patriotic",
-      badgeIcon: "🇺🇸",
+      badgeIcon: "",
     },
   },
   {
@@ -159,7 +160,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     title: "Duke at UNC Men's Basketball",
     kind: "rivalry",
     date: "2027-03-06",
-    tickerMessage: "GAMEDAY IN CHAPEL HILL: DUKE AT UNC · DEAN DOME · BEAT DUKE!",
+    tickerMessage: "GAMEDAY IN CHAPEL HILL: DUKE AT UNC · DEAN DOME · BEAT DOOK!",
     theme: {
       id: "unc-duke-home",
       primaryColor: "#4B9CD3",
@@ -168,7 +169,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#13294B",
       fontClass: "font-sans",
       motif: "tar_heel_argyle",
-      badgeIcon: "🐏",
+      badgeIcon: "",
     },
   },
   {
@@ -185,7 +186,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "shamrocks",
-      badgeIcon: "☘️",
+      badgeIcon: "",
     },
   },
   {
@@ -202,7 +203,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#13294B",
       fontClass: "font-serif",
       motif: "spring",
-      badgeIcon: "🌷",
+      badgeIcon: "",
     },
   },
   {
@@ -214,12 +215,12 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     theme: {
       id: "cinco-de-mayo",
       primaryColor: "#0F766E",
-      secondaryColor: "#DC2626",
+      secondaryColor: "#991B1B",
       accentColor: "#FACC15",
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "fiesta",
-      badgeIcon: "🎉",
+      badgeIcon: "",
     },
   },
   {
@@ -230,13 +231,13 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     tickerMessage: "HAPPY MOTHER'S DAY TO ALL OUR CAROLINA GOLF MOMS!",
     theme: {
       id: "mothers-day",
-      primaryColor: "#BE185D",
+      primaryColor: "#9D174D",
       secondaryColor: "#FBCFE8",
       accentColor: "#FFFFFF",
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "floral",
-      badgeIcon: "💐",
+      badgeIcon: "",
     },
   },
   {
@@ -248,12 +249,12 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     theme: {
       id: "memorial-day",
       primaryColor: "#041E42",
-      secondaryColor: "#BF0D3E",
+      secondaryColor: "#8B1E24",
       accentColor: "#FFFFFF",
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "patriotic",
-      badgeIcon: "🇺🇸",
+      badgeIcon: "",
     },
   },
   {
@@ -270,7 +271,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "classic",
-      badgeIcon: "⛳",
+      badgeIcon: "",
     },
   },
   {
@@ -278,16 +279,16 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     title: "Independence Day",
     kind: "holiday",
     date: "2027-07-04",
-    tickerMessage: "HAPPY 4TH OF JULY! 🇺🇸",
+    tickerMessage: "HAPPY 4TH OF JULY!",
     theme: {
       id: "july-4",
       primaryColor: "#041E42",
-      secondaryColor: "#BF0D3E",
+      secondaryColor: "#8B1E24",
       accentColor: "#FFFFFF",
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "fireworks",
-      badgeIcon: "🎆",
+      badgeIcon: "",
     },
   },
   {
@@ -300,11 +301,11 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       id: "labor-day",
       primaryColor: "#13294B",
       secondaryColor: "#4B9CD3",
-      accentColor: "#BF0D3E",
+      accentColor: "#8B1E24",
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "patriotic",
-      badgeIcon: "🇺🇸",
+      badgeIcon: "",
     },
   },
   {
@@ -321,7 +322,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "halloween",
-      badgeIcon: "🎃",
+      badgeIcon: "",
     },
   },
   {
@@ -333,12 +334,12 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     theme: {
       id: "veterans-day",
       primaryColor: "#041E42",
-      secondaryColor: "#BF0D3E",
+      secondaryColor: "#8B1E24",
       accentColor: "#D4AF37",
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "patriotic",
-      badgeIcon: "🎖️",
+      badgeIcon: "",
     },
   },
   {
@@ -355,7 +356,7 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "autumn",
-      badgeIcon: "🍂",
+      badgeIcon: "",
     },
   },
   {
@@ -367,12 +368,12 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
     theme: {
       id: "christmas",
       primaryColor: "#14532D",
-      secondaryColor: "#B91C1C",
+      secondaryColor: "#991B1B",
       accentColor: "#FFFFFF",
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "snow",
-      badgeIcon: "🎄",
+      badgeIcon: "",
     },
   },
   {
@@ -389,14 +390,14 @@ export const SPECIAL_CALENDAR_EVENTS: CalendarEventConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "fireworks",
-      badgeIcon: "🥂",
+      badgeIcon: "",
     },
   },
 ];
 export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
   {
     id: "masters",
-    name: "The Masters",
+    name: "Masters",
     venue: "Augusta National Golf Club",
     startDate: "2027-04-05",
     endDate: "2027-04-11",
@@ -408,7 +409,11 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "azaleas",
-      badgeIcon: "🌺",
+      badgeIcon: "",
+      backgroundImages: [
+        "/majors/masters-azaleas.jpg",
+        "/majors/masters-hogan-bridge.jpg",
+      ],
     },
     formerWinners: [
       { year: 2026, winner: "Rory McIlroy" },
@@ -517,7 +522,11 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "wanamaker",
-      badgeIcon: "🏆",
+      badgeIcon: "",
+      backgroundImages: [
+        "/majors/pga-seal.png",
+        "/majors/pga-wanamaker.jpg",
+      ],
     },
     formerWinners: [
       { year: 2026, winner: "Scottie Scheffler" },
@@ -639,12 +648,16 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
     theme: {
       id: "us-open-week",
       primaryColor: "#041E42",
-      secondaryColor: "#BF0D3E",
+      secondaryColor: "#8B1E24",
       accentColor: "#FFFFFF",
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "patriotic",
-      badgeIcon: "🇺🇸",
+      badgeIcon: "",
+      backgroundImages: [
+        "/majors/usopen-flag.jpg",
+        "/majors/usopen-pebble-18.jpg",
+      ],
     },
     formerWinners: [
       { year: 2026, winner: "Wyndham Clark" },
@@ -777,7 +790,7 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
   },
   {
     id: "open_championship",
-    name: "The Open Championship",
+    name: "Open Championship",
     venue: "St Andrews (Old Course)",
     startDate: "2027-07-12",
     endDate: "2027-07-18",
@@ -789,7 +802,8 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
       textColor: "#FFFFFF",
       fontClass: "font-serif",
       motif: "claret_jug",
-      badgeIcon: "🏆",
+      badgeIcon: "",
+      backgroundImages: ["/majors/open-claret-jug.jpg"],
     },
     formerWinners: [
       { year: 2026, winner: "Ryan Fox" },
@@ -957,7 +971,7 @@ export const DEFAULT_CAROLINA_THEME: ThemeSpec = {
   textColor: "#FFFFFF",
   fontClass: "font-sans",
   motif: "classic",
-  badgeIcon: "⛳",
+  badgeIcon: "",
 };
 
 export interface ActiveCelebrationState {
@@ -1009,7 +1023,7 @@ export function getActiveCelebrations(now: Date = new Date()): ActiveCelebration
       textColor: "#FFFFFF",
       fontClass: "font-sans",
       motif: "confetti",
-      badgeIcon: "🎂",
+      badgeIcon: "",
     };
   }
 
@@ -1017,7 +1031,7 @@ export function getActiveCelebrations(now: Date = new Date()): ActiveCelebration
 
   if (birthdaysToday.length > 0) {
     const names = birthdaysToday.map((b) => b.player.toUpperCase()).join(" & ");
-    tickerAnnouncements.push(`🎂 HAPPY BIRTHDAY ${names}! 🎉`);
+    tickerAnnouncements.push(`HAPPY BIRTHDAY ${names}!`);
   }
 
   if (activeMajor) {
@@ -1025,14 +1039,12 @@ export function getActiveCelebrations(now: Date = new Date()): ActiveCelebration
       .map((w) => `${w.year} ${w.winner}`)
       .join(" · ");
     tickerAnnouncements.push(
-      `${activeMajor.theme.badgeIcon} ${activeMajor.name.toUpperCase()} WEEK (${activeMajor.venue.toUpperCase()}) · PAST CHAMPIONS: ${winnersString}`
+      `${activeMajor.name.toUpperCase()} WEEK (${activeMajor.venue.toUpperCase()}) · PAST CHAMPIONS: ${winnersString}`
     );
   }
 
   if (activeCalendarEvent) {
-    tickerAnnouncements.push(
-      `${activeCalendarEvent.theme.badgeIcon} ${activeCalendarEvent.tickerMessage}`
-    );
+    tickerAnnouncements.push(activeCalendarEvent.tickerMessage);
   }
 
   let splashTitle: string | null = null;
@@ -1046,7 +1058,7 @@ export function getActiveCelebrations(now: Date = new Date()): ActiveCelebration
     showConfetti = true;
   } else if (activeCalendarEvent?.kind === "rivalry") {
     splashTitle = activeCalendarEvent.title;
-    splashSubtitle = "Go Heels! Beat Duke!";
+    splashSubtitle = "Go Heels! Beat Dook!";
     showConfetti = true;
   } else if (activeCalendarEvent?.kind === "holiday") {
     splashTitle = activeCalendarEvent.title;
