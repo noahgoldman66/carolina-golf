@@ -315,7 +315,53 @@ export default function TvDisplay() {
           animation-iteration-count: infinite;
         }
       `}</style>
-
+      {isSpecialTheme && theme.backgroundImages && theme.backgroundImages.length > 0 && (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          {theme.backgroundImages.length === 1 ? (
+            <img
+              src={theme.backgroundImages[0]}
+              alt=""
+              className="h-full w-full object-cover opacity-25 mix-blend-luminosity"
+              style={{
+                maskImage:
+                  "radial-gradient(circle at center, rgba(0,0,0,0.95) 35%, rgba(0,0,0,0.15) 100%)",
+                WebkitMaskImage:
+                  "radial-gradient(circle at center, rgba(0,0,0,0.95) 35%, rgba(0,0,0,0.15) 100%)",
+              }}
+            />
+          ) : (
+            <div className="grid h-full w-full grid-cols-2">
+              <img
+                src={theme.backgroundImages[0]}
+                alt=""
+                className="h-full w-full object-cover opacity-25 mix-blend-luminosity"
+                style={{
+                  maskImage:
+                    "linear-gradient(to right, rgba(0,0,0,0.9) 25%, rgba(0,0,0,0.1) 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to right, rgba(0,0,0,0.9) 25%, rgba(0,0,0,0.1) 100%)",
+                }}
+              />
+              <img
+                src={theme.backgroundImages[1]}
+                alt=""
+                className="h-full w-full object-cover opacity-25 mix-blend-luminosity"
+                style={{
+                  maskImage:
+                    "linear-gradient(to left, rgba(0,0,0,0.9) 25%, rgba(0,0,0,0.1) 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to left, rgba(0,0,0,0.9) 25%, rgba(0,0,0,0.1) 100%)",
+                }}
+              />
+            </div>
+          )}
+          <div
+            className="absolute inset-0"
+            style={{ backgroundColor: `${theme.primaryColor}A6` }}
+          />
+        </div>
+      )}
+      
       {showSplash && celebration.splashTitle && (
         <div
           className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center"
@@ -374,9 +420,9 @@ export default function TvDisplay() {
         </div>
       )}
 
-      <header
+           <header
         className={cn(
-          "flex shrink-0 items-center justify-between border-b-2 px-6 py-3 transition-colors duration-700",
+          "relative z-10 flex shrink-0 items-center justify-between border-b-2 px-6 py-3 transition-colors duration-700",
           !isSpecialTheme && "argyle-bg border-carolina",
         )}
         style={
@@ -510,11 +556,11 @@ export default function TvDisplay() {
           </p>
         </div>
       </header>
-      <main className="min-h-0 flex-1 overflow-hidden p-4">
+            <main className="relative z-10 min-h-0 flex-1 overflow-hidden p-4">
         {activeSlide === "qualifying-power" ? (
           <div className="grid h-full grid-cols-2 gap-4">
             <section
-              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+             className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/85 backdrop-blur-sm shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
@@ -608,7 +654,7 @@ export default function TvDisplay() {
             </section>
 
             <section
-              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+             className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/85 backdrop-blur-sm shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
@@ -694,7 +740,7 @@ export default function TvDisplay() {
         ) : (
           <div className="grid h-full grid-cols-2 gap-4">
             <section
-              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+             className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/85 backdrop-blur-sm shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
@@ -745,7 +791,7 @@ export default function TvDisplay() {
             </section>
 
             <section
-              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/85 backdrop-blur-sm shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
