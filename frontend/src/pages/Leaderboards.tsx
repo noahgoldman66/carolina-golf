@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatScore, prettyDate, shortDate, teamShort, teamSlug, useDevicePlayer } from "@/lib/golf";
-import { CATEGORIES, TEAMS, type LeaderRow, type Team } from "@/lib/types";
+import { TEAMS, type LeaderRow, type Team } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { AchievementIcons, Avatar, DirectionBadge, TeamBadge } from "@/components/golf/Badges";
 import { StreakBadge } from "@/components/StreakBadge";
@@ -15,10 +15,11 @@ import { DateRangeFilter, bounds, useDateRange, useToday } from "@/components/go
 import { ChallengeBoard } from "@/components/golf/ChallengeBoard";
 import { H2HBoard } from "@/components/golf/HeadToHead";
 import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
+import { TarHeelToughBoard } from "@/components/golf/TarHeelToughBoard";
 import { computeHeadToHead, computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
 import { computeQualifyingStandings, formatQualifyingLastName, useQualifyingState } from "@/lib/qualifying";
 
-type Mode = "qualifying" | "power" | "drill" | "season" | "challenges" | "h2h";
+type Mode = "qualifying" | "power" | "tough" | "drill" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
   { id: "season", label: "Season Points" },
   { id: "drill", label: "Individual Drill" },
@@ -26,14 +27,15 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "h2h", label: "21 Head-to-Head" },
   { id: "power", label: "Power Rankings" },
   { id: "qualifying", label: "Qualifying" },
+  { id: "tough", label: "Tough Board" },
 ];
+
 export default function Leaderboards() {
   const { data: drills = [] } = useDrills();
   const me = useDevicePlayer();
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
   const [mode, setMode] = useState<Mode>("season");
   const [drillId, setDrillId] = useState("");
-  const [category, setCategory] = useState<string>("All");
   const [season, setSeason] = useState("current");
   const [period, setPeriod] = useState<"season" | "dates">("season");
   const [range, setRange] = useDateRange();
@@ -50,7 +52,13 @@ export default function Leaderboards() {
   const lb = useQuery({
     queryKey: ["leaderboard", params.toString()],
     queryFn: () => apiGet<LeaderRow[]>(`/leaderboard?${params.toString()}`),
-   enabled: mode !== "qualifying" && mode !== "power" && mode !== "challenges" && mode !== "h2h" && (mode !== "drill" || !!drill),
+    enabled:
+      mode !== "qualifying" &&
+      mode !== "power" &&
+      mode !== "tough" &&
+      mode !== "challenges" &&
+      mode !== "h2h" &&
+      (mode !== "drill" || !!drill),
   });
   const rows = lb.isError ? [] : lb.data ?? [];
 
@@ -66,22 +74,33 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
-        {mode !== "challenges" && mode !== "power" && mode !== "qualifying" && (
+        {mode !== "challenges" && mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
           <div className="space-y-2" data-testid="lb-period">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1 sm:w-96">
               {([["season", "By Season"], ["dates", "By Dates"]] as const).map(([v, l]) => (
-                <button key={v} type="button" data-testid={`lb-period-${v}`} onClick={() => setPeriod(v)}
-                  className={cn("h-10 rounded-lg text-sm font-bold transition-[background-color,color] duration-150", period === v ? "bg-navy text-white" : "text-navy hover:bg-white")}>
+                <button
+                  key={v}
+                  type="button"
+                  data-testid={`lb-period-${v}`}
+                  onClick={() => setPeriod(v)}
+                  className={cn(
+                    "h-10 rounded-lg text-sm font-bold transition-[background-color,color] duration-150",
+                    period === v ? "bg-navy text-white" : "text-navy hover:bg-white",
+                  )}
+                >
                   {l}
                 </button>
               ))}
             </div>
-            {period === "season"
-              ? <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />
-              : <DateRangeFilter value={range} onChange={setRange} id="lb" />}
+            {period === "season" ? (
+              <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />
+            ) : (
+              <DateRangeFilter value={range} onChange={setRange} id="lb" />
+            )}
           </div>
         )}
-        {mode !== "power" && mode !== "qualifying" && (
+
+        {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
           <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
             {(["all", ...TEAMS] as const).map((t) => (
               <button
@@ -99,7 +118,8 @@ export default function Leaderboards() {
             ))}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
+
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -107,8 +127,10 @@ export default function Leaderboards() {
               data-testid={`lb-mode-${m.id}`}
               onClick={() => setMode(m.id)}
               className={cn(
-                "h-11 rounded-lg border text-xs font-bold transition-colors duration-150 sm:text-sm",
-                mode === m.id ? "border-carolina bg-carolina text-white" : "bg-white text-navy hover:bg-ice",
+                "h-10 rounded-full border px-3.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 sm:text-sm",
+                mode === m.id
+                  ? "border-carolina bg-carolina text-white shadow-xs"
+                  : "border-slate-200 bg-white text-navy hover:bg-ice",
               )}
             >
               {m.label}
@@ -132,11 +154,17 @@ export default function Leaderboards() {
             <DirectionBadge direction={drill.direction} />
           </div>
         )}
-                {mode === "season" && (
-          <p className="text-xs text-slate-ink" data-testid="lb-points-rule">Points: 1 per drill completed.</p>
+
+        {mode === "season" && (
+          <p className="text-xs text-slate-ink" data-testid="lb-points-rule">
+            Points: 1 per drill completed.
+          </p>
         )}
       </div>
-            {mode === "qualifying" ? (
+
+      {mode === "tough" ? (
+        <TarHeelToughBoard season="2026-27" />
+      ) : mode === "qualifying" ? (
         <QualifyingView />
       ) : mode === "power" ? (
         <PowerRankingsView />
@@ -233,7 +261,6 @@ export default function Leaderboards() {
     </div>
   );
 }
-
 function formatPowerLastName(fullName: string): string {
   const trimmed = fullName.trim();
   if (trimmed === "Niall Sheils Donegan") return "Sheils Donegan";
@@ -314,9 +341,7 @@ function PowerRankingsView() {
               {row.rank}
             </span>
             <div className="flex min-w-0 items-center gap-1.5 pr-1">
-              <span className="truncate text-sm font-bold text-navy">
-                {formatPowerLastName(row.player)}
-              </span>
+              <span className="truncate text-sm font-bold text-navy">{formatPowerLastName(row.player)}</span>
               {row.rankChange > 0 && (
                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
                   <ArrowUp className="size-3" />
@@ -336,9 +361,7 @@ function PowerRankingsView() {
               )}
             </div>
 
-            <span className="tnum text-right text-base font-extrabold text-navy">
-              {row.rating.toFixed(2)}
-            </span>
+            <span className="tnum text-right text-base font-extrabold text-navy">{row.rating.toFixed(2)}</span>
 
             <span className="tnum text-right text-sm font-semibold text-slate-ink">
               {row.prevRating !== null ? row.prevRating.toFixed(2) : "—"}
@@ -346,7 +369,6 @@ function PowerRankingsView() {
           </div>
         ))}
       </div>
-
       {players.length >= 2 && h2h && (
         <div className="space-y-4 rounded-2xl border bg-white p-4" data-testid="power-h2h-card">
           <div className="flex items-center gap-2">
@@ -361,7 +383,9 @@ function PowerRankingsView() {
               </SelectTrigger>
               <SelectContent>
                 {players.map((pl) => (
-                  <SelectItem key={pl} value={pl}>{pl}</SelectItem>
+                  <SelectItem key={pl} value={pl}>
+                    {pl}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -374,7 +398,9 @@ function PowerRankingsView() {
               </SelectTrigger>
               <SelectContent>
                 {players.map((pl) => (
-                  <SelectItem key={pl} value={pl}>{pl}</SelectItem>
+                  <SelectItem key={pl} value={pl}>
+                    {pl}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -444,6 +470,7 @@ function PowerRankingsView() {
     </div>
   );
 }
+
 function QualifyingView() {
   const { qualifying, isLoading } = useQualifyingState();
   const standings = computeQualifyingStandings(qualifying.rounds);
@@ -535,4 +562,3 @@ function QualifyingView() {
     </div>
   );
 }
-
