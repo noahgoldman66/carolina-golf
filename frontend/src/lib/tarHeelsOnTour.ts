@@ -107,11 +107,64 @@ async function fetchTarHeelsOnTour(): Promise<TarHeelTourScore[]> {
   );
 }
 
+const MOCK_TAR_HEELS_ON_TOUR: TarHeelTourScore[] = [
+  {
+    player: "Ben Griffin",
+    tour: "PGA Tour",
+    tournament: "The Sentry",
+    position: "T4",
+    score: "-14",
+    thru: "F",
+    summary: "Ben Griffin -14 (T4, F)",
+  },
+  {
+    player: "Ryan Gerard",
+    tour: "PGA Tour",
+    tournament: "The Sentry",
+    position: "T11",
+    score: "-10",
+    thru: "thru 15",
+    summary: "Ryan Gerard -10 (T11, thru 15)",
+  },
+  {
+    player: "David Ford",
+    tour: "PGA Tour",
+    tournament: "The Sentry",
+    position: "T19",
+    score: "-7",
+    thru: "thru 12",
+    summary: "David Ford -7 (T19, thru 12)",
+  },
+  {
+    player: "Austin Hitt",
+    tour: "Korn Ferry Tour",
+    tournament: "The Bahamas Great Exuma Classic",
+    position: "T6",
+    score: "-9",
+    thru: "F",
+    summary: "Austin Hitt -9 (T6, F)",
+  },
+  {
+    player: "Dylan Menante",
+    tour: "Korn Ferry Tour",
+    tournament: "The Bahamas Great Exuma Classic",
+    position: "T16",
+    score: "-5",
+    thru: "thru 14",
+    summary: "Dylan Menante -5 (T16, thru 14)",
+  },
+];
+
 export function useTarHeelsOnTour() {
+  const isPreview =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("previewTour") === "1";
+
   return useQuery({
-    queryKey: ["tar-heels-on-tour"],
-    queryFn: fetchTarHeelsOnTour,
-    refetchInterval: 60_000, // Refresh live scores every 60 seconds
+    queryKey: ["tar-heels-on-tour", isPreview],
+    queryFn: () =>
+      isPreview ? Promise.resolve(MOCK_TAR_HEELS_ON_TOUR) : fetchTarHeelsOnTour(),
+    refetchInterval: isPreview ? false : 60_000,
     staleTime: 30_000,
   });
 }
