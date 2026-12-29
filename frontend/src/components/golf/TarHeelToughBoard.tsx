@@ -167,21 +167,26 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
   return (
     <div className="rounded-xl border border-[#13294B]/20 bg-white shadow-sm overflow-hidden">
       {/* Header */}
-      <div className="bg-[#13294B] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#7BAFD4]" />
+      <div className="bg-[#13294B] px-4 py-3.5 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+            <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#7BAFD4]" />
             TAR HEEL TOUGH BOARD
           </h2>
-          <p className="text-xs text-[#7BAFD4]">
-            Season {season} • Lowest Total Rank Wins
-            {lastUpdatedLabel ? ` • Updated on ${lastUpdatedLabel}` : ''}
-          </p>
+
+          <span className="shrink-0 rounded-full bg-[#7BAFD4]/20 border border-[#7BAFD4]/30 px-2.5 py-0.5 text-[11px] font-extrabold text-[#7BAFD4]">
+            Men&apos;s Team
+          </span>
         </div>
 
-        <span className="shrink-0 rounded-full bg-[#7BAFD4]/20 px-3 py-1 text-xs font-extrabold text-[#7BAFD4]">
-          Men&apos;s Team
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#7BAFD4]/90">
+          <span>Season {season} • Lowest Total Rank Wins</span>
+          {lastUpdatedLabel && (
+            <span className="font-medium text-white/75">
+              Updated {lastUpdatedLabel}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Scrollable Table */}
