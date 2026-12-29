@@ -59,8 +59,11 @@ export default function TvDisplay() {
   const motifEmojis = MOTIF_ICONS[theme.motif] ?? MOTIF_ICONS.classic;
 
   // Clock-driven 26s cycle: 6 seconds splash + 20 seconds leaderboards
-  const cycleSecond = Math.floor(now.getTime() / 1000) % 26;
+   const [mountTime] = useState(() => Date.now());
+  const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - mountTime) / 1000));
+  const cycleSecond = elapsedSeconds % 26;
   const showSplash = Boolean(celebration.splashTitle) && cycleSecond < 6;
+
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
