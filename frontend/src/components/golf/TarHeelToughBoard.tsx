@@ -259,7 +259,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
               rankedPlayers.map((player, idx) => (
                 <tr key={player.playerId} className="hover:bg-slate-50">
                   <td className="py-2 px-3 font-semibold text-[#13294B] sticky left-0 bg-white z-10 border-r border-slate-200 whitespace-nowrap">
-                    <span className="inline-block w-5 text-slate-400 font-mono">
+                    <span className="inline-block w-5 text-slate-400 tnum font-bold">
                       {idx + 1}.
                     </span>
                     {formatToughLastName(player.playerName)}
@@ -267,12 +267,12 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
 
                   {COLUMNS.map((col) => (
                     <React.Fragment key={`${player.playerId}-${col.key}`}>
-                      <td className="py-2 px-2 text-right font-mono text-slate-800 whitespace-nowrap">
+                      <td className="py-2 px-2 text-right tnum font-semibold text-slate-800 whitespace-nowrap">
                         {formatStat(player.stats[col.key], col)}
                       </td>
                       <td className="py-2 px-1.5 text-center border-r border-slate-200 whitespace-nowrap">
                         <span
-                          className={`inline-block min-w-[26px] rounded px-1 py-0.5 font-mono text-[11px] ${getRankBadgeStyle(
+                          className={`inline-block min-w-[26px] rounded px-1 py-0.5 tnum text-[11px] ${getRankBadgeStyle(
                             player.ranks[col.key]
                           )}`}
                         >
@@ -282,7 +282,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
                     </React.Fragment>
                   ))}
 
-                  <td className="py-2 px-3 text-center font-mono font-extrabold text-sm text-[#13294B] bg-[#7BAFD4]/15 whitespace-nowrap">
+                  <td className="py-2 px-3 text-center tnum font-extrabold text-sm text-[#13294B] bg-[#7BAFD4]/15 whitespace-nowrap">
                     {player.totalPoints}
                   </td>
                 </tr>
@@ -305,7 +305,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
                   >
                     {rec ? (
                       <div className="leading-tight">
-                        <div className="font-mono font-bold text-xs text-[#7BAFD4]">
+                        <div className="tnum font-bold text-xs text-[#7BAFD4]">
                           {formatStat(rec.record_value, col)}
                         </div>
                         <div className="text-[10px] text-slate-300 truncate max-w-[110px] mx-auto">
