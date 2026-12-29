@@ -869,12 +869,13 @@ export default function TvDisplay() {
             style={{ animationDuration: `${tickerDurationSec}s` }}
           >
             {[...tickerItems, ...tickerItems].map((item, idx) => (
-              <div key={idx} className="inline-flex shrink-0 items-center gap-3 px-6 whitespace-nowrap">
-                <span
+                             <span
                   className={cn(
                     "rounded px-2 py-0.5 text-xs font-black tracking-wide uppercase",
                     item.highlight
                       ? "bg-amber-400 text-navy"
+                      : isSpecialTheme
+                      ? "bg-[#081222]/85 text-white"
                       : "bg-white/15 text-carolina",
                   )}
                 >
