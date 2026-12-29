@@ -40,7 +40,8 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
   };
 
   const loadRosterStats = async () => {
-    if (!supabase) {
+    const sb = supabase;
+    if (!sb) {
       setRows(
         DEFAULT_MENS_ROSTER.map((name) => ({
           playerId: crypto.randomUUID(),
@@ -59,8 +60,8 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
     }
 
     const [{ data: players }, { data: statsData }] = await Promise.all([
-      supabase.from('players').select('id, name, team'),
-      supabase.from('tough_board_stats').select('*').eq('season', season),
+      sb.from('players').select('id, name, team'),
+      sb.from('tough_board_stats').select('*').eq('season', season),
     ]);
 
     const statsByName = new Map<string, any>();
@@ -107,7 +108,8 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
   };
 
   const handleSaveAll = async () => {
-    if (!supabase) {
+    const sb = supabase;
+    if (!sb) {
       setStatus('Supabase is not connected in this environment.');
       return;
     }
@@ -130,7 +132,7 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
       updated_at: new Date().toISOString(),
     }));
 
-    const { error } = await supabase
+    const { error } = await sb
       .from('tough_board_stats')
       .upsert(payload, { onConflict: 'player_id,season' });
 
@@ -178,7 +180,8 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!supabase) {
+    const sb = supabase;
+    if (!sb) {
       setStatus('Supabase is not connected in this environment.');
       return;
     }
@@ -195,7 +198,7 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
       const pars = cols.slice(2, 20).map(Number);
       const scores = cols.slice(20, 38).map(Number);
 
-      await supabase.from('tough_board_scorecards').insert({
+      await sb.from('tough_board_scorecards').insert({
         player_id: match.playerId,
         season,
         round_type: cols[1] || 'Tournament',
