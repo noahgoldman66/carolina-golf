@@ -674,7 +674,7 @@ export default function TvDisplay() {
                   >
                     Program Standings
                   </p>
-                  <h2 className="text-lg font-black text-white">Men&apos;s Team Power Rankings</h2>
+                  <h2 className="text-lg font-black text-white">Power Rankings</h2>
                 </div>
                 <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
                   {powerRounds.length} Rounds
