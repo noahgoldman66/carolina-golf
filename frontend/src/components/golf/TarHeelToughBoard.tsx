@@ -35,13 +35,13 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
   const [statsRows, setStatsRows] = useState<any[]>([]);
   const [scorecardsRows, setScorecardsRows] = useState<any[]>([]);
   const [records, setRecords] = useState<Record<string, AllTimeRecord>>({});
-  const [teamFilter, setTeamFilter] = useState<'Men' | 'Women'>('Men');
   const [sortBy, setSortBy] = useState<'totalPoints' | StatKey>('totalPoints');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadBoard() {
-      if (!supabase) {
+      const sb = supabase;
+      if (!sb) {
         setLoading(false);
         return;
       }
@@ -49,9 +49,9 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
 
       const [{ data: statsData }, { data: scorecardsData }, { data: recData }] =
         await Promise.all([
-          supabase.from('tough_board_stats').select('*').eq('season', season),
-          supabase.from('tough_board_scorecards').select('player_id, pars, scores').eq('season', season),
-          supabase.from('tough_board_records').select('*'),
+          sb.from('tough_board_stats').select('*').eq('season', season),
+          sb.from('tough_board_scorecards').select('player_id, pars, scores').eq('season', season),
+          sb.from('tough_board_records').select('*'),
         ]);
 
       const recMap: Record<string, AllTimeRecord> = {};
@@ -68,7 +68,6 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
   }, [season]);
 
   const rawPlayers = useMemo(() => {
-    // Ensure all Men's roster players appear automatically even before Upgame CSV upload
     const byName = new Map<string, any>();
     for (const name of DEFAULT_MENS_ROSTER) {
       byName.set(name.toLowerCase(), {
@@ -78,6 +77,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
       });
     }
     for (const s of statsRows) {
+      if (s.team === 'Women') continue;
       byName.set(s.player_name.toLowerCase(), s);
     }
 
@@ -89,7 +89,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
       return {
         playerId: s.player_id || s.player_name,
         playerName: s.player_name,
-        team: (s.team === 'Women' ? 'Women' : 'Men') as 'Men' | 'Women',
+        team: 'Men' as const,
         stats: {
           scramblePct: s.scramble_pct ?? null,
           sgSand: s.sg_sand ?? null,
@@ -106,8 +106,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
   }, [statsRows, scorecardsRows, powerRounds]);
 
   const rankedPlayers = useMemo(() => {
-    const teamPlayers = rawPlayers.filter((p) => p.team === teamFilter);
-    const ranked = rankToughBoardPlayers(teamPlayers);
+    const ranked = rankToughBoardPlayers(rawPlayers);
 
     if (sortBy === 'totalPoints') return ranked;
 
@@ -120,7 +119,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
       if (valB === null) return -1;
       return lowerBetter ? valA - valB : valB - valA;
     });
-  }, [rawPlayers, teamFilter, sortBy]);
+  }, [rawPlayers, sortBy]);
 
   const formatStat = (val: number | null, col: (typeof COLUMNS)[number]) => {
     if (val === null || val === undefined) return '—';
@@ -148,21 +147,9 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
           </p>
         </div>
 
-        <div className="flex rounded-lg bg-[#0B192E] p-1 text-xs font-semibold">
-          {(['Men', 'Women'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTeamFilter(t)}
-              className={`px-3 py-1 rounded-md transition ${
-                teamFilter === t
-                  ? 'bg-[#7BAFD4] text-[#13294B]'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        <span className="shrink-0 rounded-full bg-[#7BAFD4]/20 px-3 py-1 text-xs font-extrabold text-[#7BAFD4]">
+          Men&apos;s Team
+        </span>
       </div>
 
       {/* Scrollable Table */}
@@ -228,7 +215,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
             ) : rankedPlayers.length === 0 ? (
               <tr>
                 <td colSpan={20} className="py-8 text-center text-slate-400">
-                  No {teamFilter}&apos;s stats synced yet for {season}.
+                  No Men&apos;s stats synced yet for {season}.
                 </td>
               </tr>
             ) : (
