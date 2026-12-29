@@ -15,10 +15,15 @@ import { getActiveCelebrations } from "@/lib/specialEvents";
 
 type SlideId = "qualifying-power" | "season-activity";
 
+// Add any future golf screens to this list — each one automatically gets 20 seconds
+const GOLF_SLIDES: SlideId[] = ["qualifying-power", "season-activity"];
+const SPLASH_SECONDS = 6;
+const GOLF_SLIDE_SECONDS = 20;
+
 export default function TvDisplay() {
-  const [slide, setSlide] = useState<SlideId>("qualifying-power");
   const [now, setNow] = useState(() => new Date());
   const [mountTime] = useState(() => Date.now());
+  const [manualOffsetSeconds, setManualOffsetSeconds] = useState(0);
 
   const previewDate = useMemo(() => {
     const param = new URLSearchParams(window.location.search).get("previewDate");
@@ -38,22 +43,38 @@ export default function TvDisplay() {
   const { theme } = celebration;
   const isSpecialTheme = theme.id !== "carolina-default";
 
-  // Continuous 26s loop starting at 0 on load: 6 seconds splash + 20 seconds golf screens
-  const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - mountTime) / 1000));
-  const cycleSecond = elapsedSeconds % 26;
-  const showSplash = Boolean(celebration.splashTitle) && cycleSecond < 6;
+  // Dynamic master rotation: 6s Splash (if active) -> 20s per Golf Screen in GOLF_SLIDES
+  const elapsedSeconds =
+    Math.max(0, Math.floor((now.getTime() - mountTime) / 1000)) +
+    manualOffsetSeconds;
+  const hasSplash = Boolean(celebration.splashTitle);
+  const splashDuration = hasSplash ? SPLASH_SECONDS : 0;
+  const totalCycleSeconds =
+    splashDuration + GOLF_SLIDES.length * GOLF_SLIDE_SECONDS;
+
+  const cycleSecond = elapsedSeconds % totalCycleSeconds;
+  const showSplash = hasSplash && cycleSecond < splashDuration;
+
+  const golfSecondsElapsed = Math.max(0, cycleSecond - splashDuration);
+  const slideIndex = Math.min(
+    GOLF_SLIDES.length - 1,
+    Math.floor(golfSecondsElapsed / GOLF_SLIDE_SECONDS),
+  );
+  const activeSlide = GOLF_SLIDES[slideIndex];
+
+  const jumpToGolfSlide = (target: SlideId) => {
+    const targetIdx = GOLF_SLIDES.indexOf(target);
+    if (targetIdx === -1) return;
+    const desiredCycleSecond = splashDuration + targetIdx * GOLF_SLIDE_SECONDS;
+    const currentBase = Math.max(0, Math.floor((now.getTime() - mountTime) / 1000));
+    const currentMod = currentBase % totalCycleSeconds;
+    setManualOffsetSeconds(
+      (desiredCycleSecond - currentMod + totalCycleSeconds) % totalCycleSeconds,
+    );
+  };
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setSlide((prev) =>
-        prev === "qualifying-power" ? "season-activity" : "qualifying-power",
-      );
-    }, 20_000);
     return () => clearInterval(t);
   }, []);
 
@@ -131,7 +152,9 @@ export default function TvDisplay() {
     if (celebration.activeCalendarEvent) {
       items.push({
         tag: celebration.activeCalendarEvent.title.toUpperCase(),
-        text: celebration.activeCalendarEvent.tickerMessage.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim(),
+        text: celebration.activeCalendarEvent.tickerMessage
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+          .trim(),
         highlight: true,
       });
     }
@@ -414,17 +437,17 @@ export default function TvDisplay() {
         <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1">
           <button
             type="button"
-            onClick={() => setSlide("qualifying-power")}
+            onClick={() => jumpToGolfSlide("qualifying-power")}
             className={cn(
               "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
-              slide === "qualifying-power"
+              activeSlide === "qualifying-power"
                 ? !isSpecialTheme
                   ? "bg-carolina text-navy"
                   : ""
                 : "text-white/75 hover:text-white",
             )}
             style={
-              slide === "qualifying-power" && isSpecialTheme
+              activeSlide === "qualifying-power" && isSpecialTheme
                 ? {
                     backgroundColor: theme.secondaryColor,
                     color:
@@ -440,17 +463,17 @@ export default function TvDisplay() {
           </button>
           <button
             type="button"
-            onClick={() => setSlide("season-activity")}
+            onClick={() => jumpToGolfSlide("season-activity")}
             className={cn(
               "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
-              slide === "season-activity"
+              activeSlide === "season-activity"
                 ? !isSpecialTheme
                   ? "bg-carolina text-navy"
                   : ""
                 : "text-white/75 hover:text-white",
             )}
             style={
-              slide === "season-activity" && isSpecialTheme
+              activeSlide === "season-activity" && isSpecialTheme
                 ? {
                     backgroundColor: theme.secondaryColor,
                     color:
@@ -476,7 +499,7 @@ export default function TvDisplay() {
         </div>
       </header>
       <main className="min-h-0 flex-1 overflow-hidden p-4">
-        {slide === "qualifying-power" ? (
+        {activeSlide === "qualifying-power" ? (
           <div className="grid h-full grid-cols-2 gap-4">
             <section
               className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
