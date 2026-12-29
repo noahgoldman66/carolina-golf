@@ -525,7 +525,7 @@ export const PGA_MAJORS_2027: MajorChampionshipConfig[] = [
       badgeIcon: "",
       backgroundImages: [
         "/majors/pga-seal.png",
-        "/majors/pga-wanamaker.jpg",
+        "/majors/pga-wanamaker.png",
       ],
     },
     formerWinners: [
