@@ -270,6 +270,14 @@ export default function TvDisplay() {
     feedItems,
     seasonRows,
   ]);
+    const tickerDurationSec = useMemo(() => {
+    const totalChars = tickerItems.reduce(
+      (sum, item) => sum + item.tag.length + item.text.length + 12,
+      0,
+    );
+    return Math.max(90, Math.round(totalChars / 14));
+  }, [tickerItems]);
+
   return (
     <div
       className={cn(
@@ -301,7 +309,7 @@ export default function TvDisplay() {
           align-items: center !important;
           width: max-content !important;
           white-space: nowrap !important;
-          animation: carolinaTvMarquee 135s linear infinite !important;
+          animation: carolinaTvMarquee 135s linear infinite;
         }
         .carolina-tv-ticker-track:hover {
           animation-play-state: paused !important;
@@ -842,7 +850,10 @@ export default function TvDisplay() {
         </div>
 
         <div className="relative flex h-full min-w-0 flex-1 items-center overflow-hidden">
-          <div className="carolina-tv-ticker-track">
+                   <div
+            className="carolina-tv-ticker-track"
+            style={{ animationDuration: `${tickerDurationSec}s` }}
+          >
             {[...tickerItems, ...tickerItems].map((item, idx) => (
               <div key={idx} className="inline-flex shrink-0 items-center gap-3 px-6 whitespace-nowrap">
                 <span
