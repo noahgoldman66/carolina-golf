@@ -19,7 +19,7 @@ const MOTIF_ICONS: Record<ThemeSpec["motif"], string[]> = {
   azaleas: ["🌺", "🌸", "🌿"],
   wanamaker: ["🏆", "⛳", "✨"],
   patriotic: ["🇺🇸", "⭐", "🦅"],
-  claret_jug: ["🏆", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "⛳"],
+  claret_jug: ["🏆", "👑", "⛳"],
   tar_heel_argyle: ["🐏", "🏀", "🩵"],
   fireworks: ["🎆", "🎇", "✨"],
   shamrocks: ["☘️", "🍀", "💚"],
@@ -38,17 +38,15 @@ const MOTIF_ICONS: Record<ThemeSpec["motif"], string[]> = {
 export default function TvDisplay() {
   const [slide, setSlide] = useState<SlideId>("qualifying-power");
   const [now, setNow] = useState(() => new Date());
-  const [showSplash, setShowSplash] = useState(false);
 
-  // Optional: pass a test date like new Date("2027-04-08T12:00:00") to preview Masters Week or a birthday
-   const previewDate = useMemo(() => {
+  const previewDate = useMemo(() => {
     const param = new URLSearchParams(window.location.search).get("previewDate");
     if (!param) return undefined;
     const parsed = new Date(`${param}T12:00:00`);
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
   }, []);
-   const activeDate = previewDate ?? now;
 
+  const activeDate = previewDate ?? now;
   const dateKey = activeDate.toDateString();
 
   const celebration = useMemo(
@@ -60,32 +58,15 @@ export default function TvDisplay() {
   const isSpecialTheme = theme.id !== "carolina-default";
   const motifEmojis = MOTIF_ICONS[theme.motif] ?? MOTIF_ICONS.classic;
 
-   // Trigger full-screen splash on load and repeat every 20 seconds on birthdays/holidays/rivalry days
-   useEffect(() => {
-    if (!celebration.splashTitle) {
-      setShowSplash(false);
-      return;
-    }
+  // Clock-driven 26s cycle: 6 seconds splash + 20 seconds leaderboards
+  const cycleSecond = Math.floor(now.getTime() / 1000) % 26;
+  const showSplash = Boolean(celebration.splashTitle) && cycleSecond < 6;
 
-    let hideTimer: ReturnType<typeof setTimeout>;
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
-    const triggerSplash = () => {
-      setShowSplash(true);
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => {
-        setShowSplash(false);
-      }, 6000); // stays on screen for 6 seconds
-    };
-
-    triggerSplash();
-    const repeatTimer = setInterval(triggerSplash, 26_000); // 6s visible + 20s leaderboard = 26s full cycle
-
-    return () => {
-      clearTimeout(hideTimer);
-      clearInterval(repeatTimer);
-    };
-  }, [celebration.splashTitle]);
-  
   useEffect(() => {
     const t = setInterval(() => {
       setSlide((prev) =>
@@ -144,7 +125,6 @@ export default function TvDisplay() {
   const tickerItems = useMemo(() => {
     const items: { tag: string; text: string; highlight?: boolean }[] = [];
 
-    // 1. Player Birthdays Today
     if (celebration.birthdaysToday.length > 0) {
       const names = celebration.birthdaysToday
         .map((b) => b.player.toUpperCase())
@@ -156,7 +136,6 @@ export default function TvDisplay() {
       });
     }
 
-    // 2. Active PGA Major Week + Complete Former Champions List
     if (celebration.activeMajor) {
       const winnersSummary = celebration.activeMajor.formerWinners
         .map((w) => `${w.year} ${w.winner}`)
@@ -168,7 +147,6 @@ export default function TvDisplay() {
       });
     }
 
-    // 3. Holiday / UNC vs. Duke Rivalry Gameday Announcement
     if (celebration.activeCalendarEvent) {
       items.push({
         tag: `${theme.badgeIcon} ${celebration.activeCalendarEvent.title.toUpperCase()}`,
@@ -272,14 +250,14 @@ export default function TvDisplay() {
     feedItems,
     seasonRows,
   ]);
-    const tickerDurationSec = useMemo(() => {
+
+  const tickerDurationSec = useMemo(() => {
     const totalChars = tickerItems.reduce(
       (sum, item) => sum + item.tag.length + item.text.length + 12,
       0,
     );
     return Math.max(90, Math.round(totalChars / 14));
   }, [tickerItems]);
-
   return (
     <div
       className={cn(
@@ -323,7 +301,6 @@ export default function TvDisplay() {
         }
       `}</style>
 
-      {/* Ambient corner motifs on Major weeks & holidays (e.g., Masters azaleas) */}
       {isSpecialTheme && (
         <>
           <div className="pointer-events-none fixed left-3 top-16 z-30 flex gap-1.5 text-2xl opacity-90 drop-shadow">
@@ -337,12 +314,11 @@ export default function TvDisplay() {
         </>
       )}
 
-      {/* Full-Screen Birthday / Holiday / Rivalry Confetti Splash */}
       {showSplash && celebration.splashTitle && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center backdrop-blur-md transition-opacity duration-500"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center transition-opacity duration-300"
           style={{
-            backgroundColor: `${theme.primaryColor}E8`,
+            backgroundColor: theme.primaryColor,
             color: theme.textColor,
           }}
         >
@@ -555,7 +531,15 @@ export default function TvDisplay() {
             >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
-                  <p className="text-[11px] font-extrabold tracking-wider text-carolina uppercase">
+                  <p
+                    className={cn(
+                      "text-[11px] font-extrabold tracking-wider uppercase",
+                      !isSpecialTheme && "text-carolina",
+                    )}
+                    style={
+                      isSpecialTheme ? { color: theme.secondaryColor } : undefined
+                    }
+                  >
                     Active Qualifier
                   </p>
                   <h2 className="text-lg font-black text-white">{qualifying.title}</h2>
@@ -641,7 +625,15 @@ export default function TvDisplay() {
             >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
-                  <p className="text-[11px] font-extrabold tracking-wider text-carolina uppercase">
+                  <p
+                    className={cn(
+                      "text-[11px] font-extrabold tracking-wider uppercase",
+                      !isSpecialTheme && "text-carolina",
+                    )}
+                    style={
+                      isSpecialTheme ? { color: theme.secondaryColor } : undefined
+                    }
+                  >
                     Program Standings
                   </p>
                   <h2 className="text-lg font-black text-white">Men&apos;s Team Power Rankings</h2>
@@ -852,7 +844,7 @@ export default function TvDisplay() {
         </div>
 
         <div className="relative flex h-full min-w-0 flex-1 items-center overflow-hidden">
-                   <div
+          <div
             className="carolina-tv-ticker-track"
             style={{ animationDuration: `${tickerDurationSec}s` }}
           >
@@ -871,7 +863,7 @@ export default function TvDisplay() {
                 <span className="text-sm font-bold tracking-wide text-white">
                   {item.text}
                 </span>
-                <span className="pl-3 text-carolina/50">◆</span>
+                <span className="pl-3 text-white/40">◆</span>
               </div>
             ))}
           </div>
