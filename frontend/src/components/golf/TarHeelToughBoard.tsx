@@ -3,9 +3,9 @@ import { supabase } from '@/lib/supabase';
 import { usePowerRounds } from '@/lib/powerRankings';
 import { DEFAULT_MENS_ROSTER } from '@/lib/qualifying';
 import {
-  StatKey,
-  ToughBoardPlayer,
-  AllTimeRecord,
+  type StatKey,
+  type ToughBoardPlayer,
+  type AllTimeRecord,
   calculateMomentumStats,
   calculateScoringAveragesFromPowerRounds,
   rankToughBoardPlayers,
@@ -41,6 +41,10 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
 
   useEffect(() => {
     async function loadBoard() {
+      if (!supabase) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
 
       const [{ data: statsData }, { data: scorecardsData }, { data: recData }] =
