@@ -4,7 +4,6 @@ import { usePowerRounds } from '@/lib/powerRankings';
 import { DEFAULT_MENS_ROSTER } from '@/lib/qualifying';
 import {
   type StatKey,
-  type ToughBoardPlayer,
   type AllTimeRecord,
   calculateMomentumStats,
   calculateScoringAveragesFromPowerRounds,
@@ -29,6 +28,22 @@ const COLUMNS: {
   { key: 'gasPedal', label: 'Gas Pedal', signed: true },
   { key: 'bounceBackPct', label: 'Bounce Back', suffix: '%' },
 ];
+
+function formatToughLastName(fullName: string): string {
+  const trimmed = fullName.trim();
+  if (trimmed === 'Niall Sheils Donegan') return 'Sheils Donegan';
+  const parts = trimmed.split(/\s+/);
+  return parts.length > 1 ? parts.slice(1).join(' ') : trimmed;
+}
+
+function formatRecordHolderName(fullName: string): string {
+  const trimmed = fullName.trim();
+  const parts = trimmed.split(/\s+/);
+  if (parts.length <= 1) return trimmed;
+  const firstInitial = parts[0][0].toUpperCase();
+  const lastName = parts.slice(1).join(' ');
+  return `${firstInitial}. ${lastName}`;
+}
 
 export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '2026-27' }) => {
   const { rounds: powerRounds } = usePowerRounds();
@@ -225,7 +240,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
                     <span className="inline-block w-5 text-slate-400 font-mono">
                       {idx + 1}.
                     </span>
-                    {player.playerName}
+                    {formatToughLastName(player.playerName)}
                   </td>
 
                   {COLUMNS.map((col) => (
@@ -272,7 +287,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
                           {formatStat(rec.record_value, col)}
                         </div>
                         <div className="text-[10px] text-slate-300 truncate max-w-[110px] mx-auto">
-                          {rec.holder_name}
+                          {formatRecordHolderName(rec.holder_name)}
                         </div>
                       </div>
                     ) : (
