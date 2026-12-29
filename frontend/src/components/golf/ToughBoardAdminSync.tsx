@@ -71,6 +71,9 @@ export const ToughBoardAdminSync: React.FC<{ pin?: string; season?: string }> = 
   const [savingRound, setSavingRound] = useState<boolean>(false);
   const [notifying, setNotifying] = useState<boolean>(false);
   const [scanningImg, setScanningImg] = useState<boolean>(false);
+  const [recentCards, setRecentCards] = useState<any[]>([]);
+const [showRecent, setShowRecent] = useState<boolean>(false);
+
 
   const totalPar = qualPars.reduce((sum, val) => sum + (parseInt(val, 10) || 0), 0);
   const enteredScoresCount = qualScores.filter((v) => v.trim() !== '' && !Number.isNaN(Number(v))).length;
@@ -133,6 +136,13 @@ export const ToughBoardAdminSync: React.FC<{ pin?: string; season?: string }> = 
     });
 
     setRows(merged);
+    const { data: cards } = await sb
+  .from('tough_board_scorecards')
+  .select('id, player_id, round_type, round_date, scores, created_at')
+  .eq('season', season)
+  .order('created_at', { ascending: false })
+  .limit(25);
+setRecentCards(cards || []);
   };
 
   useEffect(() => {
@@ -267,7 +277,15 @@ export const ToughBoardAdminSync: React.FC<{ pin?: string; season?: string }> = 
       } in ${label}). Click "Notify Team" when finished!`
     );
   };
-
+const handleDeleteScorecard = async (cardId: string, label: string) => {
+  const sb = supabase;
+  if (!sb || !window.confirm(`Delete scorecard for ${label}?`)) return;
+  const { error } = await sb.from('tough_board_scorecards').delete().eq('id', cardId);
+  if (!error) {
+    setRecentCards((prev) => prev.filter((c) => c.id !== cardId));
+    setStatus(`Deleted scorecard for ${label}.`);
+  }
+};
   const handleNotifyTeam = () => {
     if (!pin) {
       setStatus('Coach PIN missing — please re-unlock Coach Admin.');
@@ -598,6 +616,52 @@ export const ToughBoardAdminSync: React.FC<{ pin?: string; season?: string }> = 
             ))}
           </tbody>
         </table>
+      </div>
+            {/* Collapsible Recent Scorecards (Undo / Delete) */}
+      <div className="border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          onClick={() => setShowRecent((v) => !v)}
+          className="flex w-full items-center justify-between text-left text-xs font-bold text-slate-600 hover:text-[#13294B]"
+        >
+          <span>Recent 18-Hole Scorecards ({recentCards.length})</span>
+          <span className="text-[#7BAFD4]">{showRecent ? 'Hide ▲' : 'Show / Undo ▼'}</span>
+        </button>
+
+        {showRecent && (
+          <div className="mt-2 max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/50">
+            {recentCards.length === 0 ? (
+              <p className="p-3 text-center text-xs text-slate-400">No scorecards logged yet.</p>
+            ) : (
+              recentCards.map((c) => {
+                const player = rows.find((r) => r.playerId === c.player_id)?.playerName || 'Player';
+                const total = Array.isArray(c.scores)
+                  ? c.scores.reduce((a: number, b: number) => a + Number(b || 0), 0)
+                  : '—';
+                return (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-[#13294B]">{player}</span>
+                      <span className="ml-2 text-slate-500">
+                        {c.round_type} • Total: {total}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteScorecard(c.id, `${player} (${total})`)}
+                      className="rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
