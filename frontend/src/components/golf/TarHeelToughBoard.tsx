@@ -82,6 +82,22 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
     loadBoard();
   }, [season]);
 
+  const lastUpdatedLabel = useMemo(() => {
+    const timestamps = statsRows
+      .map((s: any) => s.updated_at)
+      .filter(Boolean)
+      .map((ts: string) => new Date(ts).getTime())
+      .filter((t: number) => !Number.isNaN(t));
+
+    if (timestamps.length === 0) return null;
+    const latest = new Date(Math.max(...timestamps));
+    return latest.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }, [statsRows]);
+
   const rawPlayers = useMemo(() => {
     const byName = new Map<string, any>();
     for (const name of DEFAULT_MENS_ROSTER) {
@@ -159,6 +175,7 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
           </h2>
           <p className="text-xs text-[#7BAFD4]">
             Season {season} • Lowest Total Rank Wins
+            {lastUpdatedLabel ? ` • Updated on ${lastUpdatedLabel}` : ''}
           </p>
         </div>
 
