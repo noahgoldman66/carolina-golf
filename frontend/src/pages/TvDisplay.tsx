@@ -41,8 +41,14 @@ export default function TvDisplay() {
   const [showSplash, setShowSplash] = useState(false);
 
   // Optional: pass a test date like new Date("2027-04-08T12:00:00") to preview Masters Week or a birthday
-  const previewDate: Date | undefined = undefined;
+   const previewDate = useMemo(() => {
+    const param = new URLSearchParams(window.location.search).get("previewDate");
+    if (!param) return undefined;
+    const parsed = new Date(`${param}T12:00:00`);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  }, []);
   const activeDate = previewDate ?? now;
+
 
   const celebration = useMemo(
     () => getActiveCelebrations(activeDate),
