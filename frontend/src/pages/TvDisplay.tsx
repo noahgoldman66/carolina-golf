@@ -12,10 +12,10 @@ import {
   useQualifyingState,
 } from "@/lib/qualifying";
 import { getActiveCelebrations } from "@/lib/specialEvents";
+import { useTarHeelsOnTour } from "@/lib/tarHeelsOnTour";
 
 type SlideId = "qualifying-power" | "season-activity";
 
-// Add any future golf screens to this list — each one automatically gets 20 seconds
 const GOLF_SLIDES: SlideId[] = ["qualifying-power", "season-activity"];
 const SPLASH_SECONDS = 6;
 const GOLF_SLIDE_SECONDS = 20;
@@ -43,7 +43,6 @@ export default function TvDisplay() {
   const { theme } = celebration;
   const isSpecialTheme = theme.id !== "carolina-default";
 
-  // Dynamic master rotation: 6s Splash (if active) -> 20s per Golf Screen in GOLF_SLIDES
   const elapsedSeconds =
     Math.max(0, Math.floor((now.getTime() - mountTime) / 1000)) +
     manualOffsetSeconds;
@@ -111,6 +110,9 @@ export default function TvDisplay() {
     refetchInterval: 30_000,
   });
 
+  const tourQuery = useTarHeelsOnTour();
+  const tourScores = tourQuery.isError ? [] : tourQuery.data ?? [];
+
   const qualifyingRows = useMemo(
     () => computeQualifyingStandings(qualifying.rounds),
     [qualifying.rounds],
@@ -123,7 +125,6 @@ export default function TvDisplay() {
   const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
   const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? []).slice(0, 8);
   const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? []).slice(0, 6);
-
   const tickerItems = useMemo(() => {
     const items: { tag: string; text: string; highlight?: boolean }[] = [];
 
@@ -155,6 +156,16 @@ export default function TvDisplay() {
         text: celebration.activeCalendarEvent.tickerMessage
           .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
           .trim(),
+        highlight: true,
+      });
+    }
+
+    if (tourScores.length > 0) {
+      const tournamentTitle = tourScores[0].tournament.toUpperCase();
+      const scoresSummary = tourScores.map((s) => s.summary).join("   •   ");
+      items.push({
+        tag: `TAR HEELS ON TOUR · ${tournamentTitle}`,
+        text: scoresSummary,
         highlight: true,
       });
     }
@@ -246,6 +257,7 @@ export default function TvDisplay() {
     return items;
   }, [
     celebration,
+    tourScores,
     qualifying.title,
     qualifyingRows,
     powerRows,
