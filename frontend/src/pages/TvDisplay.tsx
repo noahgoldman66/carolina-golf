@@ -63,12 +63,7 @@ export default function TvDisplay() {
   const isSpecialTheme = theme.id !== "carolina-default";
   const motifEmojis = MOTIF_ICONS[theme.motif] ?? MOTIF_ICONS.classic;
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  // Trigger full-screen splash on load and repeat every 5 minutes on birthdays/holidays/rivalry days
+   // Trigger full-screen splash on load and repeat every 20 seconds on birthdays/holidays/rivalry days
   useEffect(() => {
     if (!celebration.splashTitle) {
       setShowSplash(false);
@@ -76,12 +71,12 @@ export default function TvDisplay() {
     }
     const triggerSplash = () => {
       setShowSplash(true);
-      return setTimeout(() => setShowSplash(false), 9000);
+      return setTimeout(() => setShowSplash(false), 6000);
     };
     let hideTimer = triggerSplash();
     const repeatTimer = setInterval(() => {
       hideTimer = triggerSplash();
-    }, 5 * 60 * 1000);
+    }, 20_000);
 
     return () => {
       clearTimeout(hideTimer);
