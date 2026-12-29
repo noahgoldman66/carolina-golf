@@ -114,7 +114,11 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
 
     return Array.from(byName.values()).map((s: any) => {
       const playerCards = scorecardsRows.filter((c: any) => c.player_id === s.player_id);
-      const momentum = calculateMomentumStats(playerCards);
+      const momentum = calculateMomentumStats(playerCards, {
+        gasPedalBase: s.gas_pedal_manual ?? null,
+        bounceBackMadeBase: s.bounce_back_made ?? 0,
+        bounceBackOppsBase: s.bounce_back_opps ?? 0,
+      });
       const avgs = calculateScoringAveragesFromPowerRounds(powerRounds, s.player_name);
 
       return {
@@ -129,8 +133,8 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
           girPct: s.gir_pct ?? null,
           qualifyingAvg: avgs.qualifyingAvg,
           tournamentAvg: avgs.tournamentAvg,
-          gasPedal: momentum.gasPedal ?? s.gas_pedal_manual ?? null,
-          bounceBackPct: momentum.bounceBackPct ?? s.bounce_back_manual ?? null,
+          gasPedal: momentum.gasPedal,
+          bounceBackPct: momentum.bounceBackPct,
         },
       };
     });
