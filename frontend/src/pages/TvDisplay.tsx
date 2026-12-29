@@ -11,33 +11,14 @@ import {
   formatQualifyingLastName,
   useQualifyingState,
 } from "@/lib/qualifying";
-import { getActiveCelebrations, type ThemeSpec } from "@/lib/specialEvents";
+import { getActiveCelebrations } from "@/lib/specialEvents";
 
 type SlideId = "qualifying-power" | "season-activity";
-
-const MOTIF_ICONS: Record<ThemeSpec["motif"], string[]> = {
-  azaleas: ["🌺", "🌸", "🌿"],
-  wanamaker: ["🏆", "⛳", "✨"],
-  patriotic: ["🇺🇸", "⭐", "🦅"],
-  claret_jug: ["🏆", "👑", "⛳"],
-  tar_heel_argyle: ["🐏", "🏀", "🩵"],
-  fireworks: ["🎆", "🎇", "✨"],
-  shamrocks: ["☘️", "🍀", "💚"],
-  snow: ["❄️", "🎄", "✨"],
-  autumn: ["🍂", "🍁", "🦃"],
-  halloween: ["🎃", "🦇", "👻"],
-  hearts: ["❤️", "💖", "💕"],
-  football: ["🏈", "🏟️", "🏆"],
-  spring: ["🌷", "🌼", "☀️"],
-  fiesta: ["🎉", "🎊", "🌶️"],
-  floral: ["💐", "🌸", "🌺"],
-  confetti: ["🎉", "🎂", "🎈"],
-  classic: ["⛳", "🩵"],
-};
 
 export default function TvDisplay() {
   const [slide, setSlide] = useState<SlideId>("qualifying-power");
   const [now, setNow] = useState(() => new Date());
+  const [mountTime] = useState(() => Date.now());
 
   const previewDate = useMemo(() => {
     const param = new URLSearchParams(window.location.search).get("previewDate");
@@ -56,14 +37,11 @@ export default function TvDisplay() {
 
   const { theme } = celebration;
   const isSpecialTheme = theme.id !== "carolina-default";
-  const motifEmojis = MOTIF_ICONS[theme.motif] ?? MOTIF_ICONS.classic;
 
-  // Clock-driven 26s cycle: 6 seconds splash + 20 seconds leaderboards
-   const [mountTime] = useState(() => Date.now());
+  // Continuous 26s loop starting at 0 on load: 6 seconds splash + 20 seconds golf screens
   const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - mountTime) / 1000));
   const cycleSecond = elapsedSeconds % 26;
   const showSplash = Boolean(celebration.splashTitle) && cycleSecond < 6;
-
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -75,7 +53,7 @@ export default function TvDisplay() {
       setSlide((prev) =>
         prev === "qualifying-power" ? "season-activity" : "qualifying-power",
       );
-    }, 18_000);
+    }, 20_000);
     return () => clearInterval(t);
   }, []);
 
@@ -133,8 +111,8 @@ export default function TvDisplay() {
         .map((b) => b.player.toUpperCase())
         .join(" & ");
       items.push({
-        tag: "🎂 BIRTHDAY ALERT",
-        text: `HAPPY BIRTHDAY ${names}! 🎉`,
+        tag: "BIRTHDAY ALERT",
+        text: `HAPPY BIRTHDAY ${names}!`,
         highlight: true,
       });
     }
@@ -144,7 +122,7 @@ export default function TvDisplay() {
         .map((w) => `${w.year} ${w.winner}`)
         .join("   •   ");
       items.push({
-        tag: `${theme.badgeIcon} ${celebration.activeMajor.name.toUpperCase()} CHAMPIONS`,
+        tag: `${celebration.activeMajor.name.toUpperCase()} CHAMPIONS`,
         text: `${celebration.activeMajor.venue} · ${winnersSummary}`,
         highlight: true,
       });
@@ -152,8 +130,8 @@ export default function TvDisplay() {
 
     if (celebration.activeCalendarEvent) {
       items.push({
-        tag: `${theme.badgeIcon} ${celebration.activeCalendarEvent.title.toUpperCase()}`,
-        text: celebration.activeCalendarEvent.tickerMessage,
+        tag: celebration.activeCalendarEvent.title.toUpperCase(),
+        text: celebration.activeCalendarEvent.tickerMessage.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim(),
         highlight: true,
       });
     }
@@ -245,7 +223,6 @@ export default function TvDisplay() {
     return items;
   }, [
     celebration,
-    theme.badgeIcon,
     qualifying.title,
     qualifyingRows,
     powerRows,
@@ -304,22 +281,9 @@ export default function TvDisplay() {
         }
       `}</style>
 
-      {isSpecialTheme && (
-        <>
-          <div className="pointer-events-none fixed left-3 top-16 z-30 flex gap-1.5 text-2xl opacity-90 drop-shadow">
-            <span>{motifEmojis[0]}</span>
-            {motifEmojis[1] && <span>{motifEmojis[1]}</span>}
-          </div>
-          <div className="pointer-events-none fixed right-3 top-16 z-30 flex gap-1.5 text-2xl opacity-90 drop-shadow">
-            {motifEmojis[1] && <span>{motifEmojis[1]}</span>}
-            <span>{motifEmojis[0]}</span>
-          </div>
-        </>
-      )}
-
       {showSplash && celebration.splashTitle && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center transition-opacity duration-300"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center"
           style={{
             backgroundColor: theme.primaryColor,
             color: theme.textColor,
@@ -363,20 +327,14 @@ export default function TvDisplay() {
                   : theme.textColor,
             }}
           >
-            <div className="mb-4 text-6xl">{theme.badgeIcon}</div>
             {celebration.splashSubtitle && (
-              <p className="mb-2 text-lg font-bold uppercase tracking-[0.25em] opacity-90">
+              <p className="mb-3 text-lg font-bold uppercase tracking-[0.25em] opacity-90">
                 {celebration.splashSubtitle}
               </p>
             )}
             <h1 className="text-5xl font-extrabold tracking-tight sm:text-6xl">
               {celebration.splashTitle}
             </h1>
-            <div className="mt-6 flex justify-center gap-3 text-3xl">
-              {motifEmojis.map((emoji, i) => (
-                <span key={i}>{emoji}</span>
-              ))}
-            </div>
           </div>
         </div>
       )}
@@ -407,11 +365,7 @@ export default function TvDisplay() {
                 : undefined
             }
           >
-            {isSpecialTheme ? (
-              <span className="-rotate-45 text-lg">{theme.badgeIcon}</span>
-            ) : (
-              <Trophy className="size-5 -rotate-45 text-navy" strokeWidth={2.5} />
-            )}
+            <Trophy className="size-5 -rotate-45 text-navy" strokeWidth={2.5} />
           </div>
           <div>
             <div className="flex items-center gap-2">
