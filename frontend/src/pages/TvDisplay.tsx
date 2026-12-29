@@ -551,13 +551,20 @@ export default function TvDisplay() {
             >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
-                  <p
+                                   <p
                     className={cn(
                       "text-[11px] font-extrabold tracking-wider uppercase",
                       !isSpecialTheme && "text-carolina",
                     )}
                     style={
-                      isSpecialTheme ? { color: theme.secondaryColor } : undefined
+                      isSpecialTheme
+                        ? {
+                            color:
+                              theme.secondaryColor === "#13294B"
+                                ? theme.accentColor
+                                : theme.secondaryColor,
+                          }
+                        : undefined
                     }
                   >
                     Active Qualifier
