@@ -11,17 +11,77 @@ import {
   formatQualifyingLastName,
   useQualifyingState,
 } from "@/lib/qualifying";
+import { getActiveCelebrations, type ThemeSpec } from "@/lib/specialEvents";
 
 type SlideId = "qualifying-power" | "season-activity";
+
+const MOTIF_ICONS: Record<ThemeSpec["motif"], string[]> = {
+  azaleas: ["🌺", "🌸", "🌿"],
+  wanamaker: ["🏆", "⛳", "✨"],
+  patriotic: ["🇺🇸", "⭐", "🦅"],
+  claret_jug: ["🏆", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "⛳"],
+  tar_heel_argyle: ["🐏", "🏀", "🩵"],
+  fireworks: ["🎆", "🎇", "✨"],
+  shamrocks: ["☘️", "🍀", "💚"],
+  snow: ["❄️", "🎄", "✨"],
+  autumn: ["🍂", "🍁", "🦃"],
+  halloween: ["🎃", "🦇", "👻"],
+  hearts: ["❤️", "💖", "💕"],
+  football: ["🏈", "🏟️", "🏆"],
+  spring: ["🌷", "🌼", "☀️"],
+  fiesta: ["🎉", "🎊", "🌶️"],
+  floral: ["💐", "🌸", "🌺"],
+  confetti: ["🎉", "🎂", "🎈"],
+  classic: ["⛳", "🩵"],
+};
 
 export default function TvDisplay() {
   const [slide, setSlide] = useState<SlideId>("qualifying-power");
   const [now, setNow] = useState(() => new Date());
+  const [showSplash, setShowSplash] = useState(false);
+
+  // Optional: pass a test date like new Date("2027-04-08T12:00:00") to preview Masters Week or a birthday
+  const previewDate: Date | undefined = undefined;
+  const activeDate = previewDate ?? now;
+
+  const celebration = useMemo(
+    () => getActiveCelebrations(activeDate),
+    [
+      activeDate.getFullYear(),
+      activeDate.getMonth(),
+      activeDate.getDate(),
+    ],
+  );
+
+  const { theme } = celebration;
+  const isSpecialTheme = theme.id !== "carolina-default";
+  const motifEmojis = MOTIF_ICONS[theme.motif] ?? MOTIF_ICONS.classic;
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  // Trigger full-screen splash on load and repeat every 5 minutes on birthdays/holidays/rivalry days
+  useEffect(() => {
+    if (!celebration.splashTitle) {
+      setShowSplash(false);
+      return;
+    }
+    const triggerSplash = () => {
+      setShowSplash(true);
+      return setTimeout(() => setShowSplash(false), 9000);
+    };
+    let hideTimer = triggerSplash();
+    const repeatTimer = setInterval(() => {
+      hideTimer = triggerSplash();
+    }, 5 * 60 * 1000);
+
+    return () => {
+      clearTimeout(hideTimer);
+      clearInterval(repeatTimer);
+    };
+  }, [celebration.splashTitle]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -77,8 +137,42 @@ export default function TvDisplay() {
   const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
   const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? []).slice(0, 8);
   const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? []).slice(0, 6);
+
   const tickerItems = useMemo(() => {
     const items: { tag: string; text: string; highlight?: boolean }[] = [];
+
+    // 1. Player Birthdays Today
+    if (celebration.birthdaysToday.length > 0) {
+      const names = celebration.birthdaysToday
+        .map((b) => b.player.toUpperCase())
+        .join(" & ");
+      items.push({
+        tag: "🎂 BIRTHDAY ALERT",
+        text: `HAPPY BIRTHDAY ${names}! 🎉`,
+        highlight: true,
+      });
+    }
+
+    // 2. Active PGA Major Week + Complete Former Champions List
+    if (celebration.activeMajor) {
+      const winnersSummary = celebration.activeMajor.formerWinners
+        .map((w) => `${w.year} ${w.winner}`)
+        .join("   •   ");
+      items.push({
+        tag: `${theme.badgeIcon} ${celebration.activeMajor.name.toUpperCase()} CHAMPIONS`,
+        text: `${celebration.activeMajor.venue} · ${winnersSummary}`,
+        highlight: true,
+      });
+    }
+
+    // 3. Holiday / UNC vs. Duke Rivalry Gameday Announcement
+    if (celebration.activeCalendarEvent) {
+      items.push({
+        tag: `${theme.badgeIcon} ${celebration.activeCalendarEvent.title.toUpperCase()}`,
+        text: celebration.activeCalendarEvent.tickerMessage,
+        highlight: true,
+      });
+    }
 
     if (qualifyingRows.length > 0) {
       const qSummary = qualifyingRows
@@ -122,7 +216,7 @@ export default function TvDisplay() {
       });
     });
 
-       if (powerRows.length > 0) {
+    if (powerRows.length > 0) {
       const pSummary = powerRows
         .slice(0, 5)
         .map((r) => `${r.rank}. ${formatQualifyingLastName(r.player)} (${r.rating.toFixed(2)})`)
@@ -165,14 +259,39 @@ export default function TvDisplay() {
     }
 
     return items;
-  }, [qualifying.title, qualifyingRows, powerRows, feedEvents, feedItems, seasonRows]);
-
+  }, [
+    celebration,
+    theme.badgeIcon,
+    qualifying.title,
+    qualifyingRows,
+    powerRows,
+    feedEvents,
+    feedItems,
+    seasonRows,
+  ]);
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B192E] text-white select-none">
+    <div
+      className={cn(
+        "relative flex h-screen w-screen flex-col overflow-hidden bg-[#0B192E] text-white select-none",
+        theme.fontClass,
+      )}
+      style={
+        isSpecialTheme
+          ? {
+              backgroundColor: `${theme.primaryColor}22`,
+              boxShadow: `inset 0 0 90px ${theme.primaryColor}66`,
+            }
+          : undefined
+      }
+    >
       <style>{`
         @keyframes carolinaTvMarquee {
           0% { transform: translate3d(0, 0, 0); }
           100% { transform: translate3d(-50%, 0, 0); }
+        }
+        @keyframes tv-confetti-fall {
+          0% { transform: translateY(-12vh) rotate(0deg); opacity: 1; }
+          100% { transform: translateY(112vh) rotate(720deg); opacity: 0.85; }
         }
         .carolina-tv-ticker-track {
           display: flex !important;
@@ -186,12 +305,123 @@ export default function TvDisplay() {
         .carolina-tv-ticker-track:hover {
           animation-play-state: paused !important;
         }
+        .tv-confetti-piece {
+          animation-name: tv-confetti-fall;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+        }
       `}</style>
 
-      <header className="argyle-bg flex shrink-0 items-center justify-between border-b-2 border-carolina px-6 py-3">
+      {/* Ambient corner motifs on Major weeks & holidays (e.g., Masters azaleas) */}
+      {isSpecialTheme && (
+        <>
+          <div className="pointer-events-none fixed left-3 top-16 z-30 flex gap-1.5 text-2xl opacity-90 drop-shadow">
+            <span>{motifEmojis[0]}</span>
+            {motifEmojis[1] && <span>{motifEmojis[1]}</span>}
+          </div>
+          <div className="pointer-events-none fixed right-3 top-16 z-30 flex gap-1.5 text-2xl opacity-90 drop-shadow">
+            {motifEmojis[1] && <span>{motifEmojis[1]}</span>}
+            <span>{motifEmojis[0]}</span>
+          </div>
+        </>
+      )}
+
+      {/* Full-Screen Birthday / Holiday / Rivalry Confetti Splash */}
+      {showSplash && celebration.splashTitle && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center backdrop-blur-md transition-opacity duration-500"
+          style={{
+            backgroundColor: `${theme.primaryColor}E8`,
+            color: theme.textColor,
+          }}
+        >
+          {celebration.showConfetti && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {Array.from({ length: 42 }).map((_, idx) => {
+                const colors = [
+                  theme.secondaryColor,
+                  theme.accentColor,
+                  "#4B9CD3",
+                  "#FFFFFF",
+                  "#FCE300",
+                ];
+                return (
+                  <span
+                    key={idx}
+                    className="tv-confetti-piece absolute top-0 block h-3 w-2 rounded-sm"
+                    style={{
+                      left: `${(idx * 2.4) % 100}%`,
+                      backgroundColor: colors[idx % colors.length],
+                      animationDelay: `${(idx % 10) * 0.25}s`,
+                      animationDuration: `${3 + (idx % 4) * 0.7}s`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            className="relative z-10 max-w-3xl rounded-3xl border-4 px-12 py-10 shadow-2xl"
+            style={{
+              backgroundColor: theme.secondaryColor,
+              borderColor: theme.accentColor,
+              color:
+                theme.secondaryColor === "#FFFFFF" ||
+                theme.secondaryColor === "#FCE300"
+                  ? "#13294B"
+                  : theme.textColor,
+            }}
+          >
+            <div className="mb-4 text-6xl">{theme.badgeIcon}</div>
+            {celebration.splashSubtitle && (
+              <p className="mb-2 text-lg font-bold uppercase tracking-[0.25em] opacity-90">
+                {celebration.splashSubtitle}
+              </p>
+            )}
+            <h1 className="text-5xl font-extrabold tracking-tight sm:text-6xl">
+              {celebration.splashTitle}
+            </h1>
+            <div className="mt-6 flex justify-center gap-3 text-3xl">
+              {motifEmojis.map((emoji, i) => (
+                <span key={i}>{emoji}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <header
+        className={cn(
+          "flex shrink-0 items-center justify-between border-b-2 px-6 py-3 transition-colors duration-700",
+          !isSpecialTheme && "argyle-bg border-carolina",
+        )}
+        style={
+          isSpecialTheme
+            ? {
+                backgroundColor: theme.primaryColor,
+                borderColor: theme.secondaryColor,
+              }
+            : undefined
+        }
+      >
         <div className="flex items-center gap-3.5">
-          <div className="flex size-10 rotate-45 items-center justify-center rounded-xl bg-carolina shadow-md">
-            <Trophy className="size-5 -rotate-45 text-navy" strokeWidth={2.5} />
+          <div
+            className={cn(
+              "flex size-10 rotate-45 items-center justify-center rounded-xl shadow-md",
+              !isSpecialTheme && "bg-carolina",
+            )}
+            style={
+              isSpecialTheme
+                ? { backgroundColor: theme.secondaryColor }
+                : undefined
+            }
+          >
+            {isSpecialTheme ? (
+              <span className="-rotate-45 text-lg">{theme.badgeIcon}</span>
+            ) : (
+              <Trophy className="size-5 -rotate-45 text-navy" strokeWidth={2.5} />
+            )}
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -201,9 +431,38 @@ export default function TvDisplay() {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
                 <Radio className="size-3 animate-pulse" /> LIVE
               </span>
+              {isSpecialTheme && (
+                <span
+                  className="rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider"
+                  style={{
+                    backgroundColor: theme.secondaryColor,
+                    color:
+                      theme.secondaryColor === "#FFFFFF" ||
+                      theme.secondaryColor === "#FCE300"
+                        ? "#13294B"
+                        : "#FFFFFF",
+                  }}
+                >
+                  {celebration.activeMajor
+                    ? `${celebration.activeMajor.name} Week`
+                    : celebration.activeCalendarEvent
+                    ? celebration.activeCalendarEvent.title
+                    : "Birthday Celebration"}
+                </span>
+              )}
             </div>
-            <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">
-              Locker Room Command Center
+            <p
+              className={cn(
+                "text-[11px] font-semibold tracking-wider uppercase",
+                !isSpecialTheme && "text-carolina",
+              )}
+              style={
+                isSpecialTheme ? { color: theme.secondaryColor } : undefined
+              }
+            >
+              {celebration.activeMajor
+                ? `${celebration.activeMajor.venue} · Locker Room Command Center`
+                : "Locker Room Command Center"}
             </p>
           </div>
         </div>
@@ -215,9 +474,23 @@ export default function TvDisplay() {
             className={cn(
               "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
               slide === "qualifying-power"
-                ? "bg-carolina text-navy"
+                ? !isSpecialTheme
+                  ? "bg-carolina text-navy"
+                  : ""
                 : "text-white/75 hover:text-white",
             )}
+            style={
+              slide === "qualifying-power" && isSpecialTheme
+                ? {
+                    backgroundColor: theme.secondaryColor,
+                    color:
+                      theme.secondaryColor === "#FFFFFF" ||
+                      theme.secondaryColor === "#FCE300"
+                        ? "#13294B"
+                        : "#FFFFFF",
+                  }
+                : undefined
+            }
           >
             Qualifying &amp; Power Rankings
           </button>
@@ -227,9 +500,23 @@ export default function TvDisplay() {
             className={cn(
               "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
               slide === "season-activity"
-                ? "bg-carolina text-navy"
+                ? !isSpecialTheme
+                  ? "bg-carolina text-navy"
+                  : ""
                 : "text-white/75 hover:text-white",
             )}
+            style={
+              slide === "season-activity" && isSpecialTheme
+                ? {
+                    backgroundColor: theme.secondaryColor,
+                    color:
+                      theme.secondaryColor === "#FFFFFF" ||
+                      theme.secondaryColor === "#FCE300"
+                        ? "#13294B"
+                        : "#FFFFFF",
+                  }
+                : undefined
+            }
           >
             Season Standings &amp; Feed
           </button>
@@ -247,7 +534,14 @@ export default function TvDisplay() {
       <main className="min-h-0 flex-1 overflow-hidden p-4">
         {slide === "qualifying-power" ? (
           <div className="grid h-full grid-cols-2 gap-4">
-            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
                   <p className="text-[11px] font-extrabold tracking-wider text-carolina uppercase">
@@ -278,6 +572,11 @@ export default function TvDisplay() {
                           "flex items-center justify-between px-5 py-2",
                           row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
                         )}
+                        style={
+                          row.rank <= 5 && isSpecialTheme
+                            ? { borderLeftColor: theme.secondaryColor }
+                            : undefined
+                        }
                       >
                         <div className="flex items-center gap-3">
                           <span
@@ -321,7 +620,14 @@ export default function TvDisplay() {
               </div>
             </section>
 
-            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
                   <p className="text-[11px] font-extrabold tracking-wider text-carolina uppercase">
@@ -342,6 +648,11 @@ export default function TvDisplay() {
                       "flex items-center justify-between px-5 py-2",
                       row.rank <= 3 && "border-l-4 border-l-carolina bg-carolina/10",
                     )}
+                    style={
+                      row.rank <= 3 && isSpecialTheme
+                        ? { borderLeftColor: theme.secondaryColor }
+                        : undefined
+                    }
                   >
                     <div className="flex items-center gap-3">
                       <span
@@ -387,7 +698,14 @@ export default function TvDisplay() {
           </div>
         ) : (
           <div className="grid h-full grid-cols-2 gap-4">
-            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div className="flex items-center gap-2">
                   <Crown className="size-5 text-carolina" />
@@ -405,6 +723,11 @@ export default function TvDisplay() {
                       "flex items-center justify-between px-5 py-2.5",
                       r.rank <= 3 && "border-l-4 border-l-carolina bg-carolina/10",
                     )}
+                    style={
+                      r.rank <= 3 && isSpecialTheme
+                        ? { borderLeftColor: theme.secondaryColor }
+                        : undefined
+                    }
                   >
                     <div className="flex items-center gap-3">
                       <span
@@ -426,7 +749,14 @@ export default function TvDisplay() {
               </div>
             </section>
 
-            <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl">
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B] shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div className="flex items-center gap-2">
                   <Flame className="size-5 text-amber-400" />
@@ -470,11 +800,43 @@ export default function TvDisplay() {
         )}
       </main>
 
-      <footer className="relative z-20 flex h-14 w-full shrink-0 items-center overflow-hidden border-t-2 border-carolina bg-[#081222]">
-        <div className="z-10 flex h-full shrink-0 items-center gap-2 bg-carolina px-5 text-navy shadow-md">
-          <span className="size-2.5 animate-pulse rounded-full bg-navy" />
+      <footer
+        className={cn(
+          "relative z-20 flex h-14 w-full shrink-0 items-center overflow-hidden border-t-2 bg-[#081222]",
+          !isSpecialTheme && "border-carolina",
+        )}
+        style={
+          isSpecialTheme
+            ? {
+                borderColor: theme.secondaryColor,
+                backgroundColor: theme.primaryColor,
+              }
+            : undefined
+        }
+      >
+        <div
+          className={cn(
+            "z-10 flex h-full shrink-0 items-center gap-2 px-5 shadow-md",
+            !isSpecialTheme && "bg-carolina text-navy",
+          )}
+          style={
+            isSpecialTheme
+              ? {
+                  backgroundColor: theme.secondaryColor,
+                  color:
+                    theme.secondaryColor === "#FFFFFF" ||
+                    theme.secondaryColor === "#FCE300"
+                      ? "#13294B"
+                      : "#FFFFFF",
+                }
+              : undefined
+          }
+        >
+          <span className="size-2.5 animate-pulse rounded-full bg-current" />
           <span className="text-sm font-black tracking-wider uppercase whitespace-nowrap">
-            Carolina Golf
+            {celebration.activeMajor
+              ? celebration.activeMajor.name
+              : "Carolina Golf"}
           </span>
         </div>
 
