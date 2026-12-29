@@ -1,7 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { parseUpgameCsv } from '@/lib/toughBoard';
-import { DEFAULT_MENS_ROSTER } from '@/lib/qualifying';
+import {
+  DEFAULT_MENS_ROSTER,
+  useQualifyingState,
+  useSaveQualifyingState,
+  type QualifyingRound,
+} from '@/lib/qualifying';
+import {
+  POWER_ROUNDS_KEY,
+  usePowerRounds,
+  useSavePowerRounds,
+  type PowerRound,
+} from '@/lib/powerRankings';
 
 interface EditableRow {
   playerId: string;
@@ -17,7 +29,6 @@ interface EditableRow {
   bounce_back_opps: string;
 }
 
-// Finley par layout (Front 34, Back 36 = Par 70)
 const DEFAULT_PARS: number[] = '3,4,3,4,4,3,4,5,4,4,4,5,4,3,5,4,3,4'
   .split(',')
   .map(Number);
@@ -37,15 +48,28 @@ const EDIT_FIELDS: {
   { key: 'bounce_back_opps', label: 'BB Opps', placeholder: '48' },
 ];
 
-export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2026-27' }) => {
+export const ToughBoardAdminSync: React.FC<{ pin?: string; season?: string }> = ({
+  pin = '',
+  season = '2026-27',
+}) => {
+  const qc = useQueryClient();
+  const { qualifying } = useQualifyingState();
+  const saveQualifying = useSaveQualifyingState();
+  const { rounds: loadedPowerRounds } = usePowerRounds();
+  const savePowerRounds = useSavePowerRounds(pin);
+
   const [rows, setRows] = useState<EditableRow[]>([]);
   const [status, setStatus] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
 
+  // Qualifying 18-hole manual entry state
+  const [qualRoundLabel, setQualRoundLabel] = useState<string>('Round 1');
+  const [qualDate, setQualDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [qualPlayer, setQualPlayer] = useState<string>(DEFAULT_MENS_ROSTER[0]);
   const [qualPars, setQualPars] = useState<string[]>(DEFAULT_PARS.map(String));
   const [qualScores, setQualScores] = useState<string[]>(Array(18).fill(''));
   const [savingRound, setSavingRound] = useState<boolean>(false);
+  const [notifying, setNotifying] = useState<boolean>(false);
   const [scanningImg, setScanningImg] = useState<boolean>(false);
 
   const totalPar = qualPars.reduce((sum, val) => sum + (parseInt(val, 10) || 0), 0);
@@ -153,6 +177,11 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
     setStatus(error ? `Error saving: ${error.message}` : `Saved Tough Board stats for ${rows.length} players!`);
   };
 
+  const getLatestPowerRounds = (): PowerRound[] => {
+    const cached = qc.getQueryData<PowerRound[]>(POWER_ROUNDS_KEY);
+    return cached && cached.length > 0 ? cached : loadedPowerRounds;
+  };
+
   const handleSaveQualifyingRound = async () => {
     const sb = supabase;
     if (!sb) return;
@@ -168,6 +197,8 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
     if (!match) return;
 
     setSavingRound(true);
+
+    // 1. Save 18-hole scorecard for Tough Board (Gas Pedal & Bounce Back %)
     const { error } = await sb.from('tough_board_scorecards').insert({
       player_id: match.playerId,
       season,
@@ -175,14 +206,94 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
       pars,
       scores,
     });
-    setSavingRound(false);
 
     if (error) {
+      setSavingRound(false);
       setStatus(`Error saving round: ${error.message}`);
-    } else {
-      setQualScores(Array(18).fill(''));
-      setStatus(`Saved 18-hole Qualifying round (${totalScore}) for ${qualPlayer}! Gas Pedal & Bounce Back % updated.`);
+      return;
     }
+
+    // 2. Merge 18-hole total into Qualifying Leaderboard (grouped by Round Label)
+    const label = qualRoundLabel.trim() || `Round ${qualifying.rounds.length + 1}`;
+    const existingQualRound = qualifying.rounds.find(
+      (r) => r.label.toLowerCase() === label.toLowerCase()
+    );
+    const roundId = existingQualRound?.id ?? `q_${Date.now()}`;
+    const updatedScores = {
+      ...(existingQualRound?.scores || {}),
+      [qualPlayer]: totalScore,
+    };
+
+    const updatedQualRound: QualifyingRound = {
+      id: roundId,
+      label,
+      date: qualDate,
+      scores: updatedScores,
+    };
+
+    const nextQualRounds = existingQualRound
+      ? qualifying.rounds.map((r) => (r.id === roundId ? updatedQualRound : r))
+      : [...qualifying.rounds, updatedQualRound];
+
+    saveQualifying.mutate({
+      title: qualifying.title,
+      rounds: nextQualRounds,
+    });
+
+    // 3. Silently sync to Power Rankings (no notification sent yet)
+    if (pin && Object.keys(updatedScores).length >= 2) {
+      const currentPower = getLatestPowerRounds();
+      const powerEntry: PowerRound = {
+        id: roundId,
+        name: `${qualifying.title} · ${label}`,
+        date: qualDate,
+        type: 'Qualifying',
+        scores: updatedScores,
+      };
+      const existsInPower = currentPower.some((r) => r.id === roundId);
+      const nextPower = existsInPower
+        ? currentPower.map((r) => (r.id === roundId ? powerEntry : r))
+        : [...currentPower, powerEntry];
+
+      savePowerRounds.mutate({ rounds: nextPower });
+    }
+
+    setSavingRound(false);
+    setQualScores(Array(18).fill(''));
+    const countInRound = Object.keys(updatedScores).length;
+    setStatus(
+      `Saved ${qualPlayer} (${totalScore}) to Tough Board, Qualifying & Power Rankings (${countInRound} player${
+        countInRound === 1 ? '' : 's'
+      } in ${label}). Click "Notify Team" when finished!`
+    );
+  };
+
+  const handleNotifyTeam = () => {
+    if (!pin) {
+      setStatus('Coach PIN missing — please re-unlock Coach Admin.');
+      return;
+    }
+    const label = qualRoundLabel.trim() || 'Qualifying';
+    const currentPower = getLatestPowerRounds();
+    setNotifying(true);
+
+    savePowerRounds.mutate(
+      {
+        rounds: currentPower,
+        notifyTitle: `${qualifying.title} (${label})`,
+        notifyMessage: `${label} scores posted — Tough Board, Qualifying & Power Rankings updated!`,
+      },
+      {
+        onSuccess: () => {
+          setNotifying(false);
+          setStatus(`Notification sent to the team for ${qualifying.title} (${label})!`);
+        },
+        onError: () => {
+          setNotifying(false);
+          setStatus('Could not send push notification.');
+        },
+      }
+    );
   };
 
   const handleClippdScreenshot = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -327,33 +438,61 @@ export const ToughBoardAdminSync: React.FC<{ season?: string }> = ({ season = '2
         </label>
       </div>
 
-      {/* 18-Hole Qualifying Round Entry */}
+      {/* 18-Hole Qualifying Round Entry (Silent 3-Way Sync + Single Notify Team Button) */}
       <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-extrabold uppercase text-[#13294B]">
-            3. Enter 18-Hole Qualifying Round
-          </span>
-          <div className="flex items-center gap-2">
-            <select
-              value={qualPlayer}
-              onChange={(e) => setQualPlayer(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#13294B]"
-            >
-              {DEFAULT_MENS_ROSTER.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={handleSaveQualifyingRound}
-              disabled={savingRound}
-              className="h-9 rounded-lg bg-[#13294B] px-3 text-xs font-bold text-white hover:bg-[#1e3f73] disabled:opacity-50"
-            >
-              {savingRound ? 'Saving…' : 'Save 18-Hole Round'}
-            </button>
+          <div>
+            <span className="block text-xs font-extrabold uppercase text-[#13294B]">
+              3. Enter 18-Hole Qualifying Round
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Updates Tough Board, Qualifying &amp; Power Rankings silently until you hit Notify Team.
+            </span>
           </div>
+
+          <button
+            type="button"
+            onClick={handleNotifyTeam}
+            disabled={notifying}
+            className="h-9 rounded-lg bg-emerald-600 px-3.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {notifying ? 'Sending…' : 'Notify Team'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={qualRoundLabel}
+            onChange={(e) => setQualRoundLabel(e.target.value)}
+            placeholder="Round 1"
+            className="h-9 w-28 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#13294B]"
+          />
+          <input
+            type="date"
+            value={qualDate}
+            onChange={(e) => setQualDate(e.target.value)}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#13294B]"
+          />
+          <select
+            value={qualPlayer}
+            onChange={(e) => setQualPlayer(e.target.value)}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#13294B]"
+          >
+            {DEFAULT_MENS_ROSTER.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={handleSaveQualifyingRound}
+            disabled={savingRound}
+            className="h-9 rounded-lg bg-[#13294B] px-3 text-xs font-bold text-white hover:bg-[#1e3f73] disabled:opacity-50"
+          >
+            {savingRound ? 'Saving…' : 'Save 18-Hole Round'}
+          </button>
         </div>
 
         <div className="overflow-x-auto">
