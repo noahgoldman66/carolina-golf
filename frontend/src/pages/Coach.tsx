@@ -24,6 +24,7 @@ import { PinInput } from "@/components/golf/PlayerPicker";
 import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 import { INITIAL_POWER_ROUNDS, POWER_ROUNDS_KEY, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 import { DEFAULT_MENS_ROSTER, useQualifyingState, useSaveQualifyingState, type QualifyingRound } from "@/lib/qualifying";
+import { ToughBoardAdminSync } from "@/components/golf/ToughBoardAdminSync";
 
 export default function Coach() {
   const [pin, setPin] = useState(getCoachPin());
@@ -52,7 +53,7 @@ export default function Coach() {
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-      <TabsContent value="export" className="space-y-4"><QualifyingAdmin pin={pin} /><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+        <TabsContent value="export" className="space-y-4"><ToughBoardAdminSync season="2026-27" /><QualifyingAdmin pin={pin} /><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
       </Tabs>
     </div>
   );
