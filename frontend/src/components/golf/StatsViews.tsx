@@ -115,9 +115,9 @@ export function DateRangeFilter({ value, onChange, id }: { value: DateRange; onC
 // ---------------- shared bits ----------------
 function Tile({ label, value, testId, dark }: { label: string; value: string | number; testId: string; dark?: boolean }) {
   return (
-    <div data-testid={testId} className={cn("animate-pop-in rounded-xl border p-3", dark ? "argyle-bg border-navy text-white" : "bg-white text-navy")}>
-      <p className="tnum text-2xl font-extrabold">{value}</p>
-      <p className={cn("text-[11px] font-semibold", dark ? "text-white/75" : "text-slate-ink")}>{label}</p>
+    <div data-testid={testId} className={cn("animate-pop-in rounded-xl border p-2.5", dark ? "argyle-bg border-navy text-white" : "bg-white text-navy")}>
+      <p className="tnum text-xl font-extrabold sm:text-2xl">{value}</p>
+      <p className={cn("text-[10px] font-semibold sm:text-[11px]", dark ? "text-white/75" : "text-slate-ink")}>{label}</p>
     </div>
   );
 }
@@ -165,11 +165,12 @@ function bestOf(rows: AttemptView[]): AttemptView | null {
 const avg = (rows: AttemptView[]) => (rows.length ? rows.reduce((s, r) => s + r.score, 0) / rows.length : 0);
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
-
 // ---------------- Overview (graphs) ----------------
 export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const [range, setRange] = useDateRange();
   const { rows, from, to, today } = useFiltered(attempts, range);
+  const [section, setSection] = useState<"practice" | "putting">("practice");
+  const [chartTab, setChartTab] = useState<"volume" | "rate" | "mix" | "days">("volume");
 
   const chart = useMemo(() => {
     if (!rows.length) return { buckets: [], unit: "day" as const };
@@ -198,7 +199,6 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   }));
   const beat = rows.filter((r) => r.beat).length;
   const days = new Set(rows.map((r) => r.date)).size;
-
   const [rawPuttLogs, setRawPuttLogs] = useState<DetailedPuttLog[]>([]);
   const [rawTeamPuttLogs, setRawTeamPuttLogs] = useState<DetailedPuttLog[]>([]);
   const activePlayerId = rows[0]?.player_id;
@@ -215,6 +215,7 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
     }
     return map;
   }, [playersQuery.data]);
+
   useEffect(() => {
     let cancelled = false;
     const mapRow = (row: Record<string, unknown>): DetailedPuttLog => {
@@ -305,77 +306,136 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const puttLogs = useMemo(() => enrichTeam(rawPuttLogs), [enrichTeam, rawPuttLogs]);
   const teamPuttLogs = useMemo(() => enrichTeam(rawTeamPuttLogs), [enrichTeam, rawTeamPuttLogs]);
   return (
-    <div className="space-y-4" data-testid="stats-overview">
-      <DateRangeFilter value={range} onChange={setRange} id="overview" />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile dark label="Drills logged" value={rows.length} testId="overview-tile-logged" />
-        <Tile label="Practice days" value={days} testId="overview-tile-days" />
-        <Tile label={`Goals beaten (${beat}/${rows.length})`} value={`${pct(beat, rows.length)}%`} testId="overview-tile-beat" />
-        <Tile label="Different drills" value={new Set(rows.map((r) => r.drill_id)).size} testId="overview-tile-drills" />
+    <div className="space-y-3" data-testid="stats-overview">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1">
+        <button
+          type="button"
+          onClick={() => setSection("practice")}
+          className={cn(
+            "h-9 rounded-lg text-xs font-extrabold transition-colors",
+            section === "practice" ? "bg-navy text-white shadow-xs" : "text-navy hover:bg-white",
+          )}
+        >
+          Practice &amp; Trends
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("putting")}
+          className={cn(
+            "h-9 rounded-lg text-xs font-extrabold transition-colors",
+            section === "putting" ? "bg-navy text-white shadow-xs" : "text-navy hover:bg-white",
+          )}
+        >
+          Putting SG ({puttLogs.length})
+        </button>
       </div>
-      {!rows.length ? <Empty testId="overview-empty" /> : (
+
+      {section === "putting" ? (
+        <PuttingStatsTendencies logs={puttLogs} teamLogs={teamPuttLogs} />
+      ) : (
         <>
-          <Card title="Practice Volume" testId="overview-volume-chart" right={<span className="text-xs font-bold text-slate-ink">per {chart.unit}</span>}>
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chart.buckets} margin={{ top: 6, right: 6, left: -22, bottom: 0 }}>
-                  <CartesianGrid stroke="#E8EFF5" vertical={false} />
-                  <XAxis dataKey="label" tick={AXIS} minTickGap={14} />
-                  <YAxis tick={AXIS} allowDecimals={false} />
-                  <Tooltip cursor={{ fill: "#F4F7FA" }} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  {CATEGORIES.map((c, i) => (
-                    <Bar key={c} dataKey={c} stackId="v" fill={CAT_COLORS[c]} radius={i === CATEGORIES.length - 1 ? [4, 4, 0, 0] : 0} />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-          <Card title="Goal Hit Rate" testId="overview-beat-chart" right={<span className="text-xs font-bold text-slate-ink">% of drills that beat the goal</span>}>
-            <div className="h-52">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chart.buckets} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
-                  <CartesianGrid stroke="#E8EFF5" vertical={false} />
-                  <XAxis dataKey="label" tick={AXIS} minTickGap={14} />
-                  <YAxis tick={AXIS} domain={[0, 100]} unit="%" />
-                  <Tooltip formatter={(v: number) => [`${v}%`, "Goal hit rate"]} />
-                  <ReferenceLine y={pct(beat, rows.length)} stroke="#13294B" strokeDasharray="6 4" label={{ value: "Avg", fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />
-                  <Line type="monotone" dataKey="rate" connectNulls stroke="#4B9CD3" strokeWidth={3} dot={{ r: 3, fill: "#4B9CD3" }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card title="Category Mix" testId="overview-category-chart">
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={byCat} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75} paddingAngle={3}>
-                      {byCat.map((c) => <Cell key={c.name} fill={CAT_COLORS[c.name]} />)}
-                    </Pie>
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-            <Card title="Busiest Days" testId="overview-weekday-chart">
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={byDay} margin={{ top: 6, right: 6, left: -22, bottom: 0 }}>
-                    <CartesianGrid stroke="#E8EFF5" vertical={false} />
-                    <XAxis dataKey="day" tick={AXIS} />
-                    <YAxis tick={AXIS} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: "#F4F7FA" }} formatter={(v: number) => [v, "Drills"]} />
-                    <Bar dataKey="count" fill="#4B9CD3" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
+          <DateRangeFilter value={range} onChange={setRange} id="overview" />
+          <div className="grid grid-cols-4 gap-1.5">
+            <Tile dark label="Logged" value={rows.length} testId="overview-tile-logged" />
+            <Tile label="Days" value={days} testId="overview-tile-days" />
+            <Tile label="Goal Hit" value={`${pct(beat, rows.length)}%`} testId="overview-tile-beat" />
+            <Tile label="Drills" value={new Set(rows.map((r) => r.drill_id)).size} testId="overview-tile-drills" />
           </div>
+
+          {!rows.length ? (
+            <Empty testId="overview-empty" />
+          ) : (
+            <div className="rounded-2xl border bg-white p-3.5" data-testid="overview-charts-card">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1 overflow-x-auto rounded-lg bg-ice p-0.5">
+                  {(
+                    [
+                      ["volume", "Volume"],
+                      ["rate", "Hit Rate"],
+                      ["mix", "Category"],
+                      ["days", "Weekdays"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setChartTab(id)}
+                      className={cn(
+                        "h-7 shrink-0 rounded-md px-2.5 text-[11px] font-extrabold transition-colors",
+                        chartTab === id ? "bg-carolina text-white" : "text-navy hover:bg-white",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <span className="shrink-0 text-[10px] font-bold text-slate-ink uppercase">
+                  {chartTab === "volume" ? `per ${chart.unit}` : chartTab === "rate" ? `${beat}/${rows.length} beat` : ""}
+                </span>
+              </div>
+
+              {chartTab === "volume" && (
+                <div className="h-52" data-testid="overview-volume-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chart.buckets} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
+                      <CartesianGrid stroke="#E8EFF5" vertical={false} />
+                      <XAxis dataKey="label" tick={AXIS} minTickGap={14} />
+                      <YAxis tick={AXIS} allowDecimals={false} />
+                      <Tooltip cursor={{ fill: "#F4F7FA" }} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      {CATEGORIES.map((c, i) => (
+                        <Bar key={c} dataKey={c} stackId="v" fill={CAT_COLORS[c]} radius={i === CATEGORIES.length - 1 ? [4, 4, 0, 0] : 0} />
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              {chartTab === "rate" && (
+                <div className="h-52" data-testid="overview-beat-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chart.buckets} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
+                      <CartesianGrid stroke="#E8EFF5" vertical={false} />
+                      <XAxis dataKey="label" tick={AXIS} minTickGap={14} />
+                      <YAxis tick={AXIS} domain={[0, 100]} unit="%" />
+                      <Tooltip formatter={(v: number) => [`${v}%`, "Goal hit rate"]} />
+                      <ReferenceLine y={pct(beat, rows.length)} stroke="#13294B" strokeDasharray="6 4" label={{ value: "Avg", fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />
+                      <Line type="monotone" dataKey="rate" connectNulls stroke="#4B9CD3" strokeWidth={3} dot={{ r: 3, fill: "#4B9CD3" }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              {chartTab === "mix" && (
+                <div className="h-52" data-testid="overview-category-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={byCat} dataKey="value" nameKey="name" innerRadius={42} outerRadius={72} paddingAngle={3}>
+                        {byCat.map((c) => <Cell key={c.name} fill={CAT_COLORS[c.name]} />)}
+                      </Pie>
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              {chartTab === "days" && (
+                <div className="h-52" data-testid="overview-weekday-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={byDay} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
+                      <CartesianGrid stroke="#E8EFF5" vertical={false} />
+                      <XAxis dataKey="day" tick={AXIS} />
+                      <YAxis tick={AXIS} allowDecimals={false} />
+                      <Tooltip cursor={{ fill: "#F4F7FA" }} formatter={(v: number) => [v, "Drills"]} />
+                      <Bar dataKey="count" fill="#4B9CD3" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
-      <PuttingStatsTendencies logs={puttLogs} teamLogs={teamPuttLogs} />
     </div>
   );
 }
@@ -406,11 +466,11 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
   const beat = rows.filter((r) => r.beat).length;
 
   return (
-    <div className="space-y-4" data-testid="stats-by-drill">
-      <div className="space-y-1.5">
-        <Label className="font-bold text-navy">Drill</Label>
+    <div className="space-y-3" data-testid="stats-by-drill">
+      <div className="space-y-1">
+        <Label className="text-xs font-bold text-navy">Drill</Label>
         <Select value={drill.id} onValueChange={(v: string) => setDrillId(v)}>
-          <SelectTrigger data-testid="stats-drill-select" className="h-12 w-full bg-white text-base font-semibold sm:w-96">
+          <SelectTrigger data-testid="stats-drill-select" className="h-11 w-full bg-white text-sm font-semibold sm:w-96">
             <SelectValue>{(v) => drills.find((d) => d.id === v)?.name ?? ""}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -419,11 +479,11 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
         </Select>
       </div>
       <DateRangeFilter value={range} onChange={setRange} id="drill" />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile dark label="Attempts" value={rows.length} testId="drill-tile-attempts" />
-        <Tile label={pass ? "Passes" : "Best in range"} value={pass ? rows.filter((r) => r.passed).length : best ? formatScore(best.score, best) : "—"} testId="drill-tile-best" />
-        <Tile label={pass ? "Pass rate" : "Average"} value={pass ? `${pct(rows.filter((r) => r.passed).length, rows.length)}%` : rows.length ? formatScore(round1(avg(rows)), drill) : "—"} testId="drill-tile-avg" />
-        <Tile label="Goal hit rate" value={`${pct(beat, rows.length)}%`} testId="drill-tile-beat" />
+      <div className="grid grid-cols-4 gap-1.5">
+        <Tile dark label="Tries" value={rows.length} testId="drill-tile-attempts" />
+        <Tile label={pass ? "Passes" : "Best"} value={pass ? rows.filter((r) => r.passed).length : best ? formatScore(best.score, best) : "—"} testId="drill-tile-best" />
+        <Tile label={pass ? "Pass %" : "Avg"} value={pass ? `${pct(rows.filter((r) => r.passed).length, rows.length)}%` : rows.length ? formatScore(round1(avg(rows)), drill) : "—"} testId="drill-tile-avg" />
+        <Tile label="Goal Hit" value={`${pct(beat, rows.length)}%`} testId="drill-tile-beat" />
       </div>
       {!rows.length ? <Empty testId="drill-empty" /> : (
         <>
@@ -434,7 +494,7 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
               <span data-testid="trend-goal-label" className="text-xs font-bold text-navy">{drill.direction === "lower" ? "↓ Trending DOWN is the goal" : "↑ Trending UP is the goal"}</span>
             </div>
           }>
-            <div className="h-64">
+            <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 {pass ? (
                   <BarChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
@@ -499,7 +559,7 @@ export function SummaryView({ attempts, onOpenDrill }: { attempts: AttemptView[]
     const by = new Map<string, AttemptView[]>();
     for (const r of rows) by.set(r.drill_id, [...(by.get(r.drill_id) ?? []), r]);
     const out = [...by.values()].map((list) => {
-      const first = list[0]; // rows are newest-first
+      const first = list[0];
       const pass = first.scoring_type === "pass_fail";
       const passes = list.filter((r) => r.passed).length;
       const best = bestOf(list);
@@ -520,7 +580,7 @@ export function SummaryView({ attempts, onOpenDrill }: { attempts: AttemptView[]
   }, [rows, sort]);
 
   return (
-    <div className="space-y-4" data-testid="stats-summary">
+    <div className="space-y-3" data-testid="stats-summary">
       <DateRangeFilter value={range} onChange={setRange} id="summary" />
       {!summary.length ? <Empty testId="summary-empty" /> : (
         <div className="overflow-x-auto rounded-2xl border bg-white" data-testid="summary-table">
@@ -581,12 +641,12 @@ export function AllScoresView({ attempts, onDelete, deleting }: { attempts: Atte
   }, [rows, cat, sort]);
 
   return (
-    <div className="space-y-4" data-testid="stats-all-scores">
+    <div className="space-y-3" data-testid="stats-all-scores">
       <DateRangeFilter value={range} onChange={(r) => { setRange(r); setShown(PAGE); }} id="scores" />
       <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
         {["All", ...CATEGORIES].map((c) => (
           <button key={c} type="button" data-testid={`scores-cat-${c.toLowerCase().replace(" ", "-")}`} onClick={() => { setCat(c); setShown(PAGE); }}
-            className={cn("h-10 rounded-lg text-[11px] font-bold transition-colors duration-150 sm:text-xs", cat === c ? "bg-navy text-white" : "text-navy hover:bg-white")}>
+            className={cn("h-9 rounded-lg text-[11px] font-bold transition-colors duration-150 sm:text-xs", cat === c ? "bg-navy text-white" : "text-navy hover:bg-white")}>
             {c}
           </button>
         ))}
