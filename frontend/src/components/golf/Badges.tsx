@@ -331,81 +331,134 @@ export function AchievementPills({ playerId, max = 2 }: { playerId: string; max?
 }
 
 /** "Badges & Crowns" shelf for My Stats: unlocked = vibrant, locked = muted with a tap/hover hint. */
+/** "Badges & Crowns" shelf for My Stats: compact 1-row icon strip by default, expandable to view all 10. */
 export function TrophyCase({ playerId }: { playerId: string }) {
   const { data, isLoading } = useBadgeSummary();
   const bdlHolders = useBallDontLieHolders();
-  const held = new Map(heldBy(data, playerId, bdlHolders).map((h) => [h.key, h]));
+  const [expanded, setExpanded] = useState(false);
+  const allHeld = heldBy(data, playerId, bdlHolders);
+  const held = new Map(allHeld.map((h) => [h.key, h]));
   const holder = (k: CrownKey) => data?.crowns.find((c) => c.key === k);
   const slacker = held.get("slacker");
   const count = ACHIEVEMENTS.filter((a) => held.has(a.key)).length;
+  const unlockedList = ACHIEVEMENTS.filter((a) => held.has(a.key));
 
   return (
-    <section className="rounded-2xl border bg-white p-4" data-testid="trophy-case">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 font-extrabold text-navy"><Award className="size-5 text-[#F2B705]" /> Badges &amp; Crowns</p>
-        <span className="tnum rounded-full bg-ice-2 px-2.5 py-0.5 text-xs font-bold text-navy" data-testid="trophy-case-count">{isLoading ? "…" : `${count} / ${ACHIEVEMENTS.length}`}</span>
+    <section className="rounded-2xl border bg-white p-3" data-testid="trophy-case">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <Award className="size-4 shrink-0 text-[#F2B705]" />
+          <span className="text-sm font-extrabold text-navy">Badges &amp; Crowns</span>
+          <span className="tnum rounded-full bg-ice-2 px-2 py-0.5 text-[11px] font-extrabold text-navy" data-testid="trophy-case-count">
+            {isLoading ? "…" : `${count}/${ACHIEVEMENTS.length}`}
+          </span>
+          {!expanded && unlockedList.length > 0 && (
+            <span className="ml-1 flex items-center gap-1 overflow-hidden">
+              {unlockedList.map((a) => {
+                const h = held.get(a.key)!;
+                const Icon = a.icon;
+                return (
+                  <span
+                    key={a.key}
+                    title={a.label}
+                    className={cn(
+                      "inline-flex size-6 shrink-0 items-center justify-center rounded-full",
+                      h.kind === "crown" ? "bg-[#F2B705] text-navy" : a.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white",
+                    )}
+                  >
+                    <Icon className="size-3.5" strokeWidth={2.4} />
+                  </span>
+                );
+              })}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="shrink-0 rounded-lg bg-ice px-2.5 py-1 text-[11px] font-extrabold text-navy hover:bg-ice-2"
+        >
+          {expanded ? "Hide ▴" : "View All ▾"}
+        </button>
       </div>
+
       {slacker && (
-        <div className="animate-rise-in mb-3 flex items-center gap-3 rounded-xl border-2 border-[#C2410C] bg-[#FFF1EA] p-3" data-testid="trophy-slacker">
-          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", NEGATIVE_STYLE)}><Snail className="size-5" /></span>
+        <div className="animate-rise-in mt-2.5 flex items-center gap-2.5 rounded-xl border border-[#C2410C] bg-[#FFF1EA] p-2.5" data-testid="trophy-slacker">
+          <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", NEGATIVE_STYLE)}><Snail className="size-4" /></span>
           <div className="min-w-0">
-            <p className="text-sm font-extrabold text-[#9A3412]">Slacker <span className="font-semibold">· {slacker.detail}</span></p>
-            <p className="text-xs text-[#9A3412]/90">Temporary — log any drill and it disappears.</p>
+            <p className="text-xs font-extrabold text-[#9A3412]">Slacker <span className="font-semibold">· {slacker.detail}</span></p>
+            <p className="text-[11px] text-[#9A3412]/90">Temporary — log any drill to shake it off.</p>
           </div>
         </div>
       )}
-      {(["crown", "badge"] as const).map((kind) => (
-        <div key={kind} className="mb-3 last:mb-0">
-          <p className="mb-1.5 text-[11px] font-bold tracking-widest text-slate-ink uppercase">{kind === "crown" ? "Live Crowns · transfer when someone passes you" : "Permanent Badges"}</p>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-            {ACHIEVEMENTS.filter((a) => a.kind === kind).map((a, i) => {
-              const h = held.get(a.key);
-              const Icon = h ? a.icon : Lock;
-              const crownInfo = a.kind === "crown" ? holder(a.key as CrownKey) : undefined;
-              return (
-                <Popover key={a.key}>
-                  <PopoverTrigger
-                    data-testid={`trophy-${a.key}`}
-                    aria-label={`${a.label}${h ? " (unlocked)" : " (locked)"}`}
-                    className={cn(
-                      "animate-pop-in flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 text-center transition-transform duration-150 hover:-translate-y-0.5 active:scale-95",
-                      h
-                        ? a.kind === "crown"
-                          ? "argyle-bg border-[#F2B705] text-white shadow-[0_6px_18px_-8px_rgba(242,183,5,0.8)]"
-                          : a.key === "ball_dont_lie"
-                            ? "border-[#EA580C] bg-[#FFF7ED] text-navy"
-                            : "border-carolina bg-[#EBF4FA] text-navy"
-                        : "border-dashed border-hair bg-ice text-slate-ink/60",
-                    )}
-                    style={{ animationDelay: `${i * 50}ms` }}
-                  >
-                    <span className={cn(
-                      "flex size-9 items-center justify-center rounded-full",
-                      h ? (a.kind === "crown" ? "bg-[#F2B705] text-navy" : a.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white") : "bg-hair/60",
-                    )}>
-                      <Icon className="size-5" strokeWidth={2.25} />
-                    </span>
-                    <span className="text-[11px] leading-tight font-extrabold">{a.label}</span>
-                    {h?.tier && <span className="text-[10px] font-bold uppercase" data-testid={`trophy-tier-${a.key}`}>{h.tier}</span>}
-                  </PopoverTrigger>
-                  <PopoverContent className="w-64 p-3" data-testid={`trophy-tip-${a.key}`}>
-                    <p className="flex items-center gap-1.5 text-sm font-extrabold text-navy">
-                      <a.icon className="size-4 text-carolina" /> {a.label}
-                      <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold", h ? "bg-win-bg text-win" : "bg-ice-2 text-slate-ink")}>{h ? (a.kind === "crown" ? "Holding" : "Unlocked") : "Locked"}</span>
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-ink">{a.how}</p>
-                    {h?.detail && <p className="mt-1 text-xs font-bold text-navy">You hold it with {h.detail}.</p>}
-                    {a.kind === "crown" && !h && (
-                      <p className="mt-1 text-xs font-semibold text-navy">{crownInfo?.player_id ? `Current holder has ${crownInfo.count}${a.key === "program_one" ? " season pts" : a.key === "twenty_one_champ" ? " 21 wins" : " #1 spots"} — go take it.` : "Nobody holds it yet — first to claim it wins."}</p>
-                    )}
-                  </PopoverContent>
-                </Popover>
-              );
-            })}
-          </div>
+
+      {expanded && (
+        <div className="animate-rise-in mt-3 space-y-3 border-t pt-3">
+          {(["crown", "badge"] as const).map((kind) => (
+            <div key={kind}>
+              <p className="mb-1.5 text-[10px] font-bold tracking-widest text-slate-ink uppercase">
+                {kind === "crown" ? "Live Crowns · transfer when someone passes you" : "Permanent Badges"}
+              </p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {ACHIEVEMENTS.filter((a) => a.kind === kind).map((a, i) => {
+                  const h = held.get(a.key);
+                  const Icon = h ? a.icon : Lock;
+                  const crownInfo = a.kind === "crown" ? holder(a.key as CrownKey) : undefined;
+                  return (
+                    <Popover key={a.key}>
+                      <PopoverTrigger
+                        data-testid={`trophy-${a.key}`}
+                        aria-label={`${a.label}${h ? " (unlocked)" : " (locked)"}`}
+                        className={cn(
+                          "animate-pop-in flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 p-1.5 text-center transition-transform duration-150 hover:-translate-y-0.5 active:scale-95",
+                          h
+                            ? a.kind === "crown"
+                              ? "argyle-bg border-[#F2B705] text-white shadow-[0_6px_18px_-8px_rgba(242,183,5,0.8)]"
+                              : a.key === "ball_dont_lie"
+                                ? "border-[#EA580C] bg-[#FFF7ED] text-navy"
+                                : "border-carolina bg-[#EBF4FA] text-navy"
+                            : "border-dashed border-hair bg-ice text-slate-ink/60",
+                        )}
+                        style={{ animationDelay: `${i * 40}ms` }}
+                      >
+                        <span className={cn(
+                          "flex size-8 items-center justify-center rounded-full",
+                          h ? (a.kind === "crown" ? "bg-[#F2B705] text-navy" : a.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white") : "bg-hair/60",
+                        )}>
+                          <Icon className="size-4" strokeWidth={2.25} />
+                        </span>
+                        <span className="text-[10px] leading-tight font-extrabold">{a.label}</span>
+                        {h?.tier && <span className="text-[9px] font-bold uppercase" data-testid={`trophy-tier-${a.key}`}>{h.tier}</span>}
+                      </PopoverTrigger>
+                      <PopoverContent className="w-64 p-3" data-testid={`trophy-tip-${a.key}`}>
+                        <p className="flex items-center gap-1.5 text-sm font-extrabold text-navy">
+                          <a.icon className="size-4 text-carolina" /> {a.label}
+                          <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold", h ? "bg-win-bg text-win" : "bg-ice-2 text-slate-ink")}>
+                            {h ? (a.kind === "crown" ? "Holding" : "Unlocked") : "Locked"}
+                          </span>
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-ink">{a.how}</p>
+                        {h?.detail && <p className="mt-1 text-xs font-bold text-navy">You hold it with {h.detail}.</p>}
+                        {a.kind === "crown" && !h && (
+                          <p className="mt-1 text-xs font-semibold text-navy">
+                            {crownInfo?.player_id
+                              ? `Current holder has ${crownInfo.count}${a.key === "program_one" ? " season pts" : a.key === "twenty_one_champ" ? " 21 wins" : " #1 spots"} — go take it.`
+                              : "Nobody holds it yet — first to claim it wins."}
+                          </p>
+                        )}
+                      </PopoverContent>
+                    </Popover>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </section>
   );
 }
-
