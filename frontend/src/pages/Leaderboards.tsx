@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Crown, Minus, Swords } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Crown, Minus, Swords } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,20 @@ export default function Leaderboards() {
   const me = useDevicePlayer();
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
   const [mode, setMode] = useState<Mode>("season");
+  const pillBarRef = useRef<HTMLDivElement>(null);
+const [canScrollRight, setCanScrollRight] = useState(true);
+
+const updateScrollHint = () => {
+  const el = pillBarRef.current;
+  if (!el) return;
+  setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+};
+
+useEffect(() => {
+  updateScrollHint();
+  window.addEventListener("resize", updateScrollHint);
+  return () => window.removeEventListener("resize", updateScrollHint);
+}, []);
   const [drillId, setDrillId] = useState("");
   const [season, setSeason] = useState("current");
   const [period, setPeriod] = useState<"season" | "dates">("season");
@@ -74,25 +88,53 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
-        {/* Row 1: Single-line horizontal pill strip for all 7 modes */}
-        <div className="flex items-center gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              data-testid={`lb-mode-${m.id}`}
-              onClick={() => setMode(m.id)}
-              className={cn(
-                "h-9 shrink-0 rounded-full border px-3.5 text-xs font-bold whitespace-nowrap transition-colors duration-150",
-                mode === m.id
-                  ? "border-carolina bg-carolina text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice",
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+            {/* Row 1: Single-line horizontal pill strip with swipe fade & auto-center */}
+     <div className="relative">
+       <div
+         ref={pillBarRef}
+         onScroll={updateScrollHint}
+         className="flex items-center gap-1.5 overflow-x-auto pr-7 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+       >
+         {MODES.map((m) => (
+           <button
+             key={m.id}
+             type="button"
+             data-testid={`lb-mode-${m.id}`}
+             onClick={(e) => {
+               setMode(m.id);
+               e.currentTarget.scrollIntoView({
+                 behavior: "smooth",
+                 inline: "center",
+                 block: "nearest",
+               });
+             }}
+             className={cn(
+               "h-9 shrink-0 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors duration-150",
+               mode === m.id
+                 ? "border-carolina bg-carolina text-white shadow-xs"
+                 : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice",
+             )}
+           >
+             {m.label}
+           </button>
+         ))}
+       </div>
+
+       {canScrollRight && (
+         <button
+           type="button"
+           aria-label="Scroll more leaderboards"
+           onClick={() =>
+             pillBarRef.current?.scrollBy({ left: 160, behavior: "smooth" })
+           }
+           className="absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-4 pr-0.5 text-navy"
+         >
+           <span className="flex size-6 items-center justify-center rounded-full bg-ice-2 text-navy shadow-2xs">
+             <ChevronRight className="size-3.5" />
+           </span>
+         </button>
+       )}
+     </div>
 
         {/* Row 2: Compact Team + Season/Date controls */}
         {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
