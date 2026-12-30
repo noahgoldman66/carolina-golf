@@ -170,13 +170,18 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
   };
   return (
     <div className="rounded-xl border border-[#13294B]/20 bg-white shadow-sm overflow-hidden">
-      {/* Header */}
+            {/* Header */}
       <div className="bg-[#13294B] px-4 py-3.5 space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
-            <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#7BAFD4]" />
-            TAR HEEL TOUGH BOARD
-          </h2>
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#7BAFD4]" />
+              TAR HEEL TOUGH BOARD
+            </h2>
+            <p className="text-[10px] font-bold tracking-wider text-[#7BAFD4] uppercase pl-4.5">
+              Too Tough For Them, Just Right For Us
+            </p>
+          </div>
 
           <span className="shrink-0 rounded-full bg-[#7BAFD4]/20 border border-[#7BAFD4]/30 px-2.5 py-0.5 text-[11px] font-extrabold text-[#7BAFD4]">
             Men&apos;s Team
