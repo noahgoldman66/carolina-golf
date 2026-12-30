@@ -27,12 +27,18 @@ export function TeammateCompare({ myId, myName, myAttempts, drills }: TeammateCo
     staleTime: 60_000,
   });
 
+   const mePlayer = useMemo(() => roster.find((p) => p.id === myId), [roster, myId]);
+
   const teammates = useMemo(
     () =>
       roster
-        .filter((p) => p.active && p.id !== myId)
+        .filter((p) => {
+          if (!p.active || p.id === myId) return false;
+          if (mePlayer?.team === "Men's Team") return p.team === "Men's Team";
+          return true;
+        })
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [roster, myId]
+    [roster, myId, mePlayer?.team]
   );
 
   const opponent = teammates.find((p) => p.id === opponentId) ?? null;
