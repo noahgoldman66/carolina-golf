@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BarChart3, Bell, CalendarDays, ClipboardList, Rss, ShieldCheck, Megaphone, Swords, Trophy, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { BarChart3, Bell, CalendarDays, ClipboardList, Megaphone, Moon, Rss, ShieldCheck, Sun, Swords, Trophy, UserRound, X } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errMsg, openLogin, openPinSetup, openProfile, playDrill, setDevicePlayer, setMuted, shortName, timeAgo, useDevicePlayer, useLoginOpen, useMuted, usePlayDrill } from "@/lib/golf";
+import { errMsg, openLogin, openPinSetup, openProfile, playDrill, setDevicePlayer, shortName, timeAgo, useDevicePlayer, useLoginOpen, usePlayDrill } from "@/lib/golf";
 import type { ChallengeOut, Drill, Notification as AppNotification, OkOut, Player } from "@/lib/types";
 import { PinInput, PlayerPicker, usePlayers } from "./PlayerPicker";
 import { Avatar } from "./Badges";
@@ -24,12 +24,37 @@ import { usePushIdentity } from "@/lib/onesignal";
 
 const TABS = [
   { to: "/", label: "Drills", icon: ClipboardList, id: "drills" },
-  { to: "/plan", label: "Plan", icon: CalendarDays, id: "plan" },
   { to: "/my-stats", label: "My Stats", icon: BarChart3, id: "my-stats" },
   { to: "/leaderboards", label: "Leaders", icon: Trophy, id: "leaderboards" },
   { to: "/feed", label: "Feed", icon: Rss, id: "feed" },
+  { to: "/plan", label: "Plan", icon: CalendarDays, id: "plan" },
   { to: "/coach", label: "Coach", icon: ShieldCheck, id: "coach" },
 ];
+
+const NIGHT_MODE_KEY = "carolina-golf-night-mode";
+
+function useNightMode() {
+  const [dark, setDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(NIGHT_MODE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (dark) root.classList.add("dark");
+    else root.classList.remove("dark");
+    try {
+      localStorage.setItem(NIGHT_MODE_KEY, dark ? "1" : "0");
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [dark]);
+
+  return [dark, () => setDark((d) => !d)] as const;
+}
 
 function RematchButton({ onClick, disabled, testId }: { onClick: () => void; disabled: boolean; testId: string }) {
   return (
@@ -51,7 +76,7 @@ function PlayDrillDialog() {
   return <ScoreEntryDialog drill={drills.find((d) => d.id === drillId) ?? null} onClose={() => playDrill(null)} />;
 }
 
-const LOGO_URL = "https://customer-assets-7cd3h4nn.emergentagent.net/job_carolina-links-hub--78yui1lz/artifacts/e018f22c949a2912_Logo.jpg";
+const LOGO_URL = "https://emergentagent.net";
 
 const ALERT = {
   dethrone: { title: "You've Been Passed!", testId: "dethrone-banner", cls: "border-[#DC2626] bg-[#FEF2F2]", tone: "text-[#DC2626]", icon: Trophy },
@@ -134,10 +159,9 @@ function useNotifications() {
   });
   return { items, dismiss: (id: string) => dismiss.mutate(id), rematch: (n: AppNotification) => rematch.mutate(n), rematching: rematch.isPending };
 }
-
 export default function AppShell() {
   const me = useDevicePlayer();
-  const muted = useMuted();
+  const [dark, toggleDark] = useNightMode();
   const { items, dismiss, rematch, rematching } = useNotifications();
   useDeviceCheck();
   useRealtimeSync();
@@ -147,8 +171,8 @@ export default function AppShell() {
   const latest = items[0];
 
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-ice">
-            <header className="sticky top-0 z-40 text-white" data-testid="app-header">
+    <div className="min-h-dvh overflow-x-hidden bg-background text-foreground transition-colors duration-200">
+      <header className="sticky top-0 z-40 text-white" data-testid="app-header">
         <div
           className="bg-navy"
           style={{
@@ -164,19 +188,17 @@ export default function AppShell() {
             </div>
             <div className="min-w-0 flex-1 pl-0.5">
               <h1 data-testid="app-title" className="truncate text-base leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
-              <p className="truncate text-[9px] font-medium tracking-wider text-carolina uppercase sm:text-[11px]">Performance Practice</p>
+              <p className="truncate text-[9px] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
             </div>
             <button
               type="button"
-              data-testid="sound-mute-toggle"
-              aria-label={muted ? "Unmute sound and voice" : "Mute sound and voice"}
-              onClick={() => {
-                setMuted(!muted);
-                if (muted === false) window.speechSynthesis?.cancel();
-              }}
+              data-testid="night-mode-toggle"
+              aria-label={dark ? "Switch to light mode" : "Switch to night mode"}
+              title={dark ? "Light Mode" : "Night Mode"}
+              onClick={toggleDark}
               className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors duration-150 hover:bg-white/20"
             >
-              {muted ? <VolumeX className="size-5 text-white/70" /> : <Volume2 className="size-5 text-carolina" />}
+              {dark ? <Sun className="size-5 text-[#F2B705]" /> : <Moon className="size-5 text-carolina" />}
             </button>
             {me && (
               <Popover>
@@ -192,19 +214,19 @@ export default function AppShell() {
                   )}
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] p-0">
-                  <div className="border-b px-3 py-2 text-sm font-extrabold text-navy">Alerts</div>
-                  {items.length === 0 && <p className="p-3 text-sm text-slate-ink">No new alerts — you're holding your spots.</p>}
+                  <div className="border-b px-3 py-2 text-sm font-extrabold text-foreground">Alerts</div>
+                  {items.length === 0 && <p className="p-3 text-sm text-muted-foreground">No new alerts — you're holding your spots.</p>}
                   {items.map((n) => (
                     <div key={n.id} className="flex gap-2 border-b px-3 py-2 last:border-b-0" data-testid="notification-item">
-                      <div className="flex-1 text-sm text-navy">
+                      <div className="flex-1 text-sm text-foreground">
                         {n.message}
-                        <span className="block text-[11px] text-slate-ink">{timeAgo(n.created_at)}</span>
+                        <span className="block text-[11px] text-muted-foreground">{timeAgo(n.created_at)}</span>
                         {n.action === "rematch" && n.challenge_id && (
                           <RematchButton onClick={() => rematch(n)} disabled={rematching} testId={`notification-rematch-${n.id}`} />
                         )}
                         {isIncomingChallenge(n) && <PlayDrillButton drillId={n.drill_id!} testId={`notification-play-${n.id}`} className="mt-1.5" />}
                       </div>
-                      <button type="button" onClick={() => dismiss(n.id)} aria-label="Dismiss" className="text-slate-ink hover:text-navy">
+                      <button type="button" onClick={() => dismiss(n.id)} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground">
                         <X className="size-4" />
                       </button>
                     </div>
@@ -253,7 +275,6 @@ export default function AppShell() {
         <PushBanner />
         <Outlet />
       </main>
-
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-carolina bg-navy pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]" data-testid="bottom-nav">
         <div className="mx-auto grid max-w-5xl grid-cols-6">
           {TABS.map(({ to, label, icon: Icon, id }) => (
@@ -291,7 +312,7 @@ function LoginDialog() {
     <Dialog open={open} onOpenChange={(o) => openLogin(o)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-md" data-testid="player-login-modal">
         <DialogHeader>
-          <DialogTitle className="text-navy">Select Your Player</DialogTitle>
+          <DialogTitle className="text-foreground">Select Your Player</DialogTitle>
           <DialogDescription>Enter your 4-digit PIN once — this phone will remember you.</DialogDescription>
         </DialogHeader>
         {open && <PlayerLoginForm onDone={() => openLogin(false)} />}
@@ -329,7 +350,7 @@ export function PlayerLoginForm({ onDone }: { onDone?: () => void }) {
         <PlayerPicker value="" onChange={setPicked} />
       )}
       <div className="space-y-1.5">
-        <Label className="font-bold text-navy">4-Digit PIN</Label>
+        <Label className="font-bold text-foreground">4-Digit PIN</Label>
         <PinInput value={pin} onChange={setPin} testId="login-pin-input" />
       </div>
       <Button
@@ -348,8 +369,8 @@ export function PageHeading({ title, sub, children }: { title: string; sub?: str
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-2xl font-extrabold tracking-tight text-navy">{title}</h2>
-        {sub && <p className="text-sm text-slate-ink">{sub}</p>}
+        <h2 className="text-2xl font-extrabold tracking-tight text-foreground">{title}</h2>
+        {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
       </div>
       {children}
     </div>
