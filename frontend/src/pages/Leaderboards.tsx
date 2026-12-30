@@ -50,7 +50,6 @@ export default function Leaderboards() {
     updateScrollHint();
     window.addEventListener("resize", updateScrollHint);
 
-    // Subtle initial nudge on mobile so users immediately notice the strip scrolls
     const el = pillBarRef.current;
     const t1 = setTimeout(() => {
       if (el && el.scrollWidth > el.clientWidth) {
@@ -69,6 +68,7 @@ export default function Leaderboards() {
       clearTimeout(t2);
     };
   }, []);
+
   const [drillId, setDrillId] = useState("");
   const [season, setSeason] = useState("current");
   const [period, setPeriod] = useState<"season" | "dates">("season");
@@ -108,15 +108,13 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
-                   {/* Row 1: Single-line horizontal pill strip with high-contrast swipe cues */}
+        {/* Row 1: Single-line horizontal pill strip with high-contrast swipe cues */}
         <div className="relative">
           {canScrollLeft && (
             <button
               type="button"
               aria-label="Scroll left"
-              onClick={() =>
-                pillBarRef.current?.scrollBy({ left: -170, behavior: "smooth" })
-              }
+              onClick={() => pillBarRef.current?.scrollBy({ left: -170, behavior: "smooth" })}
               className="absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pr-4 pl-0.5"
             >
               <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm">
@@ -163,9 +161,7 @@ export default function Leaderboards() {
             <button
               type="button"
               aria-label="Scroll more leaderboards"
-              onClick={() =>
-                pillBarRef.current?.scrollBy({ left: 170, behavior: "smooth" })
-              }
+              onClick={() => pillBarRef.current?.scrollBy({ left: 170, behavior: "smooth" })}
               className="absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-5 pr-0.5"
             >
               <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm">
@@ -174,22 +170,6 @@ export default function Leaderboards() {
             </button>
           )}
         </div>
-
-       {canScrollRight && (
-         <button
-           type="button"
-           aria-label="Scroll more leaderboards"
-           onClick={() =>
-             pillBarRef.current?.scrollBy({ left: 160, behavior: "smooth" })
-           }
-           className="absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-4 pr-0.5 text-navy"
-         >
-           <span className="flex size-6 items-center justify-center rounded-full bg-ice-2 text-navy shadow-2xs">
-             <ChevronRight className="size-3.5" />
-           </span>
-         </button>
-       )}
-     </div>
 
         {/* Row 2: Compact Team + Season/Date controls */}
         {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
