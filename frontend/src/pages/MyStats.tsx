@@ -1,13 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Flame, ListChecks, Lock, Medal, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errMsg, formatScore, goalText, isPinError, prettyDate, shortDate, useDevicePlayer, vsText } from "@/lib/golf";
+import { errMsg, formatScore, isPinError, prettyDate, useDevicePlayer } from "@/lib/golf";
 import type { AttemptView, OkOut, Player, StatsOut } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
 import { TeamBadge, TrophyCase } from "@/components/golf/Badges";
@@ -30,7 +30,6 @@ export default function MyStats() {
   const qc = useQueryClient();
   const [override, setOverride] = useState<Creds | null>(null);
   const [unlocking, setUnlocking] = useState(false);
-  // Switching the device player must drop any stats unlocked for someone else (shared phones).
   const [ownerId, setOwnerId] = useState(me?.id);
   if (ownerId !== me?.id) {
     setOwnerId(me?.id);
@@ -50,7 +49,7 @@ export default function MyStats() {
     return (
       <Unlock
         onUnlock={(c) => {
-          qc.removeQueries({ queryKey: ["stats", c.id, c.pin] }); // allow retrying the same PIN (e.g. after a lockout ends)
+          qc.removeQueries({ queryKey: ["stats", c.id, c.pin] });
           setOverride(c);
           setUnlocking(false);
         }}
@@ -83,7 +82,6 @@ export default function MyStats() {
     </div>
   );
 }
-
 function Unlock({
   onUnlock,
   failed,
@@ -138,17 +136,26 @@ function Unlock({
     </div>
   );
 }
-
-
 function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
   const { data: drills = [] } = useDrills();
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [recapOpen, setRecapOpen] = useState(false);
   const [recapSeason, setRecapSeason] = useState("current");
+
+  useEffect(() => {
+    if (searchParams.get("recap") === "1") {
+      setRecapOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("recap");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   const del = useMutation({
     mutationFn: (id: string) => apiPost<OkOut>(`/attempts/${id}/delete`, { player_id: data.player.id, pin }),
     onSuccess: () => {
-            ["stats", "leaderboard", "feed", "drill-context", "recap", "streak-logs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["stats", "leaderboard", "feed", "drill-context", "recap", "streak-logs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.success("Score removed");
     },
     onError: (e) => toast.error(errMsg(e, "Could not remove score")),
@@ -159,32 +166,52 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
     if (window.confirm(`Delete ${formatScore(a.score, a)} from ${prettyDate(a.date)}? It will be removed from stats and leaderboards.`)) del.mutate(a.id);
   };
 
-
   const cards = [
-    { label: "Total Drills Logged", value: data.total, icon: ListChecks, id: "total" },
-    { label: "Personal Bests Set", value: data.pbs, icon: Medal, id: "pbs" },
-    { label: "Practice Streak", value: `${data.streak} day${data.streak === 1 ? "" : "s"}`, icon: Flame, id: "streak" },
+    { label: "Drills Logged", value: data.total, icon: ListChecks, id: "total" },
+    { label: "Personal Bests", value: data.pbs, icon: Medal, id: "pbs" },
+    { label: "Practice Streak", value: `${data.streak}d`, icon: Flame, id: "streak" },
   ];
 
   return (
-    <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-3" data-testid="stats-player-header">
-        <span className="text-xl font-extrabold text-navy">{data.player.name}</span>
+    <div className="space-y-3.5">
+      <div className="flex flex-wrap items-center gap-2" data-testid="stats-player-header">
+        <span className="text-lg font-extrabold text-navy">{data.player.name}</span>
         <TeamBadge team={data.player.team} />
         <StreakBadge playerId={data.player.id} streak={data.streak} />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-        <SeasonPicker value={recapSeason} onChange={setRecapSeason} testId="recap-season-select" className="h-11 w-48" />
-        <button
-          type="button"
-          data-testid="open-season-recap-button"
-          onClick={() => setRecapOpen(true)}
-          className="flex h-11 items-center gap-1.5 rounded-xl bg-navy px-4 text-sm font-extrabold text-white transition-transform duration-100 active:scale-95"
-        >
-          <Sparkles className="size-4 text-[#F2B705]" /> Season Recap
-        </button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <SeasonPicker value={recapSeason} onChange={setRecapSeason} testId="recap-season-select" className="h-9 w-36 text-xs" />
+          <button
+            type="button"
+            data-testid="open-season-recap-button"
+            onClick={() => setRecapOpen(true)}
+            className="flex h-9 items-center gap-1.5 rounded-xl bg-navy px-3 text-xs font-extrabold text-white transition-transform duration-100 active:scale-95"
+          >
+            <Sparkles className="size-3.5 text-[#F2B705]" /> Season Recap
+          </button>
         </div>
       </div>
-           <TrophyCase playerId={data.player.id} />
+
+      <div className="grid grid-cols-3 gap-2">
+        {cards.map(({ label, value, icon: Icon, id }, i) => (
+          <div
+            key={id}
+            data-testid={`stats-card-${id}`}
+            className={cn(
+              "animate-pop-in rounded-xl border p-2.5",
+              i === 0 ? "argyle-bg border-navy text-white" : "bg-white text-navy",
+            )}
+            style={{ animationDelay: `${i * 50}ms` }}
+          >
+            <div className="flex items-center justify-between">
+              <p className="tnum text-xl font-extrabold sm:text-2xl">{value}</p>
+              <Icon className="size-4 text-carolina" />
+            </div>
+            <p className={cn("mt-0.5 text-[11px] font-semibold", i === 0 ? "text-white/75" : "text-slate-ink")}>{label}</p>
+          </div>
+        ))}
+      </div>
+
+      <TrophyCase playerId={data.player.id} />
       <H2HCard playerId={data.player.id} />
       <TeammateCompare
         myId={data.player.id}
@@ -193,40 +220,42 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
         drills={drills}
       />
       {recapOpen && <SeasonRecap playerId={data.player.id} pin={pin} seasonId={recapSeason} onClose={() => setRecapOpen(false)} />}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        {cards.map(({ label, value, icon: Icon, id }, i) => (
-          <div
-            key={id}
-            data-testid={`stats-card-${id}`}
-            className={cn(
-              "animate-pop-in rounded-xl border p-3 sm:p-4",
-              i === 0 ? "argyle-bg border-navy text-white" : "bg-white text-navy",
-            )}
-            style={{ animationDelay: `${i * 60}ms` }}
-          >
-            <Icon className={cn("mb-2 size-5", i === 0 ? "text-carolina" : "text-carolina")} />
-            <p className="tnum text-2xl font-extrabold sm:text-3xl">{value}</p>
-            <p className={cn("text-[11px] font-semibold sm:text-xs", i === 0 ? "text-white/75" : "text-slate-ink")}>{label}</p>
-          </div>
-        ))}
-      </div>
 
       {data.attempts.length === 0 ? (
         <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink" data-testid="stats-no-scores">No drills logged yet — head to Drills to log your first score.</p>
       ) : (
-        <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
-          <TabsList className="mb-4 grid h-12 w-full grid-cols-4 bg-ice-2" data-testid="stats-view-tabs">
-            {[["overview", "Overview"], ["drill", "By Drill"], ["summary", "Summary"], ["scores", "All Scores"]].map(([v, l]) => (
-              <TabsTrigger key={v} value={v} data-testid={`stats-tab-${v}`} className="h-10 text-xs font-bold data-[selected]:bg-carolina data-[selected]:text-white sm:text-sm">{l}</TabsTrigger>
+        <div className="space-y-3">
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1" data-testid="stats-view-tabs">
+            {(
+              [
+                ["overview", "Overview"],
+                ["drill", "By Drill"],
+                ["summary", "Summary"],
+                ["scores", "All Scores"],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                data-testid={`stats-tab-${v}`}
+                onClick={() => setTab(v)}
+                className={cn(
+                  "h-9 rounded-lg text-xs font-extrabold transition-colors",
+                  tab === v ? "bg-carolina text-white shadow-xs" : "text-navy hover:bg-white",
+                )}
+              >
+                {l}
+              </button>
             ))}
-          </TabsList>
-          <TabsContent value="overview"><OverviewView attempts={data.attempts} /></TabsContent>
-          <TabsContent value="drill">
+          </div>
+
+          {tab === "overview" && <OverviewView attempts={data.attempts} />}
+          {tab === "drill" && (
             <DrillView attempts={data.attempts} drills={drills} drillId={drillId} setDrillId={setDrillId} onDelete={onDelete} deleting={del.isPending} />
-          </TabsContent>
-          <TabsContent value="summary"><SummaryView attempts={data.attempts} onOpenDrill={(id) => { setDrillId(id); setTab("drill"); }} /></TabsContent>
-          <TabsContent value="scores"><AllScoresView attempts={data.attempts} onDelete={onDelete} deleting={del.isPending} /></TabsContent>
-        </Tabs>
+          )}
+          {tab === "summary" && <SummaryView attempts={data.attempts} onOpenDrill={(id) => { setDrillId(id); setTab("drill"); }} />}
+          {tab === "scores" && <AllScoresView attempts={data.attempts} onDelete={onDelete} deleting={del.isPending} />}
+        </div>
       )}
     </div>
   );
