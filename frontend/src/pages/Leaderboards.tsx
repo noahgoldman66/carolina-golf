@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ChevronRight, Crown, Minus, Swords } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Crown, Minus, Swords } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -36,19 +36,39 @@ export default function Leaderboards() {
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
   const [mode, setMode] = useState<Mode>("season");
   const pillBarRef = useRef<HTMLDivElement>(null);
-const [canScrollRight, setCanScrollRight] = useState(true);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
 
-const updateScrollHint = () => {
-  const el = pillBarRef.current;
-  if (!el) return;
-  setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
-};
+  const updateScrollHint = () => {
+    const el = pillBarRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 8);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  };
 
-useEffect(() => {
-  updateScrollHint();
-  window.addEventListener("resize", updateScrollHint);
-  return () => window.removeEventListener("resize", updateScrollHint);
-}, []);
+  useEffect(() => {
+    updateScrollHint();
+    window.addEventListener("resize", updateScrollHint);
+
+    // Subtle initial nudge on mobile so users immediately notice the strip scrolls
+    const el = pillBarRef.current;
+    const t1 = setTimeout(() => {
+      if (el && el.scrollWidth > el.clientWidth) {
+        el.scrollBy({ left: 38, behavior: "smooth" });
+      }
+    }, 350);
+    const t2 = setTimeout(() => {
+      if (el) {
+        el.scrollTo({ left: 0, behavior: "smooth" });
+      }
+    }, 850);
+
+    return () => {
+      window.removeEventListener("resize", updateScrollHint);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
   const [drillId, setDrillId] = useState("");
   const [season, setSeason] = useState("current");
   const [period, setPeriod] = useState<"season" | "dates">("season");
@@ -88,37 +108,72 @@ useEffect(() => {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
-            {/* Row 1: Single-line horizontal pill strip with swipe fade & auto-center */}
-     <div className="relative">
-       <div
-         ref={pillBarRef}
-         onScroll={updateScrollHint}
-         className="flex items-center gap-1.5 overflow-x-auto pr-7 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-       >
-         {MODES.map((m) => (
-           <button
-             key={m.id}
-             type="button"
-             data-testid={`lb-mode-${m.id}`}
-             onClick={(e) => {
-               setMode(m.id);
-               e.currentTarget.scrollIntoView({
-                 behavior: "smooth",
-                 inline: "center",
-                 block: "nearest",
-               });
-             }}
-             className={cn(
-               "h-9 shrink-0 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors duration-150",
-               mode === m.id
-                 ? "border-carolina bg-carolina text-white shadow-xs"
-                 : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice",
-             )}
-           >
-             {m.label}
-           </button>
-         ))}
-       </div>
+                   {/* Row 1: Single-line horizontal pill strip with high-contrast swipe cues */}
+        <div className="relative">
+          {canScrollLeft && (
+            <button
+              type="button"
+              aria-label="Scroll left"
+              onClick={() =>
+                pillBarRef.current?.scrollBy({ left: -170, behavior: "smooth" })
+              }
+              className="absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pr-4 pl-0.5"
+            >
+              <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm">
+                <ChevronLeft className="size-4 stroke-[2.5]" />
+              </span>
+            </button>
+          )}
+
+          <div
+            ref={pillBarRef}
+            onScroll={updateScrollHint}
+            className={cn(
+              "flex items-center gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+              canScrollLeft && "pl-8",
+              canScrollRight && "pr-9",
+            )}
+          >
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                data-testid={`lb-mode-${m.id}`}
+                onClick={(e) => {
+                  setMode(m.id);
+                  e.currentTarget.scrollIntoView({
+                    behavior: "smooth",
+                    inline: "center",
+                    block: "nearest",
+                  });
+                }}
+                className={cn(
+                  "h-9 shrink-0 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors duration-150",
+                  mode === m.id
+                    ? "border-carolina bg-carolina text-white shadow-xs"
+                    : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice",
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {canScrollRight && (
+            <button
+              type="button"
+              aria-label="Scroll more leaderboards"
+              onClick={() =>
+                pillBarRef.current?.scrollBy({ left: 170, behavior: "smooth" })
+              }
+              className="absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-5 pr-0.5"
+            >
+              <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm">
+                <ChevronRight className="size-4 stroke-[2.5]" />
+              </span>
+            </button>
+          )}
+        </div>
 
        {canScrollRight && (
          <button
