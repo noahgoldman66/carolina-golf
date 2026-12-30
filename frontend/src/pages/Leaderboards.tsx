@@ -22,9 +22,9 @@ import { computeQualifyingStandings, formatQualifyingLastName, useQualifyingStat
 type Mode = "qualifying" | "power" | "tough" | "drill" | "season" | "challenges" | "h2h";
 const MODES: { id: Mode; label: string }[] = [
   { id: "season", label: "Season Points" },
-  { id: "qualifying", label: "Qualifying" },
-  { id: "power", label: "Power Rankings" },
   { id: "tough", label: "Tough Board" },
+  { id: "power", label: "Power Rankings" },
+  { id: "qualifying", label: "Qualifying" },
   { id: "challenges", label: "Challenges" },
   { id: "h2h", label: "21 H2H" },
   { id: "drill", label: "Individual Drill" },
