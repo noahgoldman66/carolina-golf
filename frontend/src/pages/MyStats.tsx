@@ -174,17 +174,21 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
 
   return (
     <div className="space-y-3.5">
-      <div className="flex flex-wrap items-center gap-2" data-testid="stats-player-header">
-        <span className="text-lg font-extrabold text-navy">{data.player.name}</span>
-        <TeamBadge team={data.player.team} />
-        <StreakBadge playerId={data.player.id} streak={data.streak} />
-        <div className="ml-auto flex items-center gap-1.5">
-          <SeasonPicker value={recapSeason} onChange={setRecapSeason} testId="recap-season-select" className="h-9 w-36 text-xs" />
+           <div className="space-y-2" data-testid="stats-player-header">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-lg font-extrabold text-navy">{data.player.name}</span>
+            <TeamBadge team={data.player.team} />
+          </div>
+          <StreakBadge playerId={data.player.id} streak={data.streak} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <SeasonPicker value={recapSeason} onChange={setRecapSeason} testId="recap-season-select" className="h-9 w-full text-xs" />
           <button
             type="button"
             data-testid="open-season-recap-button"
             onClick={() => setRecapOpen(true)}
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-navy px-3 text-xs font-extrabold text-white transition-transform duration-100 active:scale-95"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-navy px-3 text-xs font-extrabold text-white transition-transform duration-100 active:scale-95"
           >
             <Sparkles className="size-3.5 text-[#F2B705]" /> Season Recap
           </button>
