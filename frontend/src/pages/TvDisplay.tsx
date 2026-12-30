@@ -301,7 +301,7 @@ export default function TvDisplay() {
       }
     }
 
-    return out.slice(0, 2);
+    return out.slice(0, 4);
   }, [feedQuery.data?.items, feedQuery.data?.events]);
   const tickerItems = useMemo(() => {
     const items: { tag: string; text: string; highlight?: boolean }[] = [];
@@ -347,6 +347,14 @@ export default function TvDisplay() {
         highlight: true,
       });
     }
+
+    recentDethrones.forEach((d) => {
+      items.push({
+        tag: "THRONE ALERT · DETHRONED",
+        text: `${d.text} (${d.ago})`,
+        highlight: true,
+      });
+    });
 
     if (toughRows.length > 0) {
       const tSummary = toughRows
@@ -453,6 +461,7 @@ export default function TvDisplay() {
   }, [
     celebration,
     tourScores,
+    recentDethrones,
     toughRows,
     qualifying.title,
     qualifyingRows,
@@ -1032,7 +1041,7 @@ export default function TvDisplay() {
                     return (
                       <div
                         key={c.key}
-                        className="flex items-center justify-between px-5 py-1.5"
+                        className="flex items-center justify-between px-5 py-2"
                       >
                         <div className="flex items-center gap-3">
                           <span className="flex size-7 items-center justify-center rounded-full bg-[#F2B705] text-navy">
@@ -1040,7 +1049,7 @@ export default function TvDisplay() {
                           </span>
                           <div>
                             <p className="text-sm font-extrabold text-white">{c.title}</p>
-                            <p className="text-[10px] font-semibold text-white/60">{c.subtitle}</p>
+                            <p className="text-[11px] font-semibold text-white/60">{c.subtitle}</p>
                           </div>
                         </div>
                         {c.holderName ? (
@@ -1066,70 +1075,45 @@ export default function TvDisplay() {
                   })}
                 </div>
 
-                <div className="flex-1 border-t-2 border-carolina bg-[#081222]/85 px-5 py-2.5">
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] font-black tracking-wider text-carolina uppercase">
-                      <Crown className="size-3.5 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
+                <div className="flex flex-1 flex-col justify-center border-t-2 border-carolina bg-[#081222]/85 px-5 py-3">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
+                      <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
                     </span>
-                    <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-extrabold text-white/70 uppercase">
+                    <span className="rounded bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-white/75 uppercase">
                       Next In Line
                     </span>
                   </div>
 
                   {throneWatch.length === 0 ? (
-                    <p className="py-1 text-xs text-white/55">
+                    <p className="py-2 text-sm text-white/60">
                       Log scores or 21 matches to put pressure on the #1 spots.
                     </p>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {throneWatch.map((t) => (
                         <div
                           key={t.crown}
-                          className="flex items-center justify-between rounded-lg border border-white/10 bg-[#13294B]/90 px-3 py-1"
+                          className="flex items-center justify-between rounded-xl border border-white/15 bg-[#13294B]/95 px-4 py-2.5 shadow-sm"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="shrink-0 rounded bg-[#F2B705]/20 px-1.5 py-0.5 text-[10px] font-black text-[#F2B705] uppercase">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="shrink-0 rounded-md bg-[#F2B705]/25 px-2 py-1 text-xs font-black text-[#F2B705] uppercase">
                               {t.crown}
                             </span>
-                            <span className="truncate text-xs font-extrabold text-white">
+                            <span className="truncate text-base font-black text-white">
                               #2 {t.challenger}
                             </span>
-                            <span className="truncate text-[11px] text-white/50">
+                            <span className="truncate text-xs font-semibold text-white/60">
                               chasing {t.leader}
                             </span>
                           </div>
-                          <span className="tnum shrink-0 rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-extrabold text-rose-300">
+                          <span className="tnum shrink-0 rounded-full bg-rose-500/25 px-3 py-1 text-xs font-black text-rose-300">
                             {t.gap}
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
-
-                  <div className="mt-2 border-t border-white/10 pt-1.5">
-                    <p className="mb-1 text-[10px] font-extrabold tracking-wider text-amber-400 uppercase">
-                      Recent Dethrones &amp; #1 Records Taken
-                    </p>
-                    {recentDethrones.length === 0 ? (
-                      <p className="text-[11px] text-white/50">
-                        No #1 spots dethroned yet — go take a leaderboard throne!
-                      </p>
-                    ) : (
-                      <div className="space-y-0.5">
-                        {recentDethrones.map((d) => (
-                          <div
-                            key={d.id}
-                            className="flex items-center justify-between gap-2 text-xs"
-                          >
-                            <span className="truncate font-bold text-white/90">{d.text}</span>
-                            <span className="shrink-0 text-[10px] font-semibold text-white/50">
-                              {d.ago}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
                 </div>
               </div>
             </section>
