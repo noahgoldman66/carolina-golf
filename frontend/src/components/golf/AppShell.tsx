@@ -183,12 +183,12 @@ export default function AppShell() {
           data-testid="app-header-safe-area"
         >
           <div className="mx-auto flex max-w-5xl items-center gap-1.5 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-            <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
-              <img src={LOGO_URL} alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
+                        <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-white! p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
+              <img src="https://emergentagent.net" alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
             </div>
             <div className="min-w-0 flex-1 pl-0.5">
               <h1 data-testid="app-title" className="truncate text-base leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
-              <p className="truncate text-[9px] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
+              <p className="line-clamp-2 text-[9px] leading-[1.15] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
             </div>
             <button
               type="button"
