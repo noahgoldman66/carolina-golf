@@ -214,68 +214,140 @@
   from { width: 0%; }
   to { width: 100%; }
 }
-/* Global Night Mode overrides for legacy light-mode utility classes */
-/* Global Night Mode overrides for legacy light-mode utility classes */
-.dark .bg-white {
+/* ==========================================================================
+   Global Night Mode Overrides (High-Contrast Carolina Navy Palette)
+   ========================================================================== */
+
+/* 1. Surfaces & Cards */
+.dark .bg-white,
+.dark .bg-\[\#FFFFFF\] {
   background-color: #13294B !important;
 }
 .dark .bg-ice,
-.dark .bg-slate-50 {
-  background-color: #0B1A30 !important;
+.dark .bg-slate-50,
+.dark .bg-slate-50\/70,
+.dark .bg-\[\#F4F7FA\],
+.dark .bg-\[\#F4F8FB\] {
+  background-color: #0E213D !important;
 }
 .dark .bg-ice-2,
+.dark .bg-ice-2\/80,
 .dark .bg-slate-100,
-.dark .bg-slate-200 {
-  background-color: #18345E !important;
+.dark .bg-slate-200,
+.dark .bg-\[\#E8EFF5\] {
+  background-color: #19355E !important;
 }
-.dark .text-navy {
+
+/* 2. Typography (Crisp White & Soft Carolina Slate) */
+.dark .text-navy,
+.dark .text-\[\#13294B\],
+.dark .text-slate-800,
+.dark .text-slate-900 {
   color: #F4F7FA !important;
 }
 .dark .text-slate-ink,
 .dark .text-slate-600,
-.dark .text-slate-700 {
-  color: #A9BCD0 !important;
+.dark .text-slate-700,
+.dark .text-\[\#4E6178\] {
+  color: #B4C7DC !important;
 }
+.dark .text-slate-400,
+.dark .text-slate-500 {
+  color: #8CA5C0 !important;
+}
+.dark .text-\[\#1e5f8e\] {
+  color: #7CC2F2 !important;
+}
+
+/* 3. Borders & Table Dividers */
 .dark .border-hair,
-.dark .border-slate-200 {
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-200\/90,
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
   border-color: #24456F !important;
 }
 
-/* Pastel & tinted cards (Badge Unlocked, alerts, blue/amber/red callouts) */
+/* 4. Tinted Callouts, Highlighted Rows & Alerts */
 .dark .bg-\[\#FFF8E1\],
+.dark .bg-\[\#FFF8E1\]\/50,
 .dark .bg-\[\#FFFBEB\],
 .dark .bg-amber-50,
 .dark .bg-yellow-50 {
-  background-color: #2A2416 !important;
-  border-color: #B48308 !important;
+  background-color: #2B2415 !important;
+  border-color: #B8860B !important;
 }
 .dark .bg-\[\#EBF4FA\],
+.dark .bg-\[\#EBF4FA\]\/60,
+.dark .bg-\[\#EBF4FA\]\/40,
 .dark .bg-\[\#E8F2FA\],
 .dark .bg-sky-50,
 .dark .bg-blue-50 {
-  background-color: #163258 !important;
+  background-color: #17345C !important;
   border-color: #36689E !important;
 }
 .dark .bg-\[\#FEF2F2\],
-.dark .bg-red-50 {
-  background-color: #321822 !important;
-  border-color: #882633 !important;
+.dark .bg-red-50,
+.dark .bg-rose-50 {
+  background-color: #331924 !important;
+  border-color: #8E2836 !important;
 }
 .dark .bg-\[\#D4EDDA\],
 .dark .bg-emerald-50,
 .dark .bg-green-50 {
-  background-color: #143329 !important;
+  background-color: #133329 !important;
   border-color: #266A52 !important;
 }
 
-/* Keep dark text legible inside bright gold/white/amber pills & buttons */
-.dark .bg-amber-100 .text-navy,
-.dark .bg-yellow-100 .text-navy,
-.dark .bg-\[\#F2B705\] .text-navy,
-.dark .bg-\[\#FFF3CD\] .text-navy,
-.dark [class*="bg-amber-100"],
-.dark [class*="bg-yellow-100"],
-.dark [class*="bg-\[\#FFF3CD\]"] {
-  background-color: #3A2E14 !important;
+/* 5. Status Pills, Rank Badges & Gold/Win/Loss Accents */
+.dark .text-win,
+.dark .text-emerald-700,
+.dark .text-emerald-800 {
+  color: #6EE7B7 !important;
+}
+.dark .bg-emerald-100 {
+  background-color: #153E31 !important;
+}
+.dark .text-lose,
+.dark .text-rose-700,
+.dark .text-rose-800 {
+  color: #FDA4AF !important;
+}
+.dark .bg-rose-100 {
+  background-color: #421B27 !important;
+}
+.dark .bg-amber-100,
+.dark .bg-yellow-100,
+.dark .bg-\[\#FFF3CD\] {
+  background-color: #3D3014 !important;
   color: #FDE68A !important;
+}
+.dark .bg-\[\#F2B705\],
+.dark .bg-\[\#F2B705\] .text-navy {
+  color: #13294B !important;
+}
+
+/* 6. Inputs, Selects & Hover States */
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: #0E213D !important;
+  color: #F4F7FA !important;
+  border-color: #2B5282 !important;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #7D97B4 !important;
+}
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-ice:hover,
+.dark .hover\:bg-ice-2:hover {
+  background-color: #1D3D6B !important;
+}
+
+/* 7. Argyle Divider Strip in Night Mode */
+.dark .argyle-strip {
+  background-color: #13294B;
+  border-bottom-color: #4B9CD3;
 }
