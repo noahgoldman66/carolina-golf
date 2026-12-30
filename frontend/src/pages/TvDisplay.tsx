@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Crosshair, Crown, Flame, Medal, Minus, Radio, Rocket, Trophy } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { apiGet } from "@/lib/api";div className="flex flex-1 flex-col justify-start
 import { cn } from "@/lib/utils";
 import { formatScore, shortName, teamShort, timeAgo } from "@/lib/golf";
 import type { BadgeSummary, CrownKey, FeedOut, LeaderRow, Player } from "@/lib/types";
@@ -1075,8 +1075,8 @@ export default function TvDisplay() {
                   })}
                 </div>
 
-                                <div className="flex flex-1 flex-col justify-start border-t-2 border-carolina bg-[#081222]/85 px-5 pt-4 pb-3">
-                  <div className="mb-2.5 flex items-center justify-between">
+                                  <div className="flex flex-1 flex-col justify-start border-t-2 border-carolina bg-[#081222]/85 px-5 pt-4 pb-3">
+                  <div className="mb-2.5 flex items-center justify-between px-4">
                     <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
                       <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
                     </span>
@@ -1086,15 +1086,15 @@ export default function TvDisplay() {
                   </div>
 
                   {throneWatch.length === 0 ? (
-                    <p className="py-2 text-sm text-white/60">
+                    <p className="px-4 py-2 text-sm text-white/60">
                       Log scores or 21 matches to put pressure on the #1 spots.
                     </p>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       {throneWatch.map((t) => (
                         <div
                           key={t.crown}
-                          className="flex items-center justify-between rounded-xl border border-white/15 bg-[#13294B]/95 px-4 py-2.5 shadow-sm"
+                          className="flex items-center justify-between rounded-xl border border-white/15 bg-[#13294B]/95 px-4 py-3 shadow-sm"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <span className="shrink-0 rounded-md bg-[#F2B705]/25 px-2 py-1 text-xs font-black text-[#F2B705] uppercase">
@@ -1107,7 +1107,7 @@ export default function TvDisplay() {
                               chasing {t.leader}
                             </span>
                           </div>
-                          <span className="tnum shrink-0 rounded-full bg-rose-500/25 px-3 py-1 text-xs font-black text-rose-300">
+                          <span className="tnum shrink-0 rounded-full border border-carolina/35 bg-carolina/20 px-3 py-1 text-xs font-black text-carolina">
                             {t.gap}
                           </span>
                         </div>
