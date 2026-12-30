@@ -345,47 +345,50 @@ export function TrophyCase({ playerId }: { playerId: string }) {
 
   return (
     <section className="rounded-2xl border bg-white p-3" data-testid="trophy-case">
-      <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex shrink-0 items-center gap-1.5 text-left"
         >
           <Award className="size-4 shrink-0 text-[#F2B705]" />
-          <span className="text-sm font-extrabold text-navy">Badges &amp; Crowns</span>
+          <span className="whitespace-nowrap text-sm font-extrabold text-navy">Badges &amp; Crowns</span>
           <span className="tnum rounded-full bg-ice-2 px-2 py-0.5 text-[11px] font-extrabold text-navy" data-testid="trophy-case-count">
             {isLoading ? "…" : `${count}/${ACHIEVEMENTS.length}`}
           </span>
-          {!expanded && unlockedList.length > 0 && (
-            <span className="ml-1 flex items-center gap-1 overflow-hidden">
-              {unlockedList.map((a) => {
-                const h = held.get(a.key)!;
-                const Icon = a.icon;
-                return (
-                  <span
-                    key={a.key}
-                    title={a.label}
-                    className={cn(
-                      "inline-flex size-6 shrink-0 items-center justify-center rounded-full",
-                      h.kind === "crown" ? "bg-[#F2B705] text-navy" : a.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white",
-                    )}
-                  >
-                    <Icon className="size-3.5" strokeWidth={2.4} />
-                  </span>
-                );
-              })}
-            </span>
-          )}
         </button>
+
+        {!expanded && unlockedList.length > 0 ? (
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {unlockedList.map((a) => {
+              const h = held.get(a.key)!;
+              const Icon = a.icon;
+              return (
+                <span
+                  key={a.key}
+                  title={a.label}
+                  className={cn(
+                    "inline-flex size-6 shrink-0 items-center justify-center rounded-full",
+                    h.kind === "crown" ? "bg-[#F2B705] text-navy" : a.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white",
+                  )}
+                >
+                  <Icon className="size-3.5" strokeWidth={2.4} />
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="shrink-0 rounded-lg bg-ice px-2.5 py-1 text-[11px] font-extrabold text-navy hover:bg-ice-2"
+          className="shrink-0 rounded-lg bg-carolina px-2.5 py-1 text-[11px] font-extrabold text-white shadow-2xs transition-transform hover:bg-[#3a8bc2] active:scale-95"
         >
-          {expanded ? "Hide ▴" : "View All ▾"}
+          {expanded ? "Hide ▴" : `All ${ACHIEVEMENTS.length} ▾`}
         </button>
       </div>
-
       {slacker && (
         <div className="animate-rise-in mt-2.5 flex items-center gap-2.5 rounded-xl border border-[#C2410C] bg-[#FFF1EA] p-2.5" data-testid="trophy-slacker">
           <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", NEGATIVE_STYLE)}><Snail className="size-4" /></span>
