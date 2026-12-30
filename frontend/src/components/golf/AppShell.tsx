@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BarChart3, Bell, CalendarDays, ClipboardList, Megaphone, Moon, Rss, ShieldCheck, Sun, Swords, Trophy, UserRound, X } from "lucide-react";
+import { BarChart3, Bell, CalendarDays, ClipboardList, Megaphone, Moon, Rss, ShieldCheck, Sparkles, Sun, Swords, Trophy, UserRound, X } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -83,7 +83,6 @@ const ALERT = {
   nudge: { title: "Coach Reminder", testId: "coach-nudge-banner", cls: "border-carolina bg-[#E8F2FA]", tone: "text-[#1e5f8e]", icon: Megaphone },
   challenge: { title: "Challenge!", testId: "challenge-banner", cls: "border-[#F2B705] bg-[#FFF8E1]", tone: "text-[#9A6B00]", icon: Swords },
 } as const;
-
 /** Re-check the remembered player: starting PIN → force private PIN; PIN changed elsewhere → sign out. */
 function useDeviceCheck() {
   const me = useDevicePlayer();
@@ -159,13 +158,53 @@ function useNotifications() {
   });
   return { items, dismiss: (id: string) => dismiss.mutate(id), rematch: (n: AppNotification) => rematch.mutate(n), rematching: rematch.isPending };
 }
+
+function useYearEndWrapped(playerId?: string) {
+  const [available, setAvailable] = useState(false);
+  const now = new Date();
+  const month = now.getMonth(); // 11 = Dec, 0 = Jan
+  const day = now.getDate();
+  const hour = now.getHours();
+  const recapYear = month === 11 ? now.getFullYear() : now.getFullYear() - 1;
+  const isWindow = (month === 11 && day === 31 && hour >= 10) || (month === 0 && day <= 7);
+  const storageKey = playerId ? `carolina-golf:wrapped-dismissed:${playerId}:${recapYear}` : "";
+
+  useEffect(() => {
+    if (!playerId || !isWindow) {
+      setAvailable(false);
+      return;
+    }
+    try {
+      setAvailable(localStorage.getItem(storageKey) !== "1");
+    } catch {
+      setAvailable(true);
+    }
+  }, [playerId, isWindow, storageKey]);
+
+  const dismissWrapped = () => {
+    setAvailable(false);
+    try {
+      if (storageKey) localStorage.setItem(storageKey, "1");
+    } catch {}
+  };
+
+  return { showWrapped: available, recapYear, dismissWrapped };
+}
 export default function AppShell() {
   const me = useDevicePlayer();
   const [dark, toggleDark] = useNightMode();
   const { items, dismiss, rematch, rematching } = useNotifications();
+  const navigate = useNavigate();
+  const { showWrapped, recapYear, dismissWrapped } = useYearEndWrapped(me?.id);
+  const totalAlerts = items.length + (showWrapped ? 1 : 0);
+  const openWrappedRecap = () => {
+    dismissWrapped();
+    navigate("/my-stats?recap=1");
+  };
+
   useDeviceCheck();
   useRealtimeSync();
-  usePushIdentity(me?.id); // OneSignal External ID = Supabase players.id
+  usePushIdentity(me?.id);
   const { data: roster = [] } = usePlayers();
   const myPhoto = roster.find((p) => p.id === me?.id)?.photo_url;
   const latest = items[0];
@@ -183,12 +222,12 @@ export default function AppShell() {
           data-testid="app-header-safe-area"
         >
           <div className="mx-auto flex max-w-5xl items-center gap-1.5 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-                        <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-white! p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
-                           <img src={LOGO_URL} alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
+            <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-white! p-1 shadow-[0_4px_14px_-6px_rgba(75,156,211,0.8)] sm:h-11 sm:w-16" data-testid="header-logo">
+              <img src={LOGO_URL} alt="North Carolina" className="size-full object-contain mix-blend-multiply [filter:brightness(1.09)_saturate(1.15)]" />
             </div>
             <div className="min-w-0 flex-1 pl-0.5">
               <h1 data-testid="app-title" className="truncate text-base leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
-                           <p className="line-clamp-2 text-[9px] leading-[1.15] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
+              <p className="line-clamp-2 text-[9px] leading-[1.15] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
             </div>
             <button
               type="button"
@@ -207,15 +246,34 @@ export default function AppShell() {
                   className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
                 >
                   <Bell className="size-5" />
-                  {items.length > 0 && (
+                  {totalAlerts > 0 && (
                     <span data-testid="notifications-badge" className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-[#DC2626] text-[10px] font-extrabold">
-                      {items.length}
+                      {totalAlerts}
                     </span>
                   )}
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] p-0">
                   <div className="border-b px-3 py-2 text-sm font-extrabold text-foreground">Alerts</div>
-                  {items.length === 0 && <p className="p-3 text-sm text-muted-foreground">No new alerts — you're holding your spots.</p>}
+                  {showWrapped && (
+                    <div className="flex gap-2 border-b bg-[#FFF8E1] px-3 py-2.5" data-testid="notification-season-wrapped">
+                      <button
+                        type="button"
+                        onClick={openWrappedRecap}
+                        className="flex-1 text-left text-sm text-navy"
+                      >
+                        <span className="flex items-center gap-1 font-extrabold text-[#9A6B00]">
+                          <Sparkles className="size-3.5 text-[#F2B705]" /> {recapYear} Season Wrapped Ready!
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-ink">
+                          Tap to view your year-end stats, PBs &amp; highlights →
+                        </span>
+                      </button>
+                      <button type="button" onClick={dismissWrapped} aria-label="Dismiss" className="text-slate-ink hover:text-navy">
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  )}
+                  {totalAlerts === 0 && <p className="p-3 text-sm text-muted-foreground">No new alerts — you're holding your spots.</p>}
                   {items.map((n) => (
                     <div key={n.id} className="flex gap-2 border-b px-3 py-2 last:border-b-0" data-testid="notification-item">
                       <div className="flex-1 text-sm text-foreground">
@@ -253,6 +311,24 @@ export default function AppShell() {
           </div>
         </div>
         <div className="argyle-strip" />
+        {showWrapped && (
+          <div data-testid="season-wrapped-banner" className="animate-rise-in border-b-2 border-[#F2B705] bg-[#FFF8E1] text-navy">
+            <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2.5">
+              <Sparkles className="size-5 shrink-0 text-[#F2B705]" />
+              <button
+                type="button"
+                onClick={openWrappedRecap}
+                className="flex-1 text-left text-sm"
+              >
+                <b className="text-[#9A6B00]">{recapYear} Season Wrapped!</b> Your year-end recap is ready —{" "}
+                <span className="font-extrabold text-carolina underline">Tap to open →</span>
+              </button>
+              <button type="button" onClick={dismissWrapped} aria-label="Dismiss wrapped alert" className="rounded-full p-1 hover:bg-white">
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {latest && (
           <div data-testid={ALERT[latest.kind].testId} className={`animate-rise-in border-b-2 text-navy ${ALERT[latest.kind].cls}`}>
             <div className="mx-auto flex max-w-5xl items-start gap-2 px-4 py-2.5">
