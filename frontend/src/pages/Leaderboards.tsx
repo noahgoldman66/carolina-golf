@@ -73,53 +73,9 @@ export default function Leaderboards() {
     <div>
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
-      <div className="mb-5 space-y-3 rounded-2xl border bg-white p-3" data-testid="leaderboard-filters">
-        {mode !== "challenges" && mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
-          <div className="space-y-2" data-testid="lb-period">
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1 sm:w-96">
-              {([["season", "By Season"], ["dates", "By Dates"]] as const).map(([v, l]) => (
-                <button
-                  key={v}
-                  type="button"
-                  data-testid={`lb-period-${v}`}
-                  onClick={() => setPeriod(v)}
-                  className={cn(
-                    "h-10 rounded-lg text-sm font-bold transition-[background-color,color] duration-150",
-                    period === v ? "bg-navy text-white" : "text-navy hover:bg-white",
-                  )}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            {period === "season" ? (
-              <SeasonPicker value={season} onChange={setSeason} testId="lb-season-select" className="w-full sm:w-96" />
-            ) : (
-              <DateRangeFilter value={range} onChange={setRange} id="lb" />
-            )}
-          </div>
-        )}
-
-        {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
-            {(["all", ...TEAMS] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                data-testid={`lb-team-${t === "all" ? "all" : teamSlug(t)}`}
-                onClick={() => setTeam(t)}
-                className={cn(
-                  "h-11 rounded-lg text-xs font-bold transition-colors duration-150 sm:text-sm",
-                  team === t ? "bg-navy text-white" : "text-navy hover:bg-white",
-                )}
-              >
-                {t === "all" ? "All" : teamShort(t)}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+      <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
+        {/* Row 1: Single-line horizontal pill strip for all 7 modes */}
+        <div className="flex items-center gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -127,20 +83,68 @@ export default function Leaderboards() {
               data-testid={`lb-mode-${m.id}`}
               onClick={() => setMode(m.id)}
               className={cn(
-                "h-10 rounded-full border px-3.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 sm:text-sm",
+                "h-9 shrink-0 rounded-full border px-3.5 text-xs font-bold whitespace-nowrap transition-colors duration-150",
                 mode === m.id
                   ? "border-carolina bg-carolina text-white shadow-xs"
-                  : "border-slate-200 bg-white text-navy hover:bg-ice",
+                  : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice",
               )}
             >
               {m.label}
             </button>
           ))}
         </div>
-        {mode === "drill" && drill && (
+
+        {/* Row 2: Compact Team + Season/Date controls */}
+        {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
           <div className="flex flex-wrap items-center gap-2">
+            <div className="grid flex-1 min-w-[200px] grid-cols-4 gap-0.5 rounded-lg bg-ice-2 p-0.5">
+              {(["all", ...TEAMS] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  data-testid={`lb-team-${t === "all" ? "all" : teamSlug(t)}`}
+                  onClick={() => setTeam(t)}
+                  className={cn(
+                    "h-8 rounded-md text-[11px] font-bold transition-colors duration-150",
+                    team === t ? "bg-navy text-white" : "text-navy hover:bg-white",
+                  )}
+                >
+                  {t === "all" ? "All" : teamShort(t)}
+                </button>
+              ))}
+            </div>
+
+            {mode !== "challenges" && (
+              <div className="flex items-center gap-1.5 w-full sm:w-auto" data-testid="lb-period">
+                <button
+                  type="button"
+                  onClick={() => setPeriod((p) => (p === "season" ? "dates" : "season"))}
+                  className="h-8 shrink-0 rounded-lg border border-slate-200 bg-ice px-2.5 text-[11px] font-extrabold text-navy hover:bg-ice-2"
+                  title="Switch between Season and Date Range"
+                >
+                  {period === "season" ? "Season ▾" : "Dates ▾"}
+                </button>
+
+                {period === "season" ? (
+                  <SeasonPicker
+                    value={season}
+                    onChange={setSeason}
+                    testId="lb-season-select"
+                    className="h-8 flex-1 text-xs sm:w-40"
+                  />
+                ) : (
+                  <DateRangeFilter value={range} onChange={setRange} id="lb" />
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Drill dropdown (only on Individual Drill tab) */}
+        {mode === "drill" && drill && (
+          <div className="flex items-center gap-2">
             <Select value={drill.id} onValueChange={(v: string) => setDrillId(v)}>
-              <SelectTrigger data-testid="lb-drill-select" className="h-12 w-full bg-white font-semibold sm:w-96">
+              <SelectTrigger data-testid="lb-drill-select" className="h-9 flex-1 bg-white text-xs font-semibold sm:w-80">
                 <SelectValue>{(v) => drills.find((d) => d.id === v)?.name ?? ""}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -154,14 +158,7 @@ export default function Leaderboards() {
             <DirectionBadge direction={drill.direction} />
           </div>
         )}
-
-        {mode === "season" && (
-          <p className="text-xs text-slate-ink" data-testid="lb-points-rule">
-            Points: 1 per drill completed.
-          </p>
-        )}
       </div>
-
       {mode === "tough" ? (
         <TarHeelToughBoard season="2026-27" />
       ) : mode === "qualifying" ? (
@@ -369,6 +366,7 @@ function PowerRankingsView() {
           </div>
         ))}
       </div>
+
       {players.length >= 2 && h2h && (
         <div className="space-y-4 rounded-2xl border bg-white p-4" data-testid="power-h2h-card">
           <div className="flex items-center gap-2">
@@ -470,7 +468,6 @@ function PowerRankingsView() {
     </div>
   );
 }
-
 function QualifyingView() {
   const { qualifying, isLoading } = useQualifyingState();
   const standings = computeQualifyingStandings(qualifying.rounds);
