@@ -214,3 +214,22 @@
   from { width: 0%; }
   to { width: 100%; }
 }
+/* Global Night Mode overrides for legacy light-mode utility classes */
+.dark .bg-white {
+  background-color: #13294B !important;
+}
+.dark .bg-ice {
+  background-color: #0B1A30 !important;
+}
+.dark .bg-ice-2 {
+  background-color: #18345E !important;
+}
+.dark .text-navy {
+  color: #F4F7FA !important;
+}
+.dark .text-slate-ink {
+  color: #A9BCD0 !important;
+}
+.dark .border-hair {
+  border-color: #24456F !important;
+}
