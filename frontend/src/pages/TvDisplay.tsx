@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Crown, Flame, Minus, Radio, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, Crosshair, Crown, Flame, Medal, Minus, Radio, Rocket, Trophy } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatScore, shortName, teamShort, timeAgo } from "@/lib/golf";
-import type { FeedOut, LeaderRow } from "@/lib/types";
+import type { BadgeSummary, CrownKey, FeedOut, LeaderRow, Player } from "@/lib/types";
 import { computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
 import {
   computeQualifyingStandings,
@@ -21,11 +21,19 @@ import {
 import { getActiveCelebrations } from "@/lib/specialEvents";
 import { useTarHeelsOnTour } from "@/lib/tarHeelsOnTour";
 
-type SlideId = "qualifying-power" | "season-activity";
+type SlideId = "qualifying-power" | "tough-crowns" | "season-activity";
 
-const GOLF_SLIDES: SlideId[] = ["qualifying-power", "season-activity"];
+const GOLF_SLIDES: SlideId[] = ["qualifying-power", "tough-crowns", "season-activity"];
 const SPLASH_SECONDS = 6;
 const GOLF_SLIDE_SECONDS = 20;
+
+const CROWN_META: Record<CrownKey, { title: string; subtitle: string; icon: typeof Crown }> = {
+  program_one: { title: "Program #1", subtitle: "Season Points Leader", icon: Trophy },
+  flatstick_royalty: { title: "Flatstick Royalty", subtitle: "Most Putting #1 Spots", icon: Crown },
+  bmw_badge: { title: "BMW Badge", subtitle: "Most Full Swing #1 Spots", icon: Rocket },
+  wedge_sniper: { title: "Wedge Sniper", subtitle: "Most Short Game #1 Spots", icon: Crosshair },
+  twenty_one_champ: { title: "21 Champion", subtitle: "Most 21 H2H Wins", icon: Medal },
+};
 
 export default function TvDisplay() {
   const [now, setNow] = useState(() => new Date());
@@ -151,6 +159,18 @@ export default function TvDisplay() {
   });
   const toughRows = toughQuery.data ?? [];
 
+  const badgesQuery = useQuery({
+    queryKey: ["tv-badges"],
+    queryFn: () => apiGet<BadgeSummary>("/badges"),
+    refetchInterval: 30_000,
+  });
+
+  const playersQuery = useQuery({
+    queryKey: ["tv-players"],
+    queryFn: () => apiGet<Player[]>("/players"),
+    staleTime: 60_000,
+  });
+
   const seasonLb = useQuery({
     queryKey: ["tv-season-lb"],
     queryFn: () => apiGet<LeaderRow[]>("/leaderboard?mode=season&team=Men's%20Team&season=current"),
@@ -159,7 +179,7 @@ export default function TvDisplay() {
 
   const feedQuery = useQuery({
     queryKey: ["tv-feed"],
-    queryFn: () => apiGet<FeedOut>("/feed?offset=0&limit=15"),
+    queryFn: () => apiGet<FeedOut>("/feed?offset=0&limit=300"),
     refetchInterval: 30_000,
   });
 
@@ -174,6 +194,63 @@ export default function TvDisplay() {
     () => computePowerRankings(powerRounds, false),
     [powerRounds],
   );
+
+  const crownHolders = useMemo(() => {
+    const players = playersQuery.data ?? [];
+    const byId = new Map(players.map((p) => [p.id, p]));
+    const crowns = badgesQuery.data?.crowns ?? [];
+    const keys: CrownKey[] = ["program_one", "flatstick_royalty", "bmw_badge", "wedge_sniper", "twenty_one_champ"];
+    return keys.map((key) => {
+      const c = crowns.find((item) => item.key === key);
+      const player = c?.player_id ? byId.get(c.player_id) : undefined;
+      return {
+        key,
+        ...CROWN_META[key],
+        holderName: player ? player.name : null,
+        count: c?.count ?? 0,
+      };
+    });
+  }, [badgesQuery.data?.crowns, playersQuery.data]);
+
+  const grindLeaders = useMemo(() => {
+    const items = (feedQuery.data?.items ?? []).filter((a) => a.team === "Men's Team");
+    const byPlayer = new Map<string, { name: string; dates: Set<string>; weekLogs: number }>();
+
+    const sevenDaysAgo = new Date(activeDate);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const weekCutoff = sevenDaysAgo.toISOString().slice(0, 10);
+
+    for (const a of items) {
+      const day = String(a.date ?? a.created_at ?? "").slice(0, 10);
+      if (!day) continue;
+      const entry = byPlayer.get(a.player_id) ?? { name: a.player_name, dates: new Set<string>(), weekLogs: 0 };
+      entry.dates.add(day);
+      if (day >= weekCutoff) entry.weekLogs += 1;
+      byPlayer.set(a.player_id, entry);
+    }
+
+    const todayStr = activeDate.toISOString().slice(0, 10);
+    const yest = new Date(activeDate);
+    yest.setDate(yest.getDate() - 1);
+    const yestStr = yest.toISOString().slice(0, 10);
+
+    const list = Array.from(byPlayer.entries()).map(([id, info]) => {
+      let streak = 0;
+      const cursor = info.dates.has(todayStr) ? new Date(activeDate) : info.dates.has(yestStr) ? new Date(yest) : null;
+      if (cursor) {
+        while (info.dates.has(cursor.toISOString().slice(0, 10))) {
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+      }
+      return { id, name: info.name, streak, weekLogs: info.weekLogs };
+    });
+
+    return list
+      .filter((p) => p.streak > 0 || p.weekLogs > 0)
+      .sort((a, b) => b.streak - a.streak || b.weekLogs - a.weekLogs || a.name.localeCompare(b.name))
+      .slice(0, 5);
+  }, [feedQuery.data?.items, activeDate]);
 
   const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
   const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? [])
@@ -419,6 +496,7 @@ export default function TvDisplay() {
           />
         </div>
       )}
+
       {showSplash && celebration.splashTitle && (
         <div
           className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center"
@@ -549,59 +627,42 @@ export default function TvDisplay() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1">
-          <button
-            type="button"
-            onClick={() => jumpToGolfSlide("qualifying-power")}
-            className={cn(
-              "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
-              activeSlide === "qualifying-power"
-                ? !isSpecialTheme
-                  ? "bg-carolina text-navy"
-                  : ""
-                : "text-white/75 hover:text-white",
-            )}
-            style={
-              activeSlide === "qualifying-power" && isSpecialTheme
-                ? {
-                    backgroundColor: theme.secondaryColor,
-                    color:
-                      theme.secondaryColor === "#FFFFFF" ||
-                      theme.secondaryColor === "#FCE300"
-                        ? "#13294B"
-                        : "#FFFFFF",
-                  }
-                : undefined
-            }
-          >
-            Tough Board · Qual · Power
-          </button>
-          <button
-            type="button"
-            onClick={() => jumpToGolfSlide("season-activity")}
-            className={cn(
-              "rounded-lg px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors",
-              activeSlide === "season-activity"
-                ? !isSpecialTheme
-                  ? "bg-carolina text-navy"
-                  : ""
-                : "text-white/75 hover:text-white",
-            )}
-            style={
-              activeSlide === "season-activity" && isSpecialTheme
-                ? {
-                    backgroundColor: theme.secondaryColor,
-                    color:
-                      theme.secondaryColor === "#FFFFFF" ||
-                      theme.secondaryColor === "#FCE300"
-                        ? "#13294B"
-                        : "#FFFFFF",
-                  }
-                : undefined
-            }
-          >
-            Season Standings &amp; Feed
-          </button>
+        <div className="flex items-center gap-1.5 rounded-xl bg-white/10 p-1">
+          {(
+            [
+              ["qualifying-power", "Qualifying & Power"],
+              ["tough-crowns", "Tough Board & Crowns"],
+              ["season-activity", "Season & Feed"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => jumpToGolfSlide(id)}
+              className={cn(
+                "rounded-lg px-3 py-1.5 text-xs font-extrabold uppercase transition-colors",
+                activeSlide === id
+                  ? !isSpecialTheme
+                    ? "bg-carolina text-navy"
+                    : ""
+                  : "text-white/75 hover:text-white",
+              )}
+              style={
+                activeSlide === id && isSpecialTheme
+                  ? {
+                      backgroundColor: theme.secondaryColor,
+                      color:
+                        theme.secondaryColor === "#FFFFFF" ||
+                        theme.secondaryColor === "#FCE300"
+                          ? "#13294B"
+                          : "#FFFFFF",
+                    }
+                  : undefined
+              }
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <div className="text-right">
@@ -616,187 +677,107 @@ export default function TvDisplay() {
       <main className="relative z-10 min-h-0 flex-1 overflow-hidden p-4">
         {activeSlide === "qualifying-power" ? (
           <div className="grid h-full grid-cols-2 gap-4">
-            <div className="grid min-h-0 grid-rows-2 gap-4">
-              {/* Top-Left: Tar Heel Tough Board */}
-              <section
-                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
-                style={
-                  isSpecialTheme
-                    ? { borderColor: `${theme.secondaryColor}55` }
-                    : undefined
-                }
-              >
-                <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
-                  <div>
-                    <p
-                      className={cn(
-                        "text-[10px] font-extrabold tracking-wider uppercase",
-                        !isSpecialTheme && "text-carolina",
-                      )}
-                      style={
-                        isSpecialTheme
-                          ? {
-                              color:
-                                theme.secondaryColor === "#13294B"
-                                  ? theme.accentColor
-                                  : theme.secondaryColor,
-                            }
-                          : undefined
-                      }
-                    >
-                      Too Tough For Them, Just Right For Us
-                    </p>
-                    <h2 className="text-base font-black text-white">Tar Heel Tough Board</h2>
-                  </div>
-                  <span className="rounded-full bg-[#F2B705]/20 px-2.5 py-0.5 text-[11px] font-extrabold text-[#F2B705]">
-                    Lowest Rank Wins
-                  </span>
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
+                <div>
+                  <p
+                    className={cn(
+                      "text-[11px] font-extrabold tracking-wider uppercase",
+                      !isSpecialTheme && "text-carolina",
+                    )}
+                    style={
+                      isSpecialTheme
+                        ? {
+                            color:
+                              theme.secondaryColor === "#13294B"
+                                ? theme.accentColor
+                                : theme.secondaryColor,
+                          }
+                        : undefined
+                    }
+                  >
+                    Active Qualifier
+                  </p>
+                  <h2 className="text-lg font-black text-white">{qualifying.title}</h2>
                 </div>
+                <span className="rounded-full bg-carolina/20 px-3 py-1 text-xs font-extrabold text-carolina">
+                  {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
+                </span>
+              </div>
 
-                <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
-                  {toughRows.length === 0 ? (
-                    <div className="flex h-full items-center justify-center p-4 text-center text-sm text-white/60">
-                      No Tough Board stats synced yet.
-                    </div>
-                  ) : (
-                    toughRows.slice(0, 5).map((row, idx) => (
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                {qualifyingRows.length === 0 ? (
+                  <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">
+                    No rounds entered yet for {qualifying.title}.
+                  </div>
+                ) : (
+                  qualifyingRows.slice(0, 10).map((row) => {
+                    const scoreDisplay =
+                      row.roundScores.length > 1
+                        ? `${row.roundScores.join("-")}: ${row.total}`
+                        : `${row.total}`;
+                    return (
                       <div
-                        key={row.playerId}
+                        key={row.player}
                         className={cn(
-                          "flex items-center justify-between px-5 py-1.5",
-                          idx === 0 && "border-l-4 border-l-[#F2B705] bg-[#F2B705]/10",
-                          idx > 0 && idx < 3 && "border-l-4 border-l-carolina bg-carolina/10",
+                          "flex items-center justify-between px-5 py-2",
+                          row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
                         )}
+                        style={
+                          row.rank <= 5 && isSpecialTheme
+                            ? { borderLeftColor: theme.secondaryColor }
+                            : undefined
+                        }
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-3">
                           <span
                             className={cn(
-                              "tnum flex size-6 items-center justify-center rounded-full text-xs font-black",
-                              idx === 0
-                                ? "bg-[#F2B705] text-navy"
-                                : idx < 3
+                              "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
+                              row.rank === 1
                                 ? "bg-carolina text-navy"
+                                : row.rank <= 5
+                                ? "bg-white text-navy"
                                 : "bg-white/15 text-white",
                             )}
                           >
-                            {idx + 1}
+                            {row.rank}
                           </span>
-                          <span className="text-sm font-extrabold text-white">
-                            {formatQualifyingLastName(row.playerName)}
+                          <span className="text-base font-extrabold text-white">
+                            {formatQualifyingLastName(row.player)}
                           </span>
+                          {row.rankChange > 0 && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
+                              <ArrowUp className="size-3" />
+                              {row.rankChange}
+                            </span>
+                          )}
+                          {row.rankChange < 0 && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
+                              <ArrowDown className="size-3" />
+                              {Math.abs(row.rankChange)}
+                            </span>
+                          )}
+                          {row.rankChange === 0 && row.prevRank !== null && (
+                            <Minus className="size-3 text-white/40" />
+                          )}
                         </div>
-                        <span className="tnum text-sm font-black text-carolina">
-                          {row.totalPoints} <span className="text-[11px] font-semibold text-white/60">pts</span>
+                        <span className="tnum text-base font-black text-carolina">
+                          {scoreDisplay}
                         </span>
                       </div>
-                    ))
-                  )}
-                </div>
-              </section>
-              {/* Bottom-Left: Active Qualifying Leaderboard */}
-              <section
-                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
-                style={
-                  isSpecialTheme
-                    ? { borderColor: `${theme.secondaryColor}55` }
-                    : undefined
-                }
-              >
-                <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
-                  <div>
-                    <p
-                      className={cn(
-                        "text-[10px] font-extrabold tracking-wider uppercase",
-                        !isSpecialTheme && "text-carolina",
-                      )}
-                      style={
-                        isSpecialTheme
-                          ? {
-                              color:
-                                theme.secondaryColor === "#13294B"
-                                  ? theme.accentColor
-                                  : theme.secondaryColor,
-                            }
-                          : undefined
-                      }
-                    >
-                      Active Qualifier
-                    </p>
-                    <h2 className="text-base font-black text-white">{qualifying.title}</h2>
-                  </div>
-                  <span className="rounded-full bg-carolina/20 px-2.5 py-0.5 text-[11px] font-extrabold text-carolina">
-                    {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
-                  </span>
-                </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
 
-                <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
-                  {qualifyingRows.length === 0 ? (
-                    <div className="flex h-full items-center justify-center p-4 text-center text-sm text-white/60">
-                      No rounds entered yet for {qualifying.title}.
-                    </div>
-                  ) : (
-                    qualifyingRows.slice(0, 5).map((row) => {
-                      const scoreDisplay =
-                        row.roundScores.length > 1
-                          ? `${row.roundScores.join("-")}: ${row.total}`
-                          : `${row.total}`;
-                      return (
-                        <div
-                          key={row.player}
-                          className={cn(
-                            "flex items-center justify-between px-5 py-1.5",
-                            row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
-                          )}
-                          style={
-                            row.rank <= 5 && isSpecialTheme
-                              ? { borderLeftColor: theme.secondaryColor }
-                              : undefined
-                          }
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className={cn(
-                                "tnum flex size-6 items-center justify-center rounded-full text-xs font-black",
-                                row.rank === 1
-                                  ? "bg-carolina text-navy"
-                                  : row.rank <= 5
-                                    ? "bg-white text-navy"
-                                    : "bg-white/15 text-white",
-                              )}
-                            >
-                              {row.rank}
-                            </span>
-                            <span className="text-sm font-extrabold text-white">
-                              {formatQualifyingLastName(row.player)}
-                            </span>
-                            {row.rankChange > 0 && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
-                                <ArrowUp className="size-3" />
-                                {row.rankChange}
-                              </span>
-                            )}
-                            {row.rankChange < 0 && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-300">
-                                <ArrowDown className="size-3" />
-                                {Math.abs(row.rankChange)}
-                              </span>
-                            )}
-                            {row.rankChange === 0 && row.prevRank !== null && (
-                              <Minus className="size-3 text-white/40" />
-                            )}
-                          </div>
-                          <span className="tnum text-sm font-black text-carolina">
-                            {scoreDisplay}
-                          </span>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </section>
-            </div>
-
-            {/* RIGHT COLUMN: Full-Height Power Rankings */}
             <section
               className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
               style={
@@ -853,8 +834,8 @@ export default function TvDisplay() {
                           row.rank === 1
                             ? "bg-carolina text-navy"
                             : row.rank <= 3
-                              ? "bg-white text-navy"
-                              : "bg-white/15 text-white",
+                            ? "bg-white text-navy"
+                            : "bg-white/15 text-white",
                         )}
                       >
                         {row.rank}
@@ -885,6 +866,202 @@ export default function TvDisplay() {
                     </div>
                   </div>
                 ))}
+              </div>
+            </section>
+          </div>
+        ) : activeSlide === "tough-crowns" ? (
+          <div className="grid h-full grid-cols-2 gap-4">
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
+                <div>
+                  <p
+                    className={cn(
+                      "text-[11px] font-extrabold tracking-wider uppercase",
+                      !isSpecialTheme && "text-carolina",
+                    )}
+                    style={
+                      isSpecialTheme
+                        ? {
+                            color:
+                              theme.secondaryColor === "#13294B"
+                                ? theme.accentColor
+                                : theme.secondaryColor,
+                          }
+                        : undefined
+                    }
+                  >
+                    Too Tough For Them, Just Right For Us
+                  </p>
+                  <h2 className="text-lg font-black text-white">Tar Heel Tough Board</h2>
+                </div>
+                <span className="rounded-full bg-[#F2B705]/20 px-3 py-1 text-xs font-extrabold text-[#F2B705]">
+                  Lowest Rank Wins
+                </span>
+              </div>
+
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                {toughRows.length === 0 ? (
+                  <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">
+                    No Tough Board stats synced yet for 2026–27.
+                  </div>
+                ) : (
+                  toughRows.slice(0, 10).map((row, idx) => (
+                    <div
+                      key={row.playerId}
+                      className={cn(
+                        "flex items-center justify-between px-5 py-2",
+                        idx === 0 && "border-l-4 border-l-[#F2B705] bg-[#F2B705]/10",
+                        idx > 0 && idx < 3 && "border-l-4 border-l-carolina bg-carolina/10",
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={cn(
+                            "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
+                            idx === 0
+                              ? "bg-[#F2B705] text-navy"
+                              : idx < 3
+                              ? "bg-white text-navy"
+                              : "bg-white/15 text-white",
+                          )}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="text-base font-extrabold text-white">
+                          {formatQualifyingLastName(row.playerName)}
+                        </span>
+                      </div>
+                      <span className="tnum text-base font-black text-carolina">
+                        {row.totalPoints} <span className="text-xs font-semibold text-white/60">pts</span>
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <section
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+              style={
+                isSpecialTheme
+                  ? { borderColor: `${theme.secondaryColor}55` }
+                  : undefined
+              }
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
+                <div>
+                  <p
+                    className={cn(
+                      "text-[11px] font-extrabold tracking-wider uppercase",
+                      !isSpecialTheme && "text-carolina",
+                    )}
+                    style={
+                      isSpecialTheme
+                        ? {
+                            color:
+                              theme.secondaryColor === "#13294B"
+                                ? theme.accentColor
+                                : theme.secondaryColor,
+                          }
+                        : undefined
+                    }
+                  >
+                    Live Program Honors
+                  </p>
+                  <h2 className="text-lg font-black text-white">Crown Holders &amp; Grind</h2>
+                </div>
+                <span className="rounded-full bg-amber-400/20 px-3 py-1 text-xs font-extrabold text-amber-300">
+                  Transferable Crowns
+                </span>
+              </div>
+
+              <div className="min-h-0 flex-1 flex flex-col justify-between divide-y divide-white/10 overflow-hidden">
+                <div className="divide-y divide-white/10">
+                  {crownHolders.map((c) => {
+                    const Icon = c.icon;
+                    return (
+                      <div
+                        key={c.key}
+                        className="flex items-center justify-between px-5 py-2"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="flex size-7 items-center justify-center rounded-full bg-[#F2B705] text-navy">
+                            <Icon className="size-4" strokeWidth={2.5} />
+                          </span>
+                          <div>
+                            <p className="text-sm font-extrabold text-white">{c.title}</p>
+                            <p className="text-[11px] font-semibold text-white/60">{c.subtitle}</p>
+                          </div>
+                        </div>
+                        {c.holderName ? (
+                          <div className="text-right">
+                            <p className="text-sm font-black text-carolina">
+                              {shortName(c.holderName)}
+                            </p>
+                            <p className="tnum text-[10px] font-bold text-white/60">
+                              {c.key === "program_one"
+                                ? `${c.count} pts`
+                                : c.key === "twenty_one_champ"
+                                ? `${c.count} W`
+                                : `${c.count} #1s`}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white/50">
+                            Open Throne
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex-1 bg-white/[0.03] px-5 py-2.5">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-amber-400 uppercase">
+                      <Flame className="size-3.5" /> Active Practice Grind &amp; Streaks
+                    </span>
+                    <span className="text-[10px] font-bold text-white/50 uppercase">Last 7 Days</span>
+                  </div>
+                  {grindLeaders.length === 0 ? (
+                    <p className="py-2 text-xs text-white/55">
+                      Log a drill today to start an active streak!
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {grindLeaders.map((g, idx) => (
+                        <div
+                          key={g.id}
+                          className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-1"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="tnum text-xs font-black text-white/50">{idx + 1}.</span>
+                            <span className="text-xs font-extrabold text-white">
+                              {shortName(g.name)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {g.streak > 0 && (
+                              <span className="tnum inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-300">
+                                <Flame className="size-3" /> {g.streak}d streak
+                              </span>
+                            )}
+                            <span className="tnum text-xs font-black text-carolina">
+                              {g.weekLogs} drill{g.weekLogs === 1 ? "" : "s"}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
           </div>
