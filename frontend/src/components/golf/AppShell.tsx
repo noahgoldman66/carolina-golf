@@ -188,7 +188,7 @@ export default function AppShell() {
             </div>
             <div className="min-w-0 flex-1 pl-0.5">
               <h1 data-testid="app-title" className="truncate text-base leading-tight font-extrabold tracking-tight sm:text-2xl">Carolina Golf</h1>
-              <p className="line-clamp-2 text-[9px] leading-[1.15] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
+                           <p className="line-clamp-2 text-[9px] leading-[1.15] font-semibold tracking-wider text-carolina uppercase sm:text-[11px]">Too Tough For Them, Just Right For Us</p>
             </div>
             <button
               type="button"
