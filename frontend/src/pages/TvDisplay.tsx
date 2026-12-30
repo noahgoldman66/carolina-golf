@@ -8,9 +8,16 @@ import type { FeedOut, LeaderRow } from "@/lib/types";
 import { computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
 import {
   computeQualifyingStandings,
+  DEFAULT_MENS_ROSTER,
   formatQualifyingLastName,
   useQualifyingState,
 } from "@/lib/qualifying";
+import { supabase } from "@/lib/supabase";
+import {
+  calculateMomentumStats,
+  calculateScoringAveragesFromPowerRounds,
+  rankToughBoardPlayers,
+} from "@/lib/toughBoard";
 import { getActiveCelebrations } from "@/lib/specialEvents";
 import { useTarHeelsOnTour } from "@/lib/tarHeelsOnTour";
 
@@ -94,9 +101,55 @@ export default function TvDisplay() {
       wakeLock?.release?.();
     };
   }, []);
-
   const { qualifying } = useQualifyingState();
   const { rounds: powerRounds } = usePowerRounds();
+
+  const toughQuery = useQuery({
+    queryKey: ["tv-tough-board", "2026-27"],
+    queryFn: async () => {
+      if (!supabase) return [];
+      const [{ data: statsData }, { data: scorecardsData }] = await Promise.all([
+        supabase.from("tough_board_stats").select("*").eq("season", "2026-27"),
+        supabase.from("tough_board_scorecards").select("player_id, pars, scores").eq("season", "2026-27"),
+      ]);
+      const byName = new Map<string, any>();
+      for (const name of DEFAULT_MENS_ROSTER) {
+        byName.set(name.toLowerCase(), { player_id: name, player_name: name, team: "Men" });
+      }
+      for (const s of statsData || []) {
+        if (s.team === "Women") continue;
+        byName.set(s.player_name.toLowerCase(), s);
+      }
+      const rawPlayers = Array.from(byName.values()).map((s: any) => {
+        const playerCards = (scorecardsData || []).filter((c: any) => c.player_id === s.player_id);
+        const momentum = calculateMomentumStats(playerCards, {
+          gasPedalBase: s.gas_pedal_manual ?? null,
+          bounceBackMadeBase: s.bounce_back_made ?? 0,
+          bounceBackOppsBase: s.bounce_back_opps ?? 0,
+        });
+        const avgs = calculateScoringAveragesFromPowerRounds(powerRounds, s.player_name);
+        return {
+          playerId: s.player_id || s.player_name,
+          playerName: s.player_name,
+          team: "Men" as const,
+          stats: {
+            scramblePct: s.scramble_pct ?? null,
+            sgSand: s.sg_sand ?? null,
+            putt3to6Pct: s.putt_3_6_pct ?? null,
+            threePuttPct: s.three_putt_pct ?? null,
+            girPct: s.gir_pct ?? null,
+            qualifyingAvg: avgs.qualifyingAvg,
+            tournamentAvg: avgs.tournamentAvg,
+            gasPedal: momentum.gasPedal,
+            bounceBackPct: momentum.bounceBackPct,
+          },
+        };
+      });
+      return rankToughBoardPlayers(rawPlayers);
+    },
+    refetchInterval: 30_000,
+  });
+  const toughRows = toughQuery.data ?? [];
 
   const seasonLb = useQuery({
     queryKey: ["tv-season-lb"],
@@ -123,7 +176,7 @@ export default function TvDisplay() {
   );
 
   const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
-    const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? [])
+  const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? [])
     .filter((a) => a.team === "Men's Team")
     .slice(0, 8);
   const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? [])
@@ -174,6 +227,18 @@ export default function TvDisplay() {
       });
     }
 
+    if (toughRows.length > 0) {
+      const tSummary = toughRows
+        .slice(0, 5)
+        .map((r, idx) => `${idx + 1}. ${formatQualifyingLastName(r.playerName)} (${r.totalPoints} pts)`)
+        .join("   •   ");
+      items.push({
+        tag: "TAR HEEL TOUGH BOARD",
+        text: tSummary,
+        highlight: true,
+      });
+    }
+
     if (qualifyingRows.length > 0) {
       const qSummary = qualifyingRows
         .slice(0, 8)
@@ -205,10 +270,10 @@ export default function TvDisplay() {
           : e.kind === "match"
           ? "21 RESULT"
           : "BADGE UNLOCKED";
-         const text =
-     e.kind === "match"
-       ? e.label
-       : `${shortName(e.player_name)} ${e.kind === "crown" ? "captured" : "earned"} ${e.label}`;
+      const text =
+        e.kind === "match"
+          ? e.label
+          : `${shortName(e.player_name)} ${e.kind === "crown" ? "captured" : "earned"} ${e.label}`;
       items.push({
         tag,
         text,
@@ -233,11 +298,11 @@ export default function TvDisplay() {
         : a.is_pb
         ? " [NEW PB]"
         : "";
-        items.push({
-     tag: a.is_record ? "RECORD ALERT" : "PRACTICE LOG",
-     text: `${shortName(a.player_name)} — ${a.drill_name}: ${formatScore(a.score, a)}${badge}`,
-     highlight: a.is_record,
-   });
+      items.push({
+        tag: a.is_record ? "RECORD ALERT" : "PRACTICE LOG",
+        text: `${shortName(a.player_name)} — ${a.drill_name}: ${formatScore(a.score, a)}${badge}`,
+        highlight: a.is_record,
+      });
     });
 
     if (seasonRows.length > 0) {
@@ -251,7 +316,7 @@ export default function TvDisplay() {
       });
     }
 
-       if (items.length === 0) {
+    if (items.length === 0) {
       items.push({
         tag: "CAROLINA GOLF",
         text: "Too Tough For Them, Just Right For Us • Log drills on your phone to appear here in real time",
@@ -267,6 +332,7 @@ export default function TvDisplay() {
   }, [
     celebration,
     tourScores,
+    toughRows,
     qualifying.title,
     qualifyingRows,
     powerRows,
@@ -282,6 +348,7 @@ export default function TvDisplay() {
     );
     return Math.max(90, Math.round(totalChars / 14));
   }, [tickerItems]);
+
   return (
     <div
       className={cn(
@@ -324,7 +391,7 @@ export default function TvDisplay() {
           animation-iteration-count: infinite;
         }
       `}</style>
-           {isSpecialTheme && theme.backgroundImages && theme.backgroundImages.length > 0 && (
+      {isSpecialTheme && theme.backgroundImages && theme.backgroundImages.length > 0 && (
         <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
           {theme.backgroundImages.length === 1 ? (
             <img
@@ -352,7 +419,6 @@ export default function TvDisplay() {
           />
         </div>
       )}
-      
       {showSplash && celebration.splashTitle && (
         <div
           className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center"
@@ -411,7 +477,7 @@ export default function TvDisplay() {
         </div>
       )}
 
-           <header
+      <header
         className={cn(
           "relative z-10 flex shrink-0 items-center justify-between border-b-2 px-6 py-3 transition-colors duration-700",
           !isSpecialTheme && "argyle-bg border-carolina",
@@ -476,7 +542,7 @@ export default function TvDisplay() {
                 isSpecialTheme ? { color: theme.secondaryColor } : undefined
               }
             >
-                           {celebration.activeMajor
+              {celebration.activeMajor
                 ? `${celebration.activeMajor.venue} · Too Tough For Them, Just Right For Us`
                 : "Too Tough For Them, Just Right For Us"}
             </p>
@@ -508,7 +574,7 @@ export default function TvDisplay() {
                 : undefined
             }
           >
-            Qualifying &amp; Power Rankings
+            Tough Board · Qual · Power
           </button>
           <button
             type="button"
@@ -547,112 +613,192 @@ export default function TvDisplay() {
           </p>
         </div>
       </header>
-            <main className="relative z-10 min-h-0 flex-1 overflow-hidden p-4">
+      <main className="relative z-10 min-h-0 flex-1 overflow-hidden p-4">
         {activeSlide === "qualifying-power" ? (
           <div className="grid h-full grid-cols-2 gap-4">
-            <section
-             className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
-              style={
-                isSpecialTheme
-                  ? { borderColor: `${theme.secondaryColor}55` }
-                  : undefined
-              }
-            >
-              <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
-                <div>
-                                   <p
-                    className={cn(
-                      "text-[11px] font-extrabold tracking-wider uppercase",
-                      !isSpecialTheme && "text-carolina",
-                    )}
-                    style={
-                      isSpecialTheme
-                        ? {
-                            color:
-                              theme.secondaryColor === "#13294B"
-                                ? theme.accentColor
-                                : theme.secondaryColor,
-                          }
-                        : undefined
-                    }
-                  >
-                    Active Qualifier
-                  </p>
-                  <h2 className="text-lg font-black text-white">{qualifying.title}</h2>
-                </div>
-                <span className="rounded-full bg-carolina/20 px-3 py-1 text-xs font-extrabold text-carolina">
-                  {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
-                </span>
-              </div>
-
-              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
-                {qualifyingRows.length === 0 ? (
-                  <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">
-                    No rounds entered yet for {qualifying.title}.
+            <div className="grid min-h-0 grid-rows-2 gap-4">
+              {/* Top-Left: Tar Heel Tough Board */}
+              <section
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+                style={
+                  isSpecialTheme
+                    ? { borderColor: `${theme.secondaryColor}55` }
+                    : undefined
+                }
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
+                  <div>
+                    <p
+                      className={cn(
+                        "text-[10px] font-extrabold tracking-wider uppercase",
+                        !isSpecialTheme && "text-carolina",
+                      )}
+                      style={
+                        isSpecialTheme
+                          ? {
+                              color:
+                                theme.secondaryColor === "#13294B"
+                                  ? theme.accentColor
+                                  : theme.secondaryColor,
+                            }
+                          : undefined
+                      }
+                    >
+                      Too Tough For Them, Just Right For Us
+                    </p>
+                    <h2 className="text-base font-black text-white">Tar Heel Tough Board</h2>
                   </div>
-                ) : (
-                  qualifyingRows.slice(0, 10).map((row) => {
-                    const scoreDisplay =
-                      row.roundScores.length > 1
-                        ? `${row.roundScores.join("-")}: ${row.total}`
-                        : `${row.total}`;
-                    return (
+                  <span className="rounded-full bg-[#F2B705]/20 px-2.5 py-0.5 text-[11px] font-extrabold text-[#F2B705]">
+                    Lowest Rank Wins
+                  </span>
+                </div>
+
+                <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                  {toughRows.length === 0 ? (
+                    <div className="flex h-full items-center justify-center p-4 text-center text-sm text-white/60">
+                      No Tough Board stats synced yet.
+                    </div>
+                  ) : (
+                    toughRows.slice(0, 5).map((row, idx) => (
                       <div
-                        key={row.player}
+                        key={row.playerId}
                         className={cn(
-                          "flex items-center justify-between px-5 py-2",
-                          row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
+                          "flex items-center justify-between px-5 py-1.5",
+                          idx === 0 && "border-l-4 border-l-[#F2B705] bg-[#F2B705]/10",
+                          idx > 0 && idx < 3 && "border-l-4 border-l-carolina bg-carolina/10",
                         )}
-                        style={
-                          row.rank <= 5 && isSpecialTheme
-                            ? { borderLeftColor: theme.secondaryColor }
-                            : undefined
-                        }
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5">
                           <span
                             className={cn(
-                              "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
-                              row.rank === 1
+                              "tnum flex size-6 items-center justify-center rounded-full text-xs font-black",
+                              idx === 0
+                                ? "bg-[#F2B705] text-navy"
+                                : idx < 3
                                 ? "bg-carolina text-navy"
-                                : row.rank <= 5
-                                ? "bg-white text-navy"
                                 : "bg-white/15 text-white",
                             )}
                           >
-                            {row.rank}
+                            {idx + 1}
                           </span>
-                          <span className="text-base font-extrabold text-white">
-                            {formatQualifyingLastName(row.player)}
+                          <span className="text-sm font-extrabold text-white">
+                            {formatQualifyingLastName(row.playerName)}
                           </span>
-                          {row.rankChange > 0 && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
-                              <ArrowUp className="size-3" />
-                              {row.rankChange}
-                            </span>
-                          )}
-                          {row.rankChange < 0 && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
-                              <ArrowDown className="size-3" />
-                              {Math.abs(row.rankChange)}
-                            </span>
-                          )}
-                          {row.rankChange === 0 && row.prevRank !== null && (
-                            <Minus className="size-3 text-white/40" />
-                          )}
                         </div>
-                        <span className="tnum text-base font-black text-carolina">
-                          {scoreDisplay}
+                        <span className="tnum text-sm font-black text-carolina">
+                          {row.totalPoints} <span className="text-[11px] font-semibold text-white/60">pts</span>
                         </span>
                       </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
+                    ))
+                  )}
+                </div>
+              </section>
+              {/* Bottom-Left: Active Qualifying Leaderboard */}
+              <section
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+                style={
+                  isSpecialTheme
+                    ? { borderColor: `${theme.secondaryColor}55` }
+                    : undefined
+                }
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
+                  <div>
+                    <p
+                      className={cn(
+                        "text-[10px] font-extrabold tracking-wider uppercase",
+                        !isSpecialTheme && "text-carolina",
+                      )}
+                      style={
+                        isSpecialTheme
+                          ? {
+                              color:
+                                theme.secondaryColor === "#13294B"
+                                  ? theme.accentColor
+                                  : theme.secondaryColor,
+                            }
+                          : undefined
+                      }
+                    >
+                      Active Qualifier
+                    </p>
+                    <h2 className="text-base font-black text-white">{qualifying.title}</h2>
+                  </div>
+                  <span className="rounded-full bg-carolina/20 px-2.5 py-0.5 text-[11px] font-extrabold text-carolina">
+                    {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
+                  </span>
+                </div>
 
+                <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                  {qualifyingRows.length === 0 ? (
+                    <div className="flex h-full items-center justify-center p-4 text-center text-sm text-white/60">
+                      No rounds entered yet for {qualifying.title}.
+                    </div>
+                  ) : (
+                    qualifyingRows.slice(0, 5).map((row) => {
+                      const scoreDisplay =
+                        row.roundScores.length > 1
+                          ? `${row.roundScores.join("-")}: ${row.total}`
+                          : `${row.total}`;
+                      return (
+                        <div
+                          key={row.player}
+                          className={cn(
+                            "flex items-center justify-between px-5 py-1.5",
+                            row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
+                          )}
+                          style={
+                            row.rank <= 5 && isSpecialTheme
+                              ? { borderLeftColor: theme.secondaryColor }
+                              : undefined
+                          }
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={cn(
+                                "tnum flex size-6 items-center justify-center rounded-full text-xs font-black",
+                                row.rank === 1
+                                  ? "bg-carolina text-navy"
+                                  : row.rank <= 5
+                                    ? "bg-white text-navy"
+                                    : "bg-white/15 text-white",
+                              )}
+                            >
+                              {row.rank}
+                            </span>
+                            <span className="text-sm font-extrabold text-white">
+                              {formatQualifyingLastName(row.player)}
+                            </span>
+                            {row.rankChange > 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
+                                <ArrowUp className="size-3" />
+                                {row.rankChange}
+                              </span>
+                            )}
+                            {row.rankChange < 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-300">
+                                <ArrowDown className="size-3" />
+                                {Math.abs(row.rankChange)}
+                              </span>
+                            )}
+                            {row.rankChange === 0 && row.prevRank !== null && (
+                              <Minus className="size-3 text-white/40" />
+                            )}
+                          </div>
+                          <span className="tnum text-sm font-black text-carolina">
+                            {scoreDisplay}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* RIGHT COLUMN: Full-Height Power Rankings */}
             <section
-            className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
@@ -661,7 +807,7 @@ export default function TvDisplay() {
             >
               <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
                 <div>
-                                   <p
+                  <p
                     className={cn(
                       "text-[11px] font-extrabold tracking-wider uppercase",
                       !isSpecialTheme && "text-carolina",
@@ -707,8 +853,8 @@ export default function TvDisplay() {
                           row.rank === 1
                             ? "bg-carolina text-navy"
                             : row.rank <= 3
-                            ? "bg-white text-navy"
-                            : "bg-white/15 text-white",
+                              ? "bg-white text-navy"
+                              : "bg-white/15 text-white",
                         )}
                       >
                         {row.rank}
@@ -745,7 +891,7 @@ export default function TvDisplay() {
         ) : (
           <div className="grid h-full grid-cols-2 gap-4">
             <section
-             className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
@@ -796,7 +942,7 @@ export default function TvDisplay() {
             </section>
 
             <section
-             className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
               style={
                 isSpecialTheme
                   ? { borderColor: `${theme.secondaryColor}55` }
@@ -846,7 +992,7 @@ export default function TvDisplay() {
         )}
       </main>
 
-            <footer
+      <footer
         className={cn(
           "relative z-20 flex h-14 w-full shrink-0 items-center overflow-hidden border-t-2 bg-[#081222]",
           !isSpecialTheme && "border-carolina",
@@ -878,7 +1024,7 @@ export default function TvDisplay() {
               : undefined
           }
         >
-                    <span className="relative flex size-2.5 shrink-0">
+          <span className="relative flex size-2.5 shrink-0">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
           </span>
