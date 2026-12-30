@@ -177,6 +177,12 @@ export default function TvDisplay() {
     refetchInterval: 30_000,
   });
 
+  const h2hQuery = useQuery({
+    queryKey: ["tv-h2h"],
+    queryFn: () => apiGet<{ player_id: string; name: string; team: string; wins: number; losses: number }[]>("/h2h/records?team=Men's%20Team&season=current"),
+    refetchInterval: 30_000,
+  });
+
   const feedQuery = useQuery({
     queryKey: ["tv-feed"],
     queryFn: () => apiGet<FeedOut>("/feed?offset=0&limit=300"),
@@ -195,6 +201,14 @@ export default function TvDisplay() {
     [powerRounds],
   );
 
+  const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
+  const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? [])
+    .filter((a) => a.team === "Men's Team")
+    .slice(0, 8);
+  const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? [])
+    .filter((e) => e.team === "Men's Team")
+    .slice(0, 6);
+
   const crownHolders = useMemo(() => {
     const players = playersQuery.data ?? [];
     const byId = new Map(players.map((p) => [p.id, p]));
@@ -212,53 +226,83 @@ export default function TvDisplay() {
     });
   }, [badgesQuery.data?.crowns, playersQuery.data]);
 
-  const grindLeaders = useMemo(() => {
-    const items = (feedQuery.data?.items ?? []).filter((a) => a.team === "Men's Team");
-    const byPlayer = new Map<string, { name: string; dates: Set<string>; weekLogs: number }>();
+  const throneWatch = useMemo(() => {
+    const list: { crown: string; leader: string; challenger: string; gap: string }[] = [];
 
-    const sevenDaysAgo = new Date(activeDate);
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-    const weekCutoff = sevenDaysAgo.toISOString().slice(0, 10);
-
-    for (const a of items) {
-      const day = String(a.date ?? a.created_at ?? "").slice(0, 10);
-      if (!day) continue;
-      const entry = byPlayer.get(a.player_id) ?? { name: a.player_name, dates: new Set<string>(), weekLogs: 0 };
-      entry.dates.add(day);
-      if (day >= weekCutoff) entry.weekLogs += 1;
-      byPlayer.set(a.player_id, entry);
+    if (seasonRows.length >= 2) {
+      const first = seasonRows[0];
+      const second = seasonRows[1];
+      const diff = Math.max(0, first.value - second.value);
+      list.push({
+        crown: "Program #1",
+        leader: shortName(first.name),
+        challenger: shortName(second.name),
+        gap: diff === 0 ? "Tied on pts" : `${diff} pt${diff === 1 ? "" : "s"} behind`,
+      });
     }
 
-    const todayStr = activeDate.toISOString().slice(0, 10);
-    const yest = new Date(activeDate);
-    yest.setDate(yest.getDate() - 1);
-    const yestStr = yest.toISOString().slice(0, 10);
+    const h2hRows = (h2hQuery.isError ? [] : h2hQuery.data ?? []).filter((r) => r.wins > 0);
+    if (h2hRows.length >= 2) {
+      const first = h2hRows[0];
+      const second = h2hRows[1];
+      const diff = Math.max(0, first.wins - second.wins);
+      list.push({
+        crown: "21 Champion",
+        leader: shortName(first.name),
+        challenger: shortName(second.name),
+        gap: diff === 0 ? "Tied on wins" : `${diff} W behind`,
+      });
+    } else if (h2hRows.length === 1) {
+      list.push({
+        crown: "21 Champion",
+        leader: shortName(h2hRows[0].name),
+        challenger: "Open #2",
+        gap: `${h2hRows[0].wins} W to beat`,
+      });
+    }
 
-    const list = Array.from(byPlayer.entries()).map(([id, info]) => {
-      let streak = 0;
-      const cursor = info.dates.has(todayStr) ? new Date(activeDate) : info.dates.has(yestStr) ? new Date(yest) : null;
-      if (cursor) {
-        while (info.dates.has(cursor.toISOString().slice(0, 10))) {
-          streak += 1;
-          cursor.setDate(cursor.getDate() - 1);
-        }
+    if (powerRows.length >= 2) {
+      const first = powerRows[0];
+      const second = powerRows[1];
+      const diff = Math.max(0, first.rating - second.rating);
+      list.push({
+        crown: "Power #1",
+        leader: formatQualifyingLastName(first.player),
+        challenger: formatQualifyingLastName(second.player),
+        gap: `${diff.toFixed(2)} behind`,
+      });
+    }
+
+    return list.slice(0, 3);
+  }, [seasonRows, h2hQuery.data, h2hQuery.isError, powerRows]);
+
+  const recentDethrones = useMemo(() => {
+    const out: { id: string; text: string; ago: string }[] = [];
+    const allItems = (feedQuery.data?.items ?? []).filter((a) => a.team === "Men's Team");
+    const allEvents = (feedQuery.data?.events ?? []).filter((e) => e.team === "Men's Team");
+
+    for (const e of allEvents) {
+      if (e.kind === "crown" || e.label.toLowerCase().includes("giant")) {
+        out.push({
+          id: `ev-${e.id}`,
+          text: `${shortName(e.player_name)} ${e.kind === "crown" ? "captured" : "unlocked"} ${e.label}`,
+          ago: timeAgo(e.created_at),
+        });
       }
-      return { id, name: info.name, streak, weekLogs: info.weekLogs };
-    });
+    }
 
-    return list
-      .filter((p) => p.streak > 0 || p.weekLogs > 0)
-      .sort((a, b) => b.streak - a.streak || b.weekLogs - a.weekLogs || a.name.localeCompare(b.name))
-      .slice(0, 5);
-  }, [feedQuery.data?.items, activeDate]);
+    for (const a of allItems) {
+      if (a.is_record) {
+        out.push({
+          id: `rec-${a.id}`,
+          text: `${shortName(a.player_name)} took #1 on ${a.drill_name} (${formatScore(a.score, a)})`,
+          ago: timeAgo(a.created_at),
+        });
+      }
+    }
 
-  const seasonRows = (seasonLb.isError ? [] : seasonLb.data ?? []).slice(0, 8);
-  const feedItems = (feedQuery.isError ? [] : feedQuery.data?.items ?? [])
-    .filter((a) => a.team === "Men's Team")
-    .slice(0, 8);
-  const feedEvents = (feedQuery.isError ? [] : feedQuery.data?.events ?? [])
-    .filter((e) => e.team === "Men's Team")
-    .slice(0, 6);
+    return out.slice(0, 2);
+  }, [feedQuery.data?.items, feedQuery.data?.events]);
   const tickerItems = useMemo(() => {
     const items: { tag: string; text: string; highlight?: boolean }[] = [];
 
@@ -975,21 +1019,20 @@ export default function TvDisplay() {
                   >
                     Live Program Honors
                   </p>
-                  <h2 className="text-lg font-black text-white">Crown Holders &amp; Grind</h2>
+                  <h2 className="text-lg font-black text-white">Crown Holders &amp; Throne Watch</h2>
                 </div>
                 <span className="rounded-full bg-amber-400/20 px-3 py-1 text-xs font-extrabold text-amber-300">
                   Transferable Crowns
                 </span>
               </div>
-
-              <div className="min-h-0 flex-1 flex flex-col justify-between divide-y divide-white/10 overflow-hidden">
+              <div className="min-h-0 flex-1 flex flex-col justify-between overflow-hidden">
                 <div className="divide-y divide-white/10">
                   {crownHolders.map((c) => {
                     const Icon = c.icon;
                     return (
                       <div
                         key={c.key}
-                        className="flex items-center justify-between px-5 py-2"
+                        className="flex items-center justify-between px-5 py-1.5"
                       >
                         <div className="flex items-center gap-3">
                           <span className="flex size-7 items-center justify-center rounded-full bg-[#F2B705] text-navy">
@@ -997,7 +1040,7 @@ export default function TvDisplay() {
                           </span>
                           <div>
                             <p className="text-sm font-extrabold text-white">{c.title}</p>
-                            <p className="text-[11px] font-semibold text-white/60">{c.subtitle}</p>
+                            <p className="text-[10px] font-semibold text-white/60">{c.subtitle}</p>
                           </div>
                         </div>
                         {c.holderName ? (
@@ -1023,44 +1066,70 @@ export default function TvDisplay() {
                   })}
                 </div>
 
-                <div className="flex-1 bg-white/[0.03] px-5 py-2.5">
+                <div className="flex-1 border-t-2 border-carolina bg-[#081222]/85 px-5 py-2.5">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-amber-400 uppercase">
-                      <Flame className="size-3.5" /> Active Practice Grind &amp; Streaks
+                    <span className="flex items-center gap-1.5 text-[11px] font-black tracking-wider text-carolina uppercase">
+                      <Crown className="size-3.5 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
                     </span>
-                    <span className="text-[10px] font-bold text-white/50 uppercase">Last 7 Days</span>
+                    <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-extrabold text-white/70 uppercase">
+                      Next In Line
+                    </span>
                   </div>
-                  {grindLeaders.length === 0 ? (
-                    <p className="py-2 text-xs text-white/55">
-                      Log a drill today to start an active streak!
+
+                  {throneWatch.length === 0 ? (
+                    <p className="py-1 text-xs text-white/55">
+                      Log scores or 21 matches to put pressure on the #1 spots.
                     </p>
                   ) : (
                     <div className="space-y-1.5">
-                      {grindLeaders.map((g, idx) => (
+                      {throneWatch.map((t) => (
                         <div
-                          key={g.id}
-                          className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-1"
+                          key={t.crown}
+                          className="flex items-center justify-between rounded-lg border border-white/10 bg-[#13294B]/90 px-3 py-1"
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="tnum text-xs font-black text-white/50">{idx + 1}.</span>
-                            <span className="text-xs font-extrabold text-white">
-                              {shortName(g.name)}
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="shrink-0 rounded bg-[#F2B705]/20 px-1.5 py-0.5 text-[10px] font-black text-[#F2B705] uppercase">
+                              {t.crown}
+                            </span>
+                            <span className="truncate text-xs font-extrabold text-white">
+                              #2 {t.challenger}
+                            </span>
+                            <span className="truncate text-[11px] text-white/50">
+                              chasing {t.leader}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2">
-                            {g.streak > 0 && (
-                              <span className="tnum inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-300">
-                                <Flame className="size-3" /> {g.streak}d streak
-                              </span>
-                            )}
-                            <span className="tnum text-xs font-black text-carolina">
-                              {g.weekLogs} drill{g.weekLogs === 1 ? "" : "s"}
-                            </span>
-                          </div>
+                          <span className="tnum shrink-0 rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-extrabold text-rose-300">
+                            {t.gap}
+                          </span>
                         </div>
                       ))}
                     </div>
                   )}
+
+                  <div className="mt-2 border-t border-white/10 pt-1.5">
+                    <p className="mb-1 text-[10px] font-extrabold tracking-wider text-amber-400 uppercase">
+                      Recent Dethrones &amp; #1 Records Taken
+                    </p>
+                    {recentDethrones.length === 0 ? (
+                      <p className="text-[11px] text-white/50">
+                        No #1 spots dethroned yet — go take a leaderboard throne!
+                      </p>
+                    ) : (
+                      <div className="space-y-0.5">
+                        {recentDethrones.map((d) => (
+                          <div
+                            key={d.id}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="truncate font-bold text-white/90">{d.text}</span>
+                            <span className="shrink-0 text-[10px] font-semibold text-white/50">
+                              {d.ago}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </section>
