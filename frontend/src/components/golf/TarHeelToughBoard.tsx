@@ -188,8 +188,8 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pl-4 text-[10.5px] text-[#7BAFD4]/85">
-          <span>Season {season} · Lowest Total Rank Wins</span>
+                <div className="flex items-center justify-between gap-2 pl-4 text-[10px] sm:text-[11px] text-[#7BAFD4]/85">
+          <span className="truncate">{season} · Lowest Rank Wins</span>
           {lastUpdatedLabel && (
             <span className="shrink-0 font-medium text-white/70">
               Updated {lastUpdatedLabel}
