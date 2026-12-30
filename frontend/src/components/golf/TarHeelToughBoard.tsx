@@ -170,15 +170,15 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
   };
   return (
     <div className="rounded-xl border border-[#13294B]/20 bg-white shadow-sm overflow-hidden">
-            {/* Header */}
-      <div className="bg-[#13294B] px-4 py-3.5 space-y-1.5">
+                 {/* Header */}
+      <div className="bg-[#13294B] px-3.5 py-3 space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#7BAFD4]" />
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#7BAFD4]" />
               TAR HEEL TOUGH BOARD
             </h2>
-            <p className="text-[10px] font-bold tracking-wider text-[#7BAFD4] uppercase pl-4.5">
+            <p className="truncate pl-4 text-[9.5px] sm:text-[11px] font-bold tracking-wider text-[#7BAFD4] uppercase">
               Too Tough For Them, Just Right For Us
             </p>
           </div>
@@ -188,10 +188,10 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#7BAFD4]/90">
-          <span>Season {season} • Lowest Total Rank Wins</span>
+        <div className="flex items-center justify-between gap-2 pl-4 text-[10.5px] text-[#7BAFD4]/85">
+          <span>Season {season} · Lowest Total Rank Wins</span>
           {lastUpdatedLabel && (
-            <span className="font-medium text-white/75">
+            <span className="shrink-0 font-medium text-white/70">
               Updated {lastUpdatedLabel}
             </span>
           )}
