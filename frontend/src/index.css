@@ -301,21 +301,31 @@
 }
 
 /* 5. Status Pills, Rank Badges & Gold/Win/Loss Accents */
+.dark .bg-win-bg,
+.dark .bg-emerald-100,
+.dark .bg-green-100 {
+  background-color: #143D2F !important;
+  border-color: #266A52 !important;
+}
 .dark .text-win,
 .dark .text-emerald-700,
-.dark .text-emerald-800 {
+.dark .text-emerald-800,
+.dark .text-\[\#155724\] {
   color: #6EE7B7 !important;
 }
-.dark .bg-emerald-100 {
-  background-color: #153E31 !important;
+
+.dark .bg-lose-bg,
+.dark .bg-rose-100,
+.dark .bg-red-100,
+.dark .bg-\[\#FFDAD6\] {
+  background-color: #441A24 !important;
+  border-color: #8E2836 !important;
 }
 .dark .text-lose,
 .dark .text-rose-700,
-.dark .text-rose-800 {
+.dark .text-rose-800,
+.dark .text-\[\#9B1C1C\] {
   color: #FDA4AF !important;
-}
-.dark .bg-rose-100 {
-  background-color: #421B27 !important;
 }
 .dark .bg-amber-100,
 .dark .bg-yellow-100,
