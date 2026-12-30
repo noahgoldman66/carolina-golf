@@ -169,7 +169,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const [range, setRange] = useDateRange();
   const { rows, from, to, today } = useFiltered(attempts, range);
-  const [section, setSection] = useState<"practice" | "putting">("practice");
+    const [section, setSection] = useState<"putting" | "practice">("putting");
   const [chartTab, setChartTab] = useState<"volume" | "rate" | "mix" | "days">("volume");
 
   const chart = useMemo(() => {
@@ -307,17 +307,7 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
   const teamPuttLogs = useMemo(() => enrichTeam(rawTeamPuttLogs), [enrichTeam, rawTeamPuttLogs]);
   return (
     <div className="space-y-3" data-testid="stats-overview">
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1">
-        <button
-          type="button"
-          onClick={() => setSection("practice")}
-          className={cn(
-            "h-9 rounded-lg text-xs font-extrabold transition-colors",
-            section === "practice" ? "bg-navy text-white shadow-xs" : "text-navy hover:bg-white",
-          )}
-        >
-          Practice &amp; Trends
-        </button>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1">
         <button
           type="button"
           onClick={() => setSection("putting")}
@@ -327,6 +317,16 @@ export function OverviewView({ attempts }: { attempts: AttemptView[] }) {
           )}
         >
           Putting SG ({puttLogs.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("practice")}
+          className={cn(
+            "h-9 rounded-lg text-xs font-extrabold transition-colors",
+            section === "practice" ? "bg-navy text-white shadow-xs" : "text-navy hover:bg-white",
+          )}
+        >
+          Practice &amp; Trends
         </button>
       </div>
 
