@@ -8,7 +8,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { celebrate, errMsg, isPinSetupError, openLogin, openPinSetup, shortName, useDevicePlayer } from "@/lib/golf";
 import type { Drill, H2HCreate, H2HOut, H2HPlayerOut, H2HRow } from "@/lib/types";
-import { Avatar, TeamBadge } from "./Badges";
+import { Avatar, recordLocalH2HForBadges, TeamBadge } from "./Badges";
 import { usePlayers } from "./PlayerPicker";
 
 type Side = "win" | "loss";
@@ -130,7 +130,9 @@ export function H2HForm({ drill, onClose }: { drill: Drill; onClose: () => void 
       ["feed", "leaderboard", "stats", "badges", "h2h", "plans", "coach-pulse"].forEach((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       );
-      if (r.new_badges.length) celebrate("BADGE UNLOCKED!", r.new_badges.join(" · "));
+           const bdlNew = recordLocalH2HForBadges(winners, losers);
+      const allNew = [...r.new_badges, ...(me && bdlNew.includes(me.id) ? ["Ball Don't Lie 🏀"] : [])];
+      if (allNew.length) celebrate("BADGE UNLOCKED!", allNew.join(" · "));
       else celebrate("21 RESULT RECORDED!", `${r.recorded} records updated`);
       toast.success(
         `Result saved — ${winners.length} win${winners.length > 1 ? "s" : ""}, ${losers.length} loss${losers.length > 1 ? "es" : ""}`,
