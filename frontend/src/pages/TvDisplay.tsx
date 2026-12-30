@@ -1075,7 +1075,7 @@ export default function TvDisplay() {
                   })}
                 </div>
 
-                <div className="flex flex-1 flex-col justify-center border-t-2 border-carolina bg-[#081222]/85 px-5 py-3">
+                                <div className="flex flex-1 flex-col justify-start border-t-2 border-carolina bg-[#081222]/85 px-5 pt-4 pb-3">
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
                       <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
