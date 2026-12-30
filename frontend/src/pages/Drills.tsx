@@ -316,23 +316,40 @@ export default function Drills() {
         sub={me ? `Logging as ${me.name}` : "Tap a drill to log • Drag dots to reorder"}
       />
 
-      {starred.length > 0 && filter !== "favorites" && (
-        <section className="mb-2.5" data-testid="starred-strip">
-          <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-navy uppercase">
-              <Star className="size-3.5 fill-[#F2B705] text-[#F2B705]" />
+            {starred.length > 0 && filter !== "favorites" && (
+        <section
+          className="mb-3 rounded-xl border border-[#F2B705]/40 bg-[#FFF8E1]/50 px-2.5 py-2"
+          data-testid="starred-strip"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-navy uppercase">
+              <Star className="size-3 fill-[#F2B705] text-[#F2B705]" />
+              Starred Queue ({starred.length})
             </span>
-            {starred.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                data-testid={`starred-drill-${d.id}`}
-                onClick={() => setActive(d)}
-                className="h-7 shrink-0 rounded-lg border border-[#F2B705] bg-white px-2 text-xs font-bold text-navy active:scale-95"
-              >
-                {d.name}
-              </button>
-            ))}
+            {starred.length >= 4 && (
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-ink">
+                Swipe for more <ChevronRight className="size-3 text-carolina" />
+              </span>
+            )}
+          </div>
+          <div className="relative">
+            <div className="flex snap-x snap-mandatory items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {starred.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  data-testid={`starred-drill-${d.id}`}
+                  onClick={() => setActive(d)}
+                  className="inline-flex h-8 shrink-0 snap-start items-center gap-1.5 rounded-lg border border-[#F2B705]/70 bg-white px-2.5 text-xs font-bold text-navy shadow-2xs transition-transform hover:border-carolina active:scale-95"
+                >
+                  <span className="max-w-36 truncate">{d.name}</span>
+                  <ChevronRight className="size-3 shrink-0 text-carolina" />
+                </button>
+              ))}
+            </div>
+            {starred.length >= 4 && (
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#FFF8E1]/90 to-transparent dark:from-[#2A2416]/90" />
+            )}
           </div>
         </section>
       )}
