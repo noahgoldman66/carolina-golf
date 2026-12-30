@@ -215,21 +215,67 @@
   to { width: 100%; }
 }
 /* Global Night Mode overrides for legacy light-mode utility classes */
+/* Global Night Mode overrides for legacy light-mode utility classes */
 .dark .bg-white {
   background-color: #13294B !important;
 }
-.dark .bg-ice {
+.dark .bg-ice,
+.dark .bg-slate-50 {
   background-color: #0B1A30 !important;
 }
-.dark .bg-ice-2 {
+.dark .bg-ice-2,
+.dark .bg-slate-100,
+.dark .bg-slate-200 {
   background-color: #18345E !important;
 }
 .dark .text-navy {
   color: #F4F7FA !important;
 }
-.dark .text-slate-ink {
+.dark .text-slate-ink,
+.dark .text-slate-600,
+.dark .text-slate-700 {
   color: #A9BCD0 !important;
 }
-.dark .border-hair {
+.dark .border-hair,
+.dark .border-slate-200 {
   border-color: #24456F !important;
+}
+
+/* Pastel & tinted cards (Badge Unlocked, alerts, blue/amber/red callouts) */
+.dark .bg-\[\#FFF8E1\],
+.dark .bg-\[\#FFFBEB\],
+.dark .bg-amber-50,
+.dark .bg-yellow-50 {
+  background-color: #2A2416 !important;
+  border-color: #B48308 !important;
+}
+.dark .bg-\[\#EBF4FA\],
+.dark .bg-\[\#E8F2FA\],
+.dark .bg-sky-50,
+.dark .bg-blue-50 {
+  background-color: #163258 !important;
+  border-color: #36689E !important;
+}
+.dark .bg-\[\#FEF2F2\],
+.dark .bg-red-50 {
+  background-color: #321822 !important;
+  border-color: #882633 !important;
+}
+.dark .bg-\[\#D4EDDA\],
+.dark .bg-emerald-50,
+.dark .bg-green-50 {
+  background-color: #143329 !important;
+  border-color: #266A52 !important;
+}
+
+/* Keep dark text legible inside bright gold/white/amber pills & buttons */
+.dark .bg-amber-100 .text-navy,
+.dark .bg-yellow-100 .text-navy,
+.dark .bg-\[\#F2B705\] .text-navy,
+.dark .bg-\[\#FFF3CD\] .text-navy,
+.dark [class*="bg-amber-100"],
+.dark [class*="bg-yellow-100"],
+.dark [class*="bg-\[\#FFF3CD\]"] {
+  background-color: #3A2E14 !important;
+  color: #FDE68A !important;
 }
