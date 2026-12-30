@@ -76,7 +76,7 @@ function PlayDrillDialog() {
   return <ScoreEntryDialog drill={drills.find((d) => d.id === drillId) ?? null} onClose={() => playDrill(null)} />;
 }
 
-const LOGO_URL = "https://emergentagent.net" + "/job_carolina-links-hub--78yui1lz/artifacts/e018f22c949a2912_Logo.jpg";
+const LOGO_URL = "https://" + "customer-assets-7cd3h4nn.emergentagent.net" + "/job_carolina-links-hub--78yui1lz/artifacts/e018f22c949a2912_Logo.jpg";
 
 const ALERT = {
   dethrone: { title: "You've Been Passed!", testId: "dethrone-banner", cls: "border-[#DC2626] bg-[#FEF2F2]", tone: "text-[#DC2626]", icon: Trophy },
