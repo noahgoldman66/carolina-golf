@@ -24,11 +24,11 @@ import { PuttingStatsTendencies } from "./PuttingStatsTendencies";
 export type Preset = "week" | "month" | "6m" | "year" | "all" | "custom";
 export interface DateRange { preset: Preset; from: string; to: string }
 const PRESETS: { id: Preset; label: string }[] = [
-  { id: "week", label: "Last Week" },
-  { id: "month", label: "Last Month" },
-  { id: "6m", label: "Last 6 Months" },
-  { id: "year", label: "Last Year" },
-  { id: "all", label: "All Time" },
+  { id: "week", label: "7D" },
+  { id: "month", label: "30D" },
+  { id: "6m", label: "6M" },
+  { id: "year", label: "1Y" },
+  { id: "all", label: "All" },
   { id: "custom", label: "Custom" },
 ];
 const ymd = (d: Date) => format(d, "yyyy-MM-dd");
@@ -69,40 +69,42 @@ export function DateRangeFilter({ value, onChange, id }: { value: DateRange; onC
   const today = useToday();
   const [from, to] = bounds(value, today);
   return (
-    <div className="space-y-2 rounded-2xl border bg-white p-3" data-testid={`${id}-date-filter`}>
-      <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-slate-ink uppercase">
-        <CalendarDays className="size-4 text-carolina" />
-        <span data-testid={`${id}-date-range-label`}>
-          {from || to ? `${from ? prettyDate(from) : "Start"} – ${to ? prettyDate(to) : "Today"}` : "All Time"}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-        {PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            data-testid={`${id}-range-${p.id}`}
-            onClick={() => onChange(p.id === "custom" ? { preset: "custom", from: value.from || from || "", to: value.to || to || today } : { ...value, preset: p.id })}
-            className={cn(
-              "h-10 rounded-lg border text-xs font-bold transition-[background-color,color,transform] duration-150 active:scale-95",
-              value.preset === p.id ? "border-navy bg-navy text-white" : "bg-white text-navy hover:bg-ice",
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
+    <div className="space-y-2 rounded-xl border bg-white px-3 py-2" data-testid={`${id}-date-filter`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-slate-ink uppercase">
+          <CalendarDays className="size-3.5 text-carolina" />
+          <span data-testid={`${id}-date-range-label`}>
+            {from || to ? `${from ? shortDate(from) : "Start"} – ${to ? shortDate(to) : "Today"}` : "All Time"}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              data-testid={`${id}-range-${p.id}`}
+              onClick={() => onChange(p.id === "custom" ? { preset: "custom", from: value.from || from || "", to: value.to || to || today } : { ...value, preset: p.id })}
+              className={cn(
+                "h-7 rounded-md px-2.5 text-[11px] font-extrabold transition-colors duration-150",
+                value.preset === p.id ? "bg-navy text-white" : "bg-ice text-navy hover:bg-ice-2",
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
       {value.preset === "custom" && (
-        <div className="animate-rise-in grid grid-cols-2 gap-2">
+        <div className="animate-rise-in grid grid-cols-2 gap-2 pt-1">
           <div className="space-y-1">
-            <Label className="text-xs font-bold text-navy">From</Label>
+            <Label className="text-[11px] font-bold text-navy">From</Label>
             <Input type="date" data-testid={`${id}-custom-from`} value={value.from} max={value.to || undefined}
-              onChange={(e) => onChange({ ...value, from: e.target.value })} className="h-11" />
+              onChange={(e) => onChange({ ...value, from: e.target.value })} className="h-9 text-xs" />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs font-bold text-navy">To</Label>
+            <Label className="text-[11px] font-bold text-navy">To</Label>
             <Input type="date" data-testid={`${id}-custom-to`} value={value.to} min={value.from || undefined}
-              onChange={(e) => onChange({ ...value, to: e.target.value })} className="h-11" />
+              onChange={(e) => onChange({ ...value, to: e.target.value })} className="h-9 text-xs" />
           </div>
         </div>
       )}
