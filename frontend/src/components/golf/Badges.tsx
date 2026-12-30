@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDown, ArrowUp, Award, ClipboardCheck, Crosshair, Crown, Flame, Lock, Medal, Rocket, Snail, Snowflake, Swords, Trophy, type LucideIcon,
@@ -7,7 +7,26 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { directionLabel, teamLabel } from "@/lib/golf";
-import type { BadgeKey, BadgeSummary, BadgeTier, CrownKey, Direction, Team } from "@/lib/types";
+import type { BadgeKey, BadgeSummary, BadgeTier, CrownKey, Direction, Player, Team } from "@/lib/types";
+
+/** Custom Basketball Icon for the Rasheed Wallace "Ball Don't Lie" badge */
+const BasketballIcon = (({ className, strokeWidth = 2.25 }: { className?: string; strokeWidth?: number | string }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M4.93 4.93c4.08 2.64 4.08 11.5 0 14.14" />
+    <path d="M19.07 4.93c-4.08 2.64-4.08 11.5 0 14.14" />
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <line x1="12" y1="2" x2="12" y2="22" />
+  </svg>
+)) as unknown as LucideIcon;
 
 export function DirectionBadge({ direction, className }: { direction: Direction; className?: string }) {
   const Icon = direction === "lower" ? ArrowDown : ArrowUp;
@@ -89,7 +108,7 @@ export function Avatar({ name, photo, className }: { name: string; photo?: strin
 // =====================================================================
 // Badges & Transferable Crowns
 // =====================================================================
-type AchievementKey = CrownKey | BadgeKey | "slacker";
+type AchievementKey = CrownKey | BadgeKey | "ball_dont_lie" | "slacker";
 type AchievementKind = "crown" | "badge" | "negative";
 interface AchievementDef { key: AchievementKey; label: string; kind: AchievementKind; icon: LucideIcon; how: string }
 
@@ -103,8 +122,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "coachs_pet", label: "Coach's Pet", kind: "badge", icon: ClipboardCheck, how: "Complete 100% of your coach-assigned drills for a full week." },
   { key: "cold_blooded", label: "Cold Blooded", kind: "badge", icon: Snowflake, how: "Beat a drill's goal on your very first logged attempt of the day." },
   { key: "giant_slayer", label: "Giant Slayer", kind: "badge", icon: Swords, how: "Dethrone the current #1 on any drill leaderboard." },
+  { key: "ball_dont_lie", label: "Ball Don't Lie", kind: "badge", icon: BasketballIcon, how: "Lose a game of 21 to a teammate, then beat that same opponent later on the same day." },
 ];
-/** Temporary negative badge — not part of the 8 collectible achievements. */
+/** Temporary negative badge — not part of the collectible achievements. */
 export const SLACKER: AchievementDef = {
   key: "slacker", label: "Slacker", kind: "negative", icon: Snail, how: "No drill logged in more than 14 days. Log any drill to shake it off.",
 };
@@ -122,35 +142,152 @@ const TIER_STYLE: Record<BadgeTier, string> = {
 
 export interface HeldAchievement { key: AchievementKey; label: string; kind: AchievementKind; tier: BadgeTier | null; detail?: string }
 
+const BDL_STORAGE_KEY = "carolina-golf:ball-dont-lie-winners";
+
+export interface LocalH2HMatch {
+  day: string;
+  ts: number;
+  winners: string[];
+  losers: string[];
+}
+
+/** Records a 21 match locally and returns any player IDs who just unlocked "Ball Don't Lie" today. */
+export function recordLocalH2HForBadges(winners: string[], losers: string[], now = new Date()): string[] {
+  const day = now.toISOString().slice(0, 10);
+  const ts = now.getTime();
+  let matches: LocalH2HMatch[] = [];
+  let unlocked = new Set<string>();
+  try {
+    matches = JSON.parse(localStorage.getItem("carolina-golf:h2h-history") || "[]");
+    unlocked = new Set<string>(JSON.parse(localStorage.getItem(BDL_STORAGE_KEY) || "[]"));
+  } catch {}
+
+  const newlyUnlocked: string[] = [];
+  for (const w of winners) {
+    if (unlocked.has(w)) continue;
+    const lostEarlierToday = matches.some(
+      (m) => m.day === day && m.ts <= ts && m.losers.includes(w) && m.winners.some((opp) => losers.includes(opp)),
+    );
+    if (lostEarlierToday) {
+      unlocked.add(w);
+      newlyUnlocked.push(w);
+    }
+  }
+
+  matches.push({ day, ts, winners, losers });
+  try {
+    localStorage.setItem("carolina-golf:h2h-history", JSON.stringify(matches.slice(-500)));
+    localStorage.setItem(BDL_STORAGE_KEY, JSON.stringify([...unlocked]));
+  } catch {}
+  return newlyUnlocked;
+}
+
+function useBallDontLieHolders(): Set<string> {
+  const feedQ = useQuery({ queryKey: ["feed"], queryFn: () => apiGet<any[]>("/feed"), staleTime: 30_000 });
+  const playersQ = useQuery({ queryKey: ["players"], queryFn: () => apiGet<Player[]>("/players"), staleTime: 60_000 });
+
+  return useMemo(() => {
+    const holders = new Set<string>();
+    try {
+      const stored: string[] = JSON.parse(localStorage.getItem(BDL_STORAGE_KEY) || "[]");
+      stored.forEach((id) => holders.add(id));
+    } catch {}
+
+    const players = playersQ.data ?? [];
+    const nameToId = new Map<string, string>();
+    for (const p of players) {
+      nameToId.set(p.name.trim().toLowerCase(), p.id);
+    }
+
+    // Also scan chronological 21 matches in the global feed so all players see the badge
+    const items = Array.isArray(feedQ.data) ? [...feedQ.data] : [];
+    const h2hEvents: LocalH2HMatch[] = [];
+    for (const item of items) {
+      const dName = String(item.drill_name ?? item.drill?.name ?? item.title ?? "").toLowerCase();
+      const type = String(item.type ?? item.kind ?? "").toLowerCase();
+      if (dName !== "21" && !type.includes("h2h")) continue;
+
+      const rawTime = String(item.created_at ?? item.timestamp ?? item.logged_at ?? "");
+      const ts = rawTime ? new Date(rawTime).getTime() : 0;
+      const day = rawTime ? rawTime.slice(0, 10) : "";
+      if (!day) continue;
+
+      let wIds: string[] = Array.isArray(item.winners)
+        ? item.winners.map((w: any) => String(w.id ?? w.player_id ?? nameToId.get(String(w.name ?? w).trim().toLowerCase()) ?? ""))
+        : [];
+      let lIds: string[] = Array.isArray(item.losers)
+        ? item.losers.map((l: any) => String(l.id ?? l.player_id ?? nameToId.get(String(l.name ?? l).trim().toLowerCase()) ?? ""))
+        : [];
+
+      if (!wIds.length || !lIds.length) {
+        const summary = String(item.summary ?? item.text ?? item.description ?? "");
+        const defMatch = summary.match(/(.+?)\s+(?:def\.|defeated|beat)\s+(.+?)(?:\s+in\s+21|\s*\(|$)/i);
+        if (defMatch) {
+          wIds = defMatch[1].split(/,|&|and/).map((n) => nameToId.get(n.trim().toLowerCase()) ?? "").filter(Boolean);
+          lIds = defMatch[2].split(/,|&|and/).map((n) => nameToId.get(n.trim().toLowerCase()) ?? "").filter(Boolean);
+        }
+      }
+
+      wIds = wIds.filter(Boolean);
+      lIds = lIds.filter(Boolean);
+      if (wIds.length && lIds.length) {
+        h2hEvents.push({ day, ts, winners: wIds, losers: lIds });
+      }
+    }
+
+    h2hEvents.sort((a, b) => a.ts - b.ts);
+    for (let i = 0; i < h2hEvents.length; i++) {
+      const winMatch = h2hEvents[i];
+      for (const w of winMatch.winners) {
+        for (let j = 0; j < i; j++) {
+          const prev = h2hEvents[j];
+          if (
+            prev.day === winMatch.day &&
+            prev.losers.includes(w) &&
+            prev.winners.some((opp) => winMatch.losers.includes(opp))
+          ) {
+            holders.add(w);
+          }
+        }
+      }
+    }
+
+    return holders;
+  }, [feedQ.data, playersQ.data]);
+}
+
 export function useBadgeSummary() {
   return useQuery({ queryKey: ["badges"], queryFn: () => apiGet<BadgeSummary>("/badges"), staleTime: 30_000 });
 }
 
 /** Everything a player currently holds: live crowns first, then permanent badges (best Iron Tar Heel tier only). */
-export function heldBy(summary: BadgeSummary | undefined, playerId: string): HeldAchievement[] {
-  if (!summary) return [];
-  const crowns: HeldAchievement[] = summary.crowns
+export function heldBy(summary: BadgeSummary | undefined, playerId: string, bdlHolders?: Set<string>): HeldAchievement[] {
+  if (!summary && !bdlHolders?.has(playerId)) return [];
+  const crowns: HeldAchievement[] = (summary?.crowns ?? [])
     .filter((c) => c.player_id === playerId)
     .map((c) => ({ key: c.key, label: c.label, kind: "crown", tier: null, detail: c.key === "program_one" ? `${c.count} season pts` : c.key === "twenty_one_champ" ? `${c.count} 21 win${c.count === 1 ? "" : "s"}` : `${c.count} #1 spot${c.count === 1 ? "" : "s"}` }));
-  const mine = summary.earned.filter((e) => e.player_id === playerId);
+  const mine = (summary?.earned ?? []).filter((e) => e.player_id === playerId);
   const iron = mine.filter((e) => e.badge === "iron_tar_heel").sort((a, b) => TIER_RANK[b.tier ?? "bronze"] - TIER_RANK[a.tier ?? "bronze"])[0];
   const order: BadgeKey[] = ["giant_slayer", "cold_blooded", "coachs_pet"];
+  const hasBdl = bdlHolders?.has(playerId) || mine.some((e) => (e.badge as string) === "ball_dont_lie");
   const badges: HeldAchievement[] = [
     ...(iron ? [{ key: "iron_tar_heel" as const, label: DEF.iron_tar_heel.label, kind: "badge" as const, tier: iron.tier }] : []),
     ...order.filter((k) => mine.some((e) => e.badge === k)).map((k) => ({ key: k, label: DEF[k].label, kind: "badge" as const, tier: null })),
+    ...(hasBdl ? [{ key: "ball_dont_lie" as const, label: DEF.ball_dont_lie.label, kind: "badge" as const, tier: null }] : []),
   ];
-  const slack = summary.slackers.find((s) => s.player_id === playerId);
+  const slack = (summary?.slackers ?? []).find((s) => s.player_id === playerId);
   const negative: HeldAchievement[] = slack ? [{ key: "slacker", label: SLACKER.label, kind: "negative", tier: null, detail: `${slack.days} days since last drill` }] : [];
   return [...crowns, ...negative, ...badges];
 }
 
 const chipStyle = (h: HeldAchievement) =>
-  h.kind === "crown" ? "bg-[#F2B705] text-navy" : h.kind === "negative" ? NEGATIVE_STYLE : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white";
+  h.kind === "crown" ? "bg-[#F2B705] text-navy" : h.kind === "negative" ? NEGATIVE_STYLE : h.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white";
 
 /** Every badge a player holds as small round icons — quick-glance row for leaderboards. */
 export function AchievementIcons({ playerId }: { playerId: string }) {
   const { data } = useBadgeSummary();
-  const held = heldBy(data, playerId);
+  const bdlHolders = useBallDontLieHolders();
+  const held = heldBy(data, playerId, bdlHolders);
   if (!held.length) return null;
   return (
     <span className="inline-flex items-center gap-0.5" data-testid={`achievement-icons-${playerId}`}>
@@ -171,7 +308,8 @@ export function AchievementIcons({ playerId }: { playerId: string }) {
 /** Up to `max` compact pills for leaderboard rows and feed cards. */
 export function AchievementPills({ playerId, max = 2 }: { playerId: string; max?: number }) {
   const { data } = useBadgeSummary();
-  const held = heldBy(data, playerId).slice(0, max);
+  const bdlHolders = useBallDontLieHolders();
+  const held = heldBy(data, playerId, bdlHolders).slice(0, max);
   if (!held.length) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-testid={`achievement-pills-${playerId}`}>
@@ -195,7 +333,8 @@ export function AchievementPills({ playerId, max = 2 }: { playerId: string; max?
 /** "Badges & Crowns" shelf for My Stats: unlocked = vibrant, locked = muted with a tap/hover hint. */
 export function TrophyCase({ playerId }: { playerId: string }) {
   const { data, isLoading } = useBadgeSummary();
-  const held = new Map(heldBy(data, playerId).map((h) => [h.key, h]));
+  const bdlHolders = useBallDontLieHolders();
+  const held = new Map(heldBy(data, playerId, bdlHolders).map((h) => [h.key, h]));
   const holder = (k: CrownKey) => data?.crowns.find((c) => c.key === k);
   const slacker = held.get("slacker");
   const count = ACHIEVEMENTS.filter((a) => held.has(a.key)).length;
@@ -218,7 +357,7 @@ export function TrophyCase({ playerId }: { playerId: string }) {
       {(["crown", "badge"] as const).map((kind) => (
         <div key={kind} className="mb-3 last:mb-0">
           <p className="mb-1.5 text-[11px] font-bold tracking-widest text-slate-ink uppercase">{kind === "crown" ? "Live Crowns · transfer when someone passes you" : "Permanent Badges"}</p>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
             {ACHIEVEMENTS.filter((a) => a.kind === kind).map((a, i) => {
               const h = held.get(a.key);
               const Icon = h ? a.icon : Lock;
@@ -233,14 +372,16 @@ export function TrophyCase({ playerId }: { playerId: string }) {
                       h
                         ? a.kind === "crown"
                           ? "argyle-bg border-[#F2B705] text-white shadow-[0_6px_18px_-8px_rgba(242,183,5,0.8)]"
-                          : "border-carolina bg-[#EBF4FA] text-navy"
+                          : a.key === "ball_dont_lie"
+                            ? "border-[#EA580C] bg-[#FFF7ED] text-navy"
+                            : "border-carolina bg-[#EBF4FA] text-navy"
                         : "border-dashed border-hair bg-ice text-slate-ink/60",
                     )}
                     style={{ animationDelay: `${i * 50}ms` }}
                   >
                     <span className={cn(
                       "flex size-9 items-center justify-center rounded-full",
-                      h ? (a.kind === "crown" ? "bg-[#F2B705] text-navy" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white") : "bg-hair/60",
+                      h ? (a.kind === "crown" ? "bg-[#F2B705] text-navy" : a.key === "ball_dont_lie" ? "bg-[#EA580C] text-white" : h.tier ? TIER_STYLE[h.tier] : "bg-navy text-white") : "bg-hair/60",
                     )}>
                       <Icon className="size-5" strokeWidth={2.25} />
                     </span>
@@ -267,3 +408,4 @@ export function TrophyCase({ playerId }: { playerId: string }) {
     </section>
   );
 }
+
