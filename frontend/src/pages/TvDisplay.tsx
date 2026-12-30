@@ -251,10 +251,15 @@ export default function TvDisplay() {
       });
     }
 
-    if (items.length === 0) {
+       if (items.length === 0) {
       items.push({
         tag: "CAROLINA GOLF",
-        text: "Locker Room Command Center Live · Log drills on your phone to appear here in real time",
+        text: "Too Tough For Them, Just Right For Us • Log drills on your phone to appear here in real time",
+      });
+    } else {
+      items.unshift({
+        tag: "CAROLINA GOLF",
+        text: "TOO TOUGH FOR THEM, JUST RIGHT FOR US",
       });
     }
 
@@ -471,9 +476,9 @@ export default function TvDisplay() {
                 isSpecialTheme ? { color: theme.secondaryColor } : undefined
               }
             >
-              {celebration.activeMajor
-                ? `${celebration.activeMajor.venue} · Locker Room Command Center`
-                : "Locker Room Command Center"}
+                           {celebration.activeMajor
+                ? `${celebration.activeMajor.venue} · Too Tough For Them, Just Right For Us`
+                : "Too Tough For Them, Just Right For Us"}
             </p>
           </div>
         </div>
