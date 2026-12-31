@@ -94,7 +94,8 @@ export function Avatar({ name, photo, className }: { name: string; photo?: strin
     .map((p) => p[0])
     .slice(0, 2)
     .join("");
-  const base = "inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy text-sm font-bold text-white";
+  const base =
+    "inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy text-sm font-extrabold tracking-tight text-white ring-1 ring-navy/20 dark:bg-[#1E4477] dark:text-[#F4F7FA] dark:ring-carolina/60";
   if (photo && !broken) {
     return (
       <span className={cn(base, className)} data-testid="player-avatar-photo">
