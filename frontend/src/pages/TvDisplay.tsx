@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Crosshair, Crown, Flame, Medal, Minus, Radio, Rocket, Trophy } from "lucide-react";
-import { apiGet } from "@/lib/api";div className="flex flex-1 flex-col justify-start
+import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatScore, shortName, teamShort, timeAgo } from "@/lib/golf";
 import type { BadgeSummary, CrownKey, FeedOut, LeaderRow, Player } from "@/lib/types";
