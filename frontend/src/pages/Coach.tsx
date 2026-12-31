@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { compressImage, errMsg, formatScore, teamShort, teamSlug, getCoachPin, goalText, prettyDate, setCoachPin, timeAgo } from "@/lib/golf";
 import {
   CATEGORIES, GOAL_TYPES, SCORING_TYPES, TEAMS,
-  type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DeletedAttemptView, type DrillUpdate, type GoalType, type OkOut,
+  type Category, type CreatedOut, type Direction, type Drill, type DrillBase, type DeletedAttemptView, type DrillUpdate, type GoalType, type LeaderRow, type OkOut,
   type NudgeIn, type NudgeOut, type Player, type PlayerCoach, type PlayerCreate, type PlayerUpdate, type PulseOut, type Season, type SeasonBase, type ScoringType, type Team, type TodayOut,
 } from "@/lib/types";
 import { PageHeading } from "@/components/golf/AppShell";
