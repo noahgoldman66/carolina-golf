@@ -141,7 +141,7 @@ function StatsBody({ data, pin }: { data: StatsOut; pin: string }) {
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [recapOpen, setRecapOpen] = useState(false);
-  const [recapSeason, setRecapSeason] = useState("current");
+  const [recapSeason, setRecapSeason] = useState("all");
 
   useEffect(() => {
     if (searchParams.get("recap") === "1") {
