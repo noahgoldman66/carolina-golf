@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatScore, goalText, prettyDate, shortDate, vsText, type DetailedPuttLog } from "@/lib/golf";
-import { CATEGORIES, type AttemptView, type Drill, type Player, type TodayOut } from "@/lib/types";
+import { CATEGORIES, type AttemptView, type Drill, type LeaderRow, type Player, type TodayOut } from "@/lib/types";
 import { BeatPill, DirectionBadge, PbBadge } from "./Badges";
 import { PuttingStatsTendencies } from "./PuttingStatsTendencies";
 
@@ -456,6 +456,15 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
     return sort.asc ? v : -v;
   }), [rows, sort]);
   const chartData = useMemo(() => [...rows].reverse().map((a) => ({ date: shortDate(a.date), score: a.score })), [rows]);
+  const [showRecordLine, setShowRecordLine] = useState(true);
+  const drillLb = useQuery({
+    queryKey: ["drill-record-line", drill?.id],
+    queryFn: () => apiGet<LeaderRow[]>(`/leaderboard?mode=drill&team=all&season=all&drill_id=${drill!.id}`),
+    enabled: !!drill && drill.scoring_type !== "pass_fail",
+    staleTime: 60_000,
+  });
+  const teamRecord = drillLb.data?.[0];
+  const recordY = showRecordLine && teamRecord ? teamRecord.value : null;
 
   if (!drill) return <p className="rounded-xl border bg-white p-4 text-sm text-slate-ink">No drills logged yet — head to Drills to log your first score.</p>;
   const pass = drill.scoring_type === "pass_fail";
@@ -487,10 +496,25 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
       </div>
       {!rows.length ? <Empty testId="drill-empty" /> : (
         <>
-          <Card title="Progression" testId="progression-chart-card" right={
+                    <Card title="Progression" testId="progression-chart-card" right={
             <div className="flex flex-wrap items-center gap-2">
               <DirectionBadge direction={drill.direction} />
               <span className="text-xs font-bold text-slate-ink" data-testid="stats-goal-text">Goal: {goalText(drill)}</span>
+              {!pass && teamRecord && (
+                <button
+                  type="button"
+                  onClick={() => setShowRecordLine((v) => !v)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold transition-colors",
+                    showRecordLine
+                      ? "border-[#F2B705] bg-[#FFF8E1] text-[#9A6B00]"
+                      : "border-slate-200 bg-ice text-slate-ink hover:bg-ice-2",
+                  )}
+                  title="Toggle All-Time #1 Record reference line"
+                >
+                  {showRecordLine ? `★ #1: ${formatScore(teamRecord.value, drill)}` : "Show #1 Record"}
+                </button>
+              )}
               <span data-testid="trend-goal-label" className="text-xs font-bold text-navy">{drill.direction === "lower" ? "↓ Trending DOWN is the goal" : "↑ Trending UP is the goal"}</span>
             </div>
           }>
@@ -509,9 +533,24 @@ export function DrillView({ attempts, drills, drillId, setDrillId, onDelete, del
                   <LineChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                     <CartesianGrid stroke="#E8EFF5" vertical={false} />
                     <XAxis dataKey="date" tick={AXIS} minTickGap={16} />
-                    <YAxis tick={AXIS} domain={[(min: number) => Math.floor(Math.min(min, refY) * 0.9), (max: number) => Math.ceil(Math.max(max, refY) * 1.05)]} />
+                    <YAxis
+                      tick={AXIS}
+                      domain={[
+                        (min: number) => Math.floor(Math.min(min, refY, ...(recordY !== null ? [recordY] : [])) * 0.9),
+                        (max: number) => Math.ceil(Math.max(max, refY, ...(recordY !== null ? [recordY] : [])) * 1.05),
+                      ]}
+                    />
                     <Tooltip formatter={(value: number) => [formatScore(value, drill), "Score"]} />
                     {refLine && <ReferenceLine y={refLine.y} stroke="#13294B" strokeDasharray="6 4" strokeWidth={2} label={{ value: refLine.label, fill: "#13294B", fontSize: 11, position: "insideTopRight" }} />}
+                    {recordY !== null && (
+                      <ReferenceLine
+                        y={recordY}
+                        stroke="#F2B705"
+                        strokeDasharray="4 4"
+                        strokeWidth={2}
+                        label={{ value: `#1: ${formatScore(recordY, drill)}`, fill: "#9A6B00", fontSize: 11, position: "insideBottomRight" }}
+                      />
+                    )}
                     <Line type="linear" dataKey="score" stroke="#4B9CD3" strokeWidth={3} dot={{ r: 3, fill: "#4B9CD3" }} activeDot={{ r: 6 }} />
                   </LineChart>
                 )}
