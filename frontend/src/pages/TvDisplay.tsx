@@ -1107,7 +1107,7 @@ export default function TvDisplay() {
                               chasing {t.leader}
                             </span>
                           </div>
-                          <span className="tnum shrink-0 rounded-full border border-carolina/35 bg-carolina/20 px-3 py-1 text-xs font-black text-carolina">
+                                                    <span className="tnum shrink-0 rounded-full bg-carolina px-3.5 py-1 text-sm font-black text-navy shadow-sm">
                             {t.gap}
                           </span>
                         </div>
