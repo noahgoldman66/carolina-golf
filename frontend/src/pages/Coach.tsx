@@ -25,6 +25,13 @@ import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 import { INITIAL_POWER_ROUNDS, POWER_ROUNDS_KEY, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 import { DEFAULT_MENS_ROSTER, useQualifyingState, useSaveQualifyingState, type QualifyingRound } from "@/lib/qualifying";
 import { ToughBoardAdminSync } from "@/components/golf/ToughBoardAdminSync";
+import { ToughBoardAdminSync } from "@/components/golf/ToughBoardAdminSync";
+import { supabase } from "@/lib/supabase";
+import {
+  calculateMomentumStats,
+  calculateScoringAveragesFromPowerRounds,
+  rankToughBoardPlayers,
+} from "@/lib/toughBoard";
 
 export default function Coach() {
   const [pin, setPin] = useState(getCoachPin());
@@ -534,13 +541,79 @@ function PracticePulse({ pin }: { pin: string }) {
   const today = useQuery({ queryKey: ["today"], queryFn: () => apiGet<TodayOut>("/today") });
   const [offset, setOffset] = useState(0);
   const [team, setTeam] = useState<Team | "all">("all");
+  const [viewMode, setViewMode] = useState<"matrix" | "cards">("matrix");
   const base = today.data?.date ?? format(new Date(), "yyyy-MM-dd");
   const start = format(addDays(startOfWeek(parseISO(base), { weekStartsOn: 1 }), offset * 7), "yyyy-MM-dd");
+
   const pulse = useQuery({
     queryKey: ["coach-pulse", pin, start],
     queryFn: () => apiGet<PulseOut>(`/coach/pulse?coach_pin=${pin}&start=${start}`),
     enabled: !!today.data || today.isError,
   });
+
+  const seasonLb = useQuery({
+    queryKey: ["coach-pulse-season-pts"],
+    queryFn: () => apiGet<LeaderRow[]>("/leaderboard?mode=season&team=all&season=current"),
+    staleTime: 60_000,
+  });
+
+  const { rounds: powerRounds } = usePowerRounds();
+  const toughQuery = useQuery({
+    queryKey: ["coach-pulse-tough", "2026-27"],
+    queryFn: async () => {
+      if (!supabase) return [];
+      const [{ data: statsData }, { data: scorecardsData }] = await Promise.all([
+        supabase.from("tough_board_stats").select("*").eq("season", "2026-27"),
+        supabase.from("tough_board_scorecards").select("player_id, pars, scores").eq("season", "2026-27"),
+      ]);
+      const byName = new Map<string, any>();
+      for (const name of DEFAULT_MENS_ROSTER) {
+        byName.set(name.toLowerCase(), { player_id: name, player_name: name, team: "Men" });
+      }
+      for (const s of statsData || []) {
+        if (s.team === "Women") continue;
+        byName.set(s.player_name.toLowerCase(), s);
+      }
+      const rawPlayers = Array.from(byName.values()).map((s: any) => {
+        const playerCards = (scorecardsData || []).filter((c: any) => c.player_id === s.player_id);
+        const momentum = calculateMomentumStats(playerCards, {
+          gasPedalBase: s.gas_pedal_manual ?? null,
+          bounceBackMadeBase: s.bounce_back_made ?? 0,
+          bounceBackOppsBase: s.bounce_back_opps ?? 0,
+        });
+        const avgs = calculateScoringAveragesFromPowerRounds(powerRounds, s.player_name);
+        return {
+          playerId: s.player_id || s.player_name,
+          playerName: s.player_name,
+          team: "Men" as const,
+          stats: {
+            scramblePct: s.scramble_pct ?? null,
+            sgSand: s.sg_sand ?? null,
+            putt3to6Pct: s.putt_3_6_pct ?? null,
+            threePuttPct: s.three_putt_pct ?? null,
+            girPct: s.gir_pct ?? null,
+            qualifyingAvg: avgs.qualifyingAvg,
+            tournamentAvg: avgs.tournamentAvg,
+            gasPedal: momentum.gasPedal,
+            bounceBackPct: momentum.bounceBackPct,
+          },
+        };
+      });
+      return rankToughBoardPlayers(rawPlayers);
+    },
+    staleTime: 60_000,
+  });
+
+  const seasonPtsMap = new Map<string, number>();
+  for (const r of seasonLb.data ?? []) {
+    seasonPtsMap.set(r.player_id, r.value);
+  }
+
+  const toughRankMap = new Map<string, number>();
+  (toughQuery.data ?? []).forEach((r, idx) => {
+    toughRankMap.set(r.playerName.trim().toLowerCase(), idx + 1);
+  });
+
   const rows = (pulse.isError ? [] : pulse.data?.rows ?? []).filter((r) => team === "all" || r.team === team);
   const assigned = rows.reduce((a, r) => a + r.assigned, 0);
   const done = rows.reduce((a, r) => a + r.assigned_done, 0);
@@ -549,6 +622,7 @@ function PracticePulse({ pin }: { pin: string }) {
   const pct = assigned ? Math.round((done / assigned) * 100) : 0;
   const qc = useQueryClient();
   const behindIds = rows.filter((r) => r.status === "behind").map((r) => r.player_id);
+
   const nudge = useMutation({
     mutationFn: (ids: string[]) => apiPost<NudgeOut>(`/coach/nudge?coach_pin=${pin}`, { start, player_ids: ids } satisfies NudgeIn),
     onSuccess: (r) => {
@@ -573,13 +647,33 @@ function PracticePulse({ pin }: { pin: string }) {
           Next <ChevronRight className="size-5" />
         </Button>
       </div>
-      <div className="grid grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
-        {(["all", ...TEAMS] as const).map((t) => (
-          <button key={t} type="button" data-testid={`pulse-team-${t === "all" ? "all" : teamSlug(t)}`} onClick={() => setTeam(t)}
-            className={`h-10 rounded-lg text-xs font-bold transition-colors duration-150 ${team === t ? "bg-navy text-white" : "text-navy hover:bg-white"}`}>
-            {t === "all" ? "All" : teamShort(t)}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid flex-1 min-w-[210px] grid-cols-4 gap-1 rounded-xl bg-ice-2 p-1">
+          {(["all", ...TEAMS] as const).map((t) => (
+            <button key={t} type="button" data-testid={`pulse-team-${t === "all" ? "all" : teamSlug(t)}`} onClick={() => setTeam(t)}
+              className={`h-9 rounded-lg text-xs font-bold transition-colors duration-150 ${team === t ? "bg-navy text-white" : "text-navy hover:bg-white"}`}>
+              {t === "all" ? "All" : teamShort(t)}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("matrix")}
+            className={`h-9 rounded-lg px-3 text-xs font-extrabold transition-colors ${viewMode === "matrix" ? "bg-carolina text-white" : "text-navy hover:bg-white"}`}
+          >
+            3-Sec Matrix
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setViewMode("cards")}
+            className={`h-9 rounded-lg px-3 text-xs font-extrabold transition-colors ${viewMode === "cards" ? "bg-carolina text-white" : "text-navy hover:bg-white"}`}
+          >
+            Detail Cards
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <div className="argyle-bg rounded-xl p-3 text-white" data-testid="pulse-card-completion">
@@ -595,61 +689,104 @@ function PracticePulse({ pin }: { pin: string }) {
           <p className="text-[11px] font-semibold text-slate-ink">Logged a drill this week</p>
         </div>
       </div>
+
       {behindIds.length > 0 && (
         <Button data-testid="pulse-nudge-all-button" disabled={nudge.isPending} onClick={() => nudge.mutate(behindIds)}
           className="h-12 w-full rounded-xl bg-navy font-extrabold text-white transition-transform duration-100 hover:bg-[#1c3a69] active:scale-[0.98]">
           <BellRing className="size-4 text-[#F2B705]" /> Nudge All {behindIds.length} Falling Behind
         </Button>
       )}
+
       {pulse.isLoading && <p className="text-slate-ink">Loading pulse…</p>}
-      <div className="space-y-2" data-testid="pulse-list">
-        {rows.map((r) => {
-          const p = r.assigned ? Math.round((r.assigned_done / r.assigned) * 100) : 0;
-          return (
-            <div key={r.player_id} data-testid={`pulse-row-${r.player_id}`} className="rounded-xl border bg-white p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-bold text-navy">{r.name}</p>
-                  <TeamBadge team={r.team} />
+
+      {viewMode === "matrix" ? (
+        <div className="overflow-x-auto rounded-2xl border bg-white" data-testid="pulse-matrix-table">
+          <div className="grid min-w-[440px] grid-cols-[minmax(0,1.4fr)_86px_54px_62px_58px] border-b bg-ice px-3 py-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-ink">
+            <span>Player</span>
+            <span>Last Log</span>
+            <span className="text-right">Week</span>
+            <span className="text-right">Pts</span>
+            <span className="text-right">Tough</span>
+          </div>
+          {rows.map((r) => {
+            const pts = seasonPtsMap.get(r.player_id) ?? 0;
+            const tRank = toughRankMap.get(r.name.trim().toLowerCase());
+            const stale = !r.last_practice || r.status === "behind";
+            return (
+              <div
+                key={r.player_id}
+                className={cn(
+                  "grid min-w-[440px] grid-cols-[minmax(0,1.4fr)_86px_54px_62px_58px] items-center border-b px-3 py-2.5 text-xs last:border-b-0",
+                  r.status === "behind" && "bg-lose-bg/35",
+                )}
+              >
+                <div className="min-w-0 pr-2">
+                  <p className="truncate font-extrabold text-navy">{r.name}</p>
+                  <p className="text-[10px] font-semibold text-slate-ink">
+                    {teamShort(r.team)}
+                    {r.assigned > 0 ? ` · Plan ${r.assigned_done}/${r.assigned}` : ""}
+                  </p>
                 </div>
-                <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>
-                  {r.status === "behind" ? <AlertTriangle className="size-3" /> : r.status === "on_track" ? <CheckCircle2 className="size-3" /> : null}
-                  {STATUS[r.status].label}
+                <span className={cn("tnum font-bold", stale ? "text-lose" : "text-navy")}>
+                  {r.last_practice ? format(parseISO(r.last_practice), "MMM d") : "Never"}
                 </span>
+                <span className="tnum text-right font-extrabold text-navy">{r.logged}</span>
+                <span className="tnum text-right font-bold text-[#1e5f8e]">{pts}</span>
+                <span className="tnum text-right font-extrabold text-navy">{tRank ? `#${tRank}` : "—"}</span>
               </div>
-              {r.assigned > 0 && (
-                <div className="mt-2">
-                  <div className="flex justify-between text-[11px] font-semibold text-slate-ink">
-                    <span>Coach-assigned: {r.assigned_done}/{r.assigned}{r.overdue ? ` · ${r.overdue} overdue` : ""}</span>
-                    <span>{p}%</span>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-2" data-testid="pulse-list">
+          {rows.map((r) => {
+            const p = r.assigned ? Math.round((r.assigned_done / r.assigned) * 100) : 0;
+            return (
+              <div key={r.player_id} data-testid={`pulse-row-${r.player_id}`} className="rounded-xl border bg-white p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-navy">{r.name}</p>
+                    <TeamBadge team={r.team} />
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-ice-2">
-                    <div className={`h-full rounded-full transition-[width] duration-500 ${r.status === "behind" ? "bg-lose" : "bg-carolina"}`} style={{ width: `${p}%` }} />
-                  </div>
-                </div>
-              )}
-              <p className="mt-2 text-xs text-slate-ink">
-                {r.logged} drill{r.logged === 1 ? "" : "s"} logged · {r.days_practiced} day{r.days_practiced === 1 ? "" : "s"} practiced
-                {r.planned > r.assigned ? ` · own plan ${r.planned_done - r.assigned_done}/${r.planned - r.assigned}` : ""}
-                {" · "}last practice {r.last_practice ? format(parseISO(r.last_practice), "MMM d") : "never"}
-              </p>
-              {(r.status === "behind" || r.nudged_at) && (
-                <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
-                  <span className="text-[11px] font-semibold text-slate-ink" data-testid={`pulse-nudged-at-${r.player_id}`}>
-                    {r.nudged_at ? `Reminder sent ${timeAgo(r.nudged_at)}` : "No reminder sent this week"}
+                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>
+                    {r.status === "behind" ? <AlertTriangle className="size-3" /> : r.status === "on_track" ? <CheckCircle2 className="size-3" /> : null}
+                    {STATUS[r.status].label}
                   </span>
-                  {r.status === "behind" && (
-                    <Button size="sm" variant="outline" data-testid={`pulse-nudge-${r.player_id}`} disabled={nudge.isPending}
-                      onClick={() => nudge.mutate([r.player_id])} className="h-9 shrink-0 bg-white font-bold text-navy">
-                      <BellRing className="size-3.5 text-carolina" /> Nudge
-                    </Button>
-                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                {r.assigned > 0 && (
+                  <div className="mt-2">
+                    <div className="flex justify-between text-[11px] font-semibold text-slate-ink">
+                      <span>Coach-assigned: {r.assigned_done}/{r.assigned}{r.overdue ? ` · ${r.overdue} overdue` : ""}</span>
+                      <span>{p}%</span>
+                    </div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-ice-2">
+                      <div className={`h-full rounded-full transition-[width] duration-500 ${r.status === "behind" ? "bg-lose" : "bg-carolina"}`} style={{ width: `${p}%` }} />
+                    </div>
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-slate-ink">
+                  {r.logged} drill{r.logged === 1 ? "" : "s"} logged · {r.days_practiced} day{r.days_practiced === 1 ? "" : "s"} practiced
+                  {r.planned > r.assigned ? ` · own plan ${r.planned_done - r.assigned_done}/${r.planned - r.assigned}` : ""}
+                  {" · "}last practice {r.last_practice ? format(parseISO(r.last_practice), "MMM d") : "never"}
+                </p>
+                {(r.status === "behind" || r.nudged_at) && (
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
+                    <span className="text-[11px] font-semibold text-slate-ink" data-testid={`pulse-nudged-at-${r.player_id}`}>
+                      {r.nudged_at ? `Reminder sent ${timeAgo(r.nudged_at)}` : "No reminder sent this week"}
+                    </span>
+                    {r.status === "behind" && (
+                      <Button size="sm" variant="outline" data-testid={`pulse-nudge-${r.player_id}`} disabled={nudge.isPending}
+                        onClick={() => nudge.mutate([r.player_id])} className="h-9 shrink-0 bg-white font-bold text-navy">
+                        <BellRing className="size-3.5 text-carolina" /> Nudge
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
