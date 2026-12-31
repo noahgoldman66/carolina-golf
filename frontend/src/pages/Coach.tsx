@@ -25,7 +25,6 @@ import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 import { INITIAL_POWER_ROUNDS, POWER_ROUNDS_KEY, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 import { DEFAULT_MENS_ROSTER, useQualifyingState, useSaveQualifyingState, type QualifyingRound } from "@/lib/qualifying";
 import { ToughBoardAdminSync } from "@/components/golf/ToughBoardAdminSync";
-import { ToughBoardAdminSync } from "@/components/golf/ToughBoardAdminSync";
 import { supabase } from "@/lib/supabase";
 import {
   calculateMomentumStats,
