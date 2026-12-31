@@ -361,3 +361,46 @@
   background-color: #13294B;
   border-bottom-color: #4B9CD3;
 }
+/* 8. Highlighted Current Player Row ("You") & Initials Avatars in Night Mode */
+.dark .bg-\[\#DFF0FA\] {
+  background-color: #1A4273 !important;
+  border-color: #4B9CD3 !important;
+}
+
+/* 9. High-Contrast Celebration, Major Week & Birthday Theme Overrides */
+[data-theme="birthday"] .bg-white,
+[data-celebration="birthday"] .bg-white,
+.theme-birthday .bg-white {
+  background-color: #FFFDF7 !important;
+  color: #13294B !important;
+}
+[data-theme="birthday"] .text-navy,
+[data-celebration="birthday"] .text-navy,
+.theme-birthday .text-navy {
+  color: #13294B !important;
+}
+[data-theme="birthday"] .text-slate-ink,
+[data-celebration="birthday"] .text-slate-ink,
+.theme-birthday .text-slate-ink {
+  color: #334155 !important;
+}
+
+/* Ensure celebration banners, birthday callouts & major-week cards stay crisp in both Light & Dark mode */
+[data-testid="season-wrapped-banner"],
+[data-testid="notification-season-wrapped"],
+[data-testid="celebration-banner"] {
+  text-shadow: 0 1px 2px rgba(19, 41, 75, 0.25);
+}
+.dark [data-testid="season-wrapped-banner"],
+.dark [data-testid="notification-season-wrapped"] {
+  background-color: #2D220B !important;
+  border-color: #F2B705 !important;
+  color: #FEF3C7 !important;
+}
+.dark [data-testid="season-wrapped-banner"] b,
+.dark [data-testid="notification-season-wrapped"] span {
+  color: #FDE68A !important;
+}
+.dark [data-testid="season-wrapped-banner"] .text-carolina {
+  color: #7CC2F2 !important;
+}
