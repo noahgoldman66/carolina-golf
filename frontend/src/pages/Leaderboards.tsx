@@ -108,7 +108,6 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
-        {/* Row 1: Single-line horizontal pill strip with high-contrast swipe cues */}
         <div className="relative">
           {canScrollLeft && (
             <button
@@ -170,8 +169,6 @@ export default function Leaderboards() {
             </button>
           )}
         </div>
-
-        {/* Row 2: Compact Team + Season/Date controls */}
         {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="grid flex-1 min-w-[200px] grid-cols-4 gap-0.5 rounded-lg bg-ice-2 p-0.5">
@@ -217,7 +214,6 @@ export default function Leaderboards() {
           </div>
         )}
 
-        {/* Drill dropdown (only on Individual Drill tab) */}
         {mode === "drill" && drill && (
           <div className="flex items-center gap-2">
             <Select value={drill.id} onValueChange={(v: string) => setDrillId(v)}>
@@ -236,6 +232,7 @@ export default function Leaderboards() {
           </div>
         )}
       </div>
+
       {mode === "tough" ? (
         <TarHeelToughBoard season="2026-27" />
       ) : mode === "qualifying" ? (
@@ -293,40 +290,49 @@ export default function Leaderboards() {
                   );
                 })}
               </div>
-
               <div className="overflow-hidden rounded-2xl border bg-white" data-testid="leaderboard-list">
-                {rows.map((r) => (
-                  <div
-                    key={r.player_id}
-                    data-testid={`lb-row-${r.rank}`}
-                    className={cn(
-                      "flex items-center gap-3 border-b px-3 py-3 last:border-b-0",
-                      r.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
-                    )}
-                  >
-                    <span
+                {rows.map((r) => {
+                  const isMe = me?.id === r.player_id;
+                  return (
+                    <div
+                      key={r.player_id}
+                      data-testid={`lb-row-${r.rank}`}
                       className={cn(
-                        "tnum flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold",
-                        r.rank === 1 ? "bg-carolina text-white" : r.rank <= 3 ? "bg-navy text-white" : "bg-ice-2 text-navy",
+                        "flex items-center gap-3 border-b px-3 py-3 last:border-b-0",
+                        isMe
+                          ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/40"
+                          : r.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
                       )}
                     >
-                      {r.rank}
-                    </span>
-                    <Avatar name={r.name} photo={r.photo_url} className="size-9 text-xs" />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-bold text-navy">
-                        <span className="truncate">{r.name}</span>
-                        <AchievementIcons playerId={r.player_id} />
-                        <StreakBadge playerId={r.player_id} />
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <TeamBadge team={r.team} />
-                        <span className="text-[11px] text-slate-ink">{prettyDate(r.date)}</span>
+                      <span
+                        className={cn(
+                          "tnum flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold",
+                          r.rank === 1 ? "bg-carolina text-white" : r.rank <= 3 || isMe ? "bg-navy text-white" : "bg-ice-2 text-navy",
+                        )}
+                      >
+                        {r.rank}
+                      </span>
+                      <Avatar name={r.name} photo={r.photo_url} className="size-9 text-xs" />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-bold text-navy">
+                          <span className="truncate">{r.name}</span>
+                          {isMe && (
+                            <span className="rounded-full bg-carolina px-2 py-0.5 text-[10px] font-black text-white uppercase">
+                              You
+                            </span>
+                          )}
+                          <AchievementIcons playerId={r.player_id} />
+                          <StreakBadge playerId={r.player_id} />
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <TeamBadge team={r.team} />
+                          <span className="text-[11px] text-slate-ink">{prettyDate(r.date)}</span>
+                        </div>
                       </div>
+                      <span className="tnum text-right text-base font-extrabold text-navy">{fmt(r.value)}</span>
                     </div>
-                    <span className="tnum text-right text-base font-extrabold text-navy">{fmt(r.value)}</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
@@ -335,6 +341,7 @@ export default function Leaderboards() {
     </div>
   );
 }
+
 function formatPowerLastName(fullName: string): string {
   const trimmed = fullName.trim();
   if (trimmed === "Niall Sheils Donegan") return "Sheils Donegan";
@@ -343,6 +350,7 @@ function formatPowerLastName(fullName: string): string {
 }
 
 function PowerRankingsView() {
+  const me = useDevicePlayer();
   const { rounds } = usePowerRounds();
   const [tournamentsOnly, setTournamentsOnly] = useState(false);
 
@@ -398,52 +406,61 @@ function PowerRankingsView() {
           <span className="text-right">Rating</span>
           <span className="text-right">Prev</span>
         </div>
-        {rankings.map((row) => (
-          <div
-            key={row.player}
-            className={cn(
-              "grid grid-cols-[40px_minmax(0,1fr)_64px_64px] items-center border-b px-3 py-3 last:border-b-0",
-              row.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
-            )}
-          >
-            <span
+        {rankings.map((row) => {
+          const isMe = !!me && row.player.trim().toLowerCase() === me.name.trim().toLowerCase();
+          return (
+            <div
+              key={row.player}
               className={cn(
-                "tnum flex size-7 items-center justify-center rounded-full text-xs font-extrabold",
-                row.rank === 1 ? "bg-carolina text-white" : row.rank <= 3 ? "bg-navy text-white" : "bg-ice-2 text-navy",
+                "grid grid-cols-[40px_minmax(0,1fr)_64px_64px] items-center border-b px-3 py-3 last:border-b-0",
+                isMe
+                  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/40"
+                  : row.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
               )}
             >
-              {row.rank}
-            </span>
-            <div className="flex min-w-0 items-center gap-1.5 pr-1">
-              <span className="truncate text-sm font-bold text-navy">{formatPowerLastName(row.player)}</span>
-              {row.rankChange > 0 && (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
-                  <ArrowUp className="size-3" />
-                  {row.rankChange}
-                </span>
-              )}
-              {row.rankChange < 0 && (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-700">
-                  <ArrowDown className="size-3" />
-                  {Math.abs(row.rankChange)}
-                </span>
-              )}
-              {row.rankChange === 0 && row.prevRank !== null && (
-                <span className="inline-flex shrink-0 items-center text-slate-400">
-                  <Minus className="size-3" />
-                </span>
-              )}
+              <span
+                className={cn(
+                  "tnum flex size-7 items-center justify-center rounded-full text-xs font-extrabold",
+                  row.rank === 1 ? "bg-carolina text-white" : row.rank <= 3 || isMe ? "bg-navy text-white" : "bg-ice-2 text-navy",
+                )}
+              >
+                {row.rank}
+              </span>
+              <div className="flex min-w-0 items-center gap-1.5 pr-1">
+                <span className="truncate text-sm font-bold text-navy">{formatPowerLastName(row.player)}</span>
+                {isMe && (
+                  <span className="shrink-0 rounded-full bg-carolina px-2 py-0.5 text-[10px] font-black text-white uppercase">
+                    You
+                  </span>
+                )}
+                {row.rankChange > 0 && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                    <ArrowUp className="size-3" />
+                    {row.rankChange}
+                  </span>
+                )}
+                {row.rankChange < 0 && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-700">
+                    <ArrowDown className="size-3" />
+                    {Math.abs(row.rankChange)}
+                  </span>
+                )}
+                {row.rankChange === 0 && row.prevRank !== null && (
+                  <span className="inline-flex shrink-0 items-center text-slate-400">
+                    <Minus className="size-3" />
+                  </span>
+                )}
+              </div>
+
+              <span className="tnum text-right text-base font-extrabold text-navy">{row.rating.toFixed(2)}</span>
+
+              <span className="tnum text-right text-sm font-semibold text-slate-ink">
+                {row.prevRating !== null ? row.prevRating.toFixed(2) : "—"}
+              </span>
             </div>
-
-            <span className="tnum text-right text-base font-extrabold text-navy">{row.rating.toFixed(2)}</span>
-
-            <span className="tnum text-right text-sm font-semibold text-slate-ink">
-              {row.prevRating !== null ? row.prevRating.toFixed(2) : "—"}
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
-
       {players.length >= 2 && h2h && (
         <div className="space-y-4 rounded-2xl border bg-white p-4" data-testid="power-h2h-card">
           <div className="flex items-center gap-2">
@@ -546,6 +563,7 @@ function PowerRankingsView() {
   );
 }
 function QualifyingView() {
+  const me = useDevicePlayer();
   const { qualifying, isLoading } = useQualifyingState();
   const standings = computeQualifyingStandings(qualifying.rounds);
 
@@ -575,6 +593,10 @@ function QualifyingView() {
         <div className="overflow-hidden rounded-2xl border bg-white" data-testid="qualifying-table">
           {standings.map((row) => {
             const lastName = formatQualifyingLastName(row.player);
+            const isMe =
+              !!me &&
+              (row.player.trim().toLowerCase() === me.name.trim().toLowerCase() ||
+                lastName.toLowerCase() === formatQualifyingLastName(me.name).toLowerCase());
             const scoreDisplay =
               row.roundScores.length > 1
                 ? `${row.roundScores.join("-")}: ${row.total}`
@@ -585,7 +607,9 @@ function QualifyingView() {
                 key={row.player}
                 className={cn(
                   "flex items-center justify-between gap-3 border-b px-4 py-3.5 last:border-b-0",
-                  row.rank <= 5 && "border-l-4 border-l-carolina bg-[#EBF4FA]/40",
+                  isMe
+                    ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/40"
+                    : row.rank <= 5 && "border-l-4 border-l-carolina bg-[#EBF4FA]/40",
                 )}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -594,7 +618,7 @@ function QualifyingView() {
                       "tnum flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
                       row.rank === 1
                         ? "bg-carolina text-white"
-                        : row.rank <= 5
+                        : row.rank <= 5 || isMe
                         ? "bg-navy text-white"
                         : "bg-ice-2 text-navy",
                     )}
@@ -605,6 +629,12 @@ function QualifyingView() {
                   <span className="truncate text-sm font-extrabold text-navy sm:text-base">
                     {lastName}
                   </span>
+
+                  {isMe && (
+                    <span className="shrink-0 rounded-full bg-carolina px-2 py-0.5 text-[10px] font-black text-white uppercase">
+                      You
+                    </span>
+                  )}
 
                   {row.rankChange > 0 && (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
