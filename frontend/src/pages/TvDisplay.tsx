@@ -226,7 +226,25 @@ export default function TvDisplay() {
     });
   }, [badgesQuery.data?.crowns, playersQuery.data]);
 
-  const throneWatch = useMemo(() => {
+    const throneWatch = useMemo(() => {
+    const players = playersQuery.data ?? [];
+    const formatThroneName = (raw: string) => {
+      const clean = raw.trim();
+      const lower = clean.toLowerCase();
+      const matched = players.find(
+        (p) =>
+          p.name.toLowerCase() === lower ||
+          p.name.toLowerCase().endsWith(` ${lower}`) ||
+          formatQualifyingLastName(p.name).toLowerCase() === lower,
+      );
+      const fullName = matched ? matched.name : clean;
+      const parts = fullName.split(/\s+/);
+      if (parts.length >= 2) {
+        return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+      }
+      return shortName(fullName);
+    };
+
     const list: { crown: string; leader: string; challenger: string; gap: string }[] = [];
 
     if (seasonRows.length >= 2) {
@@ -235,8 +253,8 @@ export default function TvDisplay() {
       const diff = Math.max(0, first.value - second.value);
       list.push({
         crown: "Program #1",
-        leader: shortName(first.name),
-        challenger: shortName(second.name),
+        leader: formatThroneName(first.name),
+        challenger: formatThroneName(second.name),
         gap: diff === 0 ? "Tied on pts" : `${diff} pt${diff === 1 ? "" : "s"} behind`,
       });
     }
@@ -248,33 +266,33 @@ export default function TvDisplay() {
       const diff = Math.max(0, first.wins - second.wins);
       list.push({
         crown: "21 Champion",
-        leader: shortName(first.name),
-        challenger: shortName(second.name),
+        leader: formatThroneName(first.name),
+        challenger: formatThroneName(second.name),
         gap: diff === 0 ? "Tied on wins" : `${diff} W behind`,
       });
     } else if (h2hRows.length === 1) {
       list.push({
         crown: "21 Champion",
-        leader: shortName(h2hRows[0].name),
+        leader: formatThroneName(h2hRows[0].name),
         challenger: "Open #2",
         gap: `${h2hRows[0].wins} W to beat`,
       });
     }
 
-       if (powerRows.length >= 2) {
+    if (powerRows.length >= 2) {
       const first = powerRows[0];
       const second = powerRows[1];
       const diff = Math.abs(second.rating - first.rating);
       list.push({
         crown: "Power #1",
-        leader: formatQualifyingLastName(first.player),
-        challenger: formatQualifyingLastName(second.player),
+        leader: formatThroneName(first.player),
+        challenger: formatThroneName(second.player),
         gap: diff < 0.005 ? "Tied" : `${diff.toFixed(2)} behind`,
       });
     }
 
     return list.slice(0, 3);
-  }, [seasonRows, h2hQuery.data, h2hQuery.isError, powerRows]);
+  }, [playersQuery.data, seasonRows, h2hQuery.data, h2hQuery.isError, powerRows]);
 
   const recentDethrones = useMemo(() => {
     const out: { id: string; text: string; ago: string }[] = [];
