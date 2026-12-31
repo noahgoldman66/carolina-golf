@@ -136,8 +136,10 @@ export default function Leaderboards() {
                 key={m.id}
                 type="button"
                 data-testid={`lb-mode-${m.id}`}
-                onClick={(e) => {
+                                onClick={(e) => {
                   setMode(m.id);
+                  if (m.id === "drill") setSeason("all");
+                  else if (m.id === "season") setSeason("current");
                   e.currentTarget.scrollIntoView({
                     behavior: "smooth",
                     inline: "center",
