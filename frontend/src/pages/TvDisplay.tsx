@@ -261,15 +261,15 @@ export default function TvDisplay() {
       });
     }
 
-    if (powerRows.length >= 2) {
+       if (powerRows.length >= 2) {
       const first = powerRows[0];
       const second = powerRows[1];
-      const diff = Math.max(0, first.rating - second.rating);
+      const diff = Math.abs(second.rating - first.rating);
       list.push({
         crown: "Power #1",
         leader: formatQualifyingLastName(first.player),
         challenger: formatQualifyingLastName(second.player),
-        gap: `${diff.toFixed(2)} behind`,
+        gap: diff < 0.005 ? "Tied" : `${diff.toFixed(2)} behind`,
       });
     }
 
