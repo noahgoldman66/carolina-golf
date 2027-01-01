@@ -41,26 +41,63 @@ export default function Coach() {
         <Button
           variant="outline"
           data-testid="coach-lock-button"
-          className="h-11 rounded-xl bg-white font-bold text-navy"
+          className="h-11 rounded-xl bg-white font-bold text-navy dark:border-[#2B5282] dark:bg-[#13294B] dark:text-[#F4F7FA]"
           onClick={() => { setCoachPin(null); setPin(""); }}
         >
           <LogOut className="size-4" /> Lock
         </Button>
       </PageHeading>
       <Tabs defaultValue="drills">
-        <TabsList className="mb-4 grid h-12 w-full grid-cols-5 bg-ice-2">
-          <TabsTrigger value="drills" data-testid="coach-tab-drills" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Drills</TabsTrigger>
-          <TabsTrigger value="roster" data-testid="coach-tab-roster" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Roster</TabsTrigger>
-          <TabsTrigger value="plans" data-testid="coach-tab-plans" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Plans</TabsTrigger>
-          <TabsTrigger value="pulse" data-testid="coach-tab-pulse" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">Pulse</TabsTrigger>
-          <TabsTrigger value="export" data-testid="coach-tab-export" className="h-10 font-bold data-[selected]:bg-carolina data-[selected]:text-white">More</TabsTrigger>
+        <TabsList className="mb-4 grid h-auto w-full grid-cols-5 items-center gap-1 rounded-xl bg-ice-2 p-1">
+          <TabsTrigger
+            value="drills"
+            data-testid="coach-tab-drills"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+          >
+            Drills
+          </TabsTrigger>
+          <TabsTrigger
+            value="roster"
+            data-testid="coach-tab-roster"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+          >
+            Roster
+          </TabsTrigger>
+          <TabsTrigger
+            value="plans"
+            data-testid="coach-tab-plans"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+          >
+            Plans
+          </TabsTrigger>
+          <TabsTrigger
+            value="pulse"
+            data-testid="coach-tab-pulse"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+          >
+            Pulse
+          </TabsTrigger>
+          <TabsTrigger
+            value="export"
+            data-testid="coach-tab-export"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+          >
+            More
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="drills"><DrillAdmin pin={pin} /></TabsContent>
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-        <TabsContent value="export" className="space-y-4"><ToughBoardAdminSync pin={pin} season="2026-27" />
-<QualifyingAdmin pin={pin} /><PowerRankingsAdmin pin={pin} /><SeasonsPanel pin={pin} /><ExportPanel pin={pin} /><ScoreHistoryPanel pin={pin} /><CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} /></TabsContent>
+        <TabsContent value="export" className="space-y-4">
+          <ToughBoardAdminSync pin={pin} season="2026-27" />
+          <QualifyingAdmin pin={pin} />
+          <PowerRankingsAdmin pin={pin} />
+          <SeasonsPanel pin={pin} />
+          <ExportPanel pin={pin} />
+          <ScoreHistoryPanel pin={pin} />
+          <CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} />
+        </TabsContent>
       </Tabs>
     </div>
   );
@@ -94,7 +131,6 @@ function CoachLock({ onUnlock }: { onUnlock: (p: string) => void }) {
     </div>
   );
 }
-
 // ---------------- Drills ----------------
 const emptyDrill: DrillBase = {
   name: "", category: "Putting", scoring_type: "numeric", direction: "higher", goal_type: "value", benchmark: 0,
@@ -149,14 +185,14 @@ function DrillForm({ initial, onSave, saving, submitLabel }: {
         <div className="space-y-1.5">
           <Label className="font-bold text-navy">Category</Label>
           <Select value={f.category} onValueChange={(v: string) => set("category", v as Category)}>
-            <SelectTrigger data-testid="drill-category-select" className="h-12 w-full bg-white"><SelectValue>{(v) => String(v)}</SelectValue></SelectTrigger>
+            <SelectTrigger data-testid="drill-category-select" className="h-12 w-full bg-white dark:border-[#2B5282] dark:bg-[#0E213D]"><SelectValue>{(v) => String(v)}</SelectValue></SelectTrigger>
             <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
           <Label className="font-bold text-navy">Scoring Type</Label>
           <Select value={f.scoring_type} onValueChange={(v: string) => set("scoring_type", v as ScoringType)}>
-            <SelectTrigger data-testid="drill-type-select" className="h-12 w-full bg-white"><SelectValue>{(v) => SCORING_TYPES[v as ScoringType]}</SelectValue></SelectTrigger>
+            <SelectTrigger data-testid="drill-type-select" className="h-12 w-full bg-white dark:border-[#2B5282] dark:bg-[#0E213D]"><SelectValue>{(v) => SCORING_TYPES[v as ScoringType]}</SelectValue></SelectTrigger>
             <SelectContent>{(Object.keys(SCORING_TYPES) as ScoringType[]).map((t) => <SelectItem key={t} value={t}>{SCORING_TYPES[t]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
@@ -166,8 +202,17 @@ function DrillForm({ initial, onSave, saving, submitLabel }: {
           <Label className="font-bold text-navy">Scoring Direction</Label>
           <div className="grid grid-cols-2 gap-2">
             {(["lower", "higher"] as Direction[]).map((d) => (
-              <button key={d} type="button" data-testid={`drill-direction-${d}`} onClick={() => set("direction", d)}
-                className={`h-12 rounded-xl border-2 text-sm font-extrabold transition-colors duration-150 ${f.direction === d ? "border-carolina bg-carolina text-white" : "border-hair bg-white text-navy"}`}>
+              <button
+                key={d}
+                type="button"
+                data-testid={`drill-direction-${d}`}
+                onClick={() => set("direction", d)}
+                className={`h-12 rounded-xl border-2 text-sm font-extrabold transition-colors duration-150 ${
+                  f.direction === d
+                    ? "border-carolina bg-carolina text-white"
+                    : "border-hair bg-white text-navy dark:border-[#2B5282] dark:bg-[#0E213D]"
+                }`}
+              >
                 {d === "lower" ? "↓ Lower is Better" : "↑ Higher is Better"}
               </button>
             ))}
@@ -178,7 +223,7 @@ function DrillForm({ initial, onSave, saving, submitLabel }: {
         <div className="space-y-1.5">
           <Label className="font-bold text-navy">Goal Type</Label>
           <Select value={goal} onValueChange={(v: string) => set("goal_type", v as GoalType)} disabled={passFail}>
-            <SelectTrigger data-testid="drill-goal-type-select" className="h-12 w-full bg-white"><SelectValue>{(v) => GOAL_TYPES[v as GoalType]}</SelectValue></SelectTrigger>
+            <SelectTrigger data-testid="drill-goal-type-select" className="h-12 w-full bg-white dark:border-[#2B5282] dark:bg-[#0E213D]"><SelectValue>{(v) => GOAL_TYPES[v as GoalType]}</SelectValue></SelectTrigger>
             <SelectContent>
               <SelectItem value="value">{GOAL_TYPES.value}</SelectItem>
               <SelectItem value="pb">{GOAL_TYPES.pb}</SelectItem>
@@ -204,8 +249,16 @@ function DrillForm({ initial, onSave, saving, submitLabel }: {
         </div>
         <div className="space-y-1.5">
           <Label className="font-bold text-navy">Decimals</Label>
-          <button type="button" data-testid="drill-decimal-toggle" onClick={() => set("decimal", !f.decimal)}
-            className={`h-12 w-full rounded-xl border-2 text-sm font-bold ${f.decimal ? "border-carolina bg-carolina text-white" : "border-hair bg-white text-navy"}`}>
+          <button
+            type="button"
+            data-testid="drill-decimal-toggle"
+            onClick={() => set("decimal", !f.decimal)}
+            className={`h-12 w-full rounded-xl border-2 text-sm font-bold ${
+              f.decimal
+                ? "border-carolina bg-carolina text-white"
+                : "border-hair bg-white text-navy dark:border-[#2B5282] dark:bg-[#0E213D]"
+            }`}
+          >
             {f.decimal ? "On" : "Off"}
           </button>
         </div>
