@@ -190,6 +190,7 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
         makePct: 0,
         totalSG: 0,
         sgPerPutt: 0,
+        expSgPerRound: 0,
         avgLeave: 0,
         topReadErrors: [] as { label: string; count: number; pct: number }[],
         topExecErrors: [] as { label: string; count: number; pct: number }[],
@@ -232,12 +233,19 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
         pct: Math.round((count / missedLogs.length) * 100),
       }));
 
+    const sgPerPutt = totalSG / total;
+    const estPuttsPerRound =
+      sgPerPutt < 0
+        ? Math.min(35, 29 - sgPerPutt * 20)
+        : Math.max(26, 29 - sgPerPutt * 12);
+
     return {
       total,
       missCount: missedLogs.length,
       makePct: Math.round((madeCount / total) * 100),
       totalSG: Number(totalSG.toFixed(2)),
-      sgPerPutt: Number((totalSG / total).toFixed(3)),
+      sgPerPutt: Number(sgPerPutt.toFixed(3)),
+      expSgPerRound: Number((sgPerPutt * estPuttsPerRound).toFixed(2)),
       avgLeave: Number(avgLeave.toFixed(1)),
       topReadErrors,
       topExecErrors,
@@ -378,11 +386,12 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
             </select>
           </div>
         </div>
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           <div className="rounded-lg bg-slate-800/80 p-3 border border-slate-700/70">
-            <div className="text-[11px] text-slate-400">Total SG</div>
-            <div className={`text-lg font-bold ${stats.totalSG >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-              {stats.totalSG >= 0 ? `+${stats.totalSG}` : stats.totalSG}
+            <div className="text-[11px] text-slate-400">Exp SG/Rd</div>
+            <div className={`text-lg font-bold ${stats.expSgPerRound >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {stats.expSgPerRound >= 0 ? `+${stats.expSgPerRound.toFixed(2)}` : stats.expSgPerRound.toFixed(2)}
             </div>
           </div>
 
@@ -403,7 +412,6 @@ export const PuttingStatsTendencies: React.FC<PuttingStatsTendenciesProps> = ({
             <div className="text-lg font-bold text-sky-400">{stats.avgLeave} ft</div>
           </div>
         </div>
-
         {/* Side-by-Side Break Direction Comparison */}
         <div className="border-t border-slate-800 pt-3 space-y-2">
           <div className="flex items-center justify-between">
@@ -653,7 +661,11 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
       if (log.made) existing.madePutts += 1;
       existing.totalSG += log.strokesGained;
       existing.sgPerPutt = existing.totalSG / existing.totalPutts;
-      existing.expSgPerRound = existing.sgPerPutt * 18;
+      const estPuttsPerRound =
+        existing.sgPerPutt < 0
+          ? Math.min(35, 29 - existing.sgPerPutt * 20)
+          : Math.max(26, 29 - existing.sgPerPutt * 12);
+      existing.expSgPerRound = existing.sgPerPutt * estPuttsPerRound;
       byPlayer.set(key, existing);
     }
 
