@@ -45,7 +45,10 @@ function formatRecordHolderName(fullName: string): string {
   return `${firstInitial}. ${lastName}`;
 }
 
-export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '2026-27' }) => {
+export const TarHeelToughBoard: React.FC<{
+  season?: string;
+  slackerNames?: Set<string>;
+}> = ({ season = '2026-27', slackerNames }) => {
   const { rounds: powerRounds } = usePowerRounds();
   const [statsRows, setStatsRows] = useState<any[]>([]);
   const [scorecardsRows, setScorecardsRows] = useState<any[]>([]);
@@ -267,11 +270,16 @@ export const TarHeelToughBoard: React.FC<{ season?: string }> = ({ season = '202
             ) : (
               rankedPlayers.map((player, idx) => (
                 <tr key={player.playerId} className="hover:bg-slate-50">
-                  <td className="py-2 px-3 font-semibold text-[#13294B] sticky left-0 bg-white z-10 border-r border-slate-200 whitespace-nowrap">
+                                   <td className="py-2 px-3 font-semibold text-[#13294B] sticky left-0 bg-white z-10 border-r border-slate-200 whitespace-nowrap">
                     <span className="inline-block w-5 text-slate-400 tnum font-bold">
                       {idx + 1}.
                     </span>
                     {formatToughLastName(player.playerName)}
+                    {slackerNames?.has(player.playerName.trim().toLowerCase()) && (
+                      <span className="ml-1.5" title="Slacker (10+ days without logging a drill)">
+                        🐌
+                      </span>
+                    )}
                   </td>
 
                   {COLUMNS.map((col) => (
