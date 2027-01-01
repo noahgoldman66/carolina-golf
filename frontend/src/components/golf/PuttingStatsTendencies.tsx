@@ -658,7 +658,7 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
       if (log.made) existing.madePutts += 1;
       existing.totalSG += log.strokesGained;
       existing.sgPerPutt = existing.totalSG / existing.totalPutts;
-    const estPuttsPerRound = Math.min(35, Math.max(26, 29 - sgPerPutt * 12));
+    const estPuttsPerRound = Math.min(35, Math.max(26, 29 - existing.sgPerPutt * 12));
       existing.expSgPerRound = existing.sgPerPutt * estPuttsPerRound;
       byPlayer.set(key, existing);
     }
