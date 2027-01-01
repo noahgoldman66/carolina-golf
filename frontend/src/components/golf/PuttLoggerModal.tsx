@@ -32,7 +32,7 @@ const READ_ERRORS: { id: ReadError; label: string }[] = [
 
 const EXECUTION_ERRORS: ExecutionError[] = ['Aim', 'Stroke', 'Speed'];
 const BREAK_AMOUNTS: BreakAmount[] = ['Straight', '1%', '2%', '3%'];
-const QUICK_LEAVE_DISTANCES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5];
+const QUICK_LEAVE_DISTANCES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
 export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   isOpen,
@@ -282,13 +282,13 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                 </div>
               </div>
 
-              {/* Leave Distance: Quick Tap Buttons + Large Touch Slider */}
-              <div className="rounded-xl bg-slate-800/60 border border-slate-700/80 px-2.5 py-2 space-y-1.5">
+                           {/* Leave Distance: 5x2 Quick Tap Buttons + High-Contrast Touch Slider */}
+              <div className="rounded-xl bg-slate-950/70 border border-slate-700 px-2.5 py-2 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-300">
+                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-200">
                     Leave Distance
                   </label>
-                  <span className="rounded bg-sky-500/20 border border-sky-400/40 px-1.5 py-0.5 text-xs font-extrabold text-sky-300 tabular-nums">
+                  <span className="rounded-md bg-sky-400 px-2 py-0.5 text-xs font-black text-slate-950 shadow-xs tabular-nums">
                     {leaveDistanceFt.toFixed(1)} ft
                   </span>
                 </div>
@@ -303,8 +303,8 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                         onClick={() => setLeaveDistanceFt(dist)}
                         className={`h-7 rounded-md text-[11px] font-extrabold tabular-nums border transition active:scale-95 ${
                           active
-                            ? 'bg-sky-500 border-sky-300 text-slate-950 shadow-xs'
-                            : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                            ? 'bg-sky-400 border-white text-slate-950 shadow-xs'
+                            : 'bg-slate-800 border-slate-600 text-white hover:bg-slate-700'
                         }`}
                       >
                         {dist}ft
@@ -321,11 +321,11 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                     step={0.5}
                     value={leaveDistanceFt}
                     onChange={(e) => setLeaveDistanceFt(Number(e.target.value))}
-                    className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-slate-700 accent-sky-400 [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-sky-400 [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-sky-400"
+                    className="h-3 w-full cursor-pointer appearance-none rounded-full border border-slate-500 bg-slate-800 accent-sky-400 [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-slate-950 [&::-webkit-slider-thumb]:bg-sky-400 [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-slate-950 [&::-moz-range-thumb]:bg-sky-400"
                   />
-                  <div className="flex justify-between text-[9px] font-semibold text-slate-400 mt-0.5">
+                  <div className="flex justify-between text-[9px] font-semibold text-slate-300 mt-0.5">
                     <span>0.5 ft</span>
-                    <span>Slide for 5–15 ft</span>
+                    <span>Slide for 5.5–15 ft</span>
                     <span>15 ft</span>
                   </div>
                 </div>
