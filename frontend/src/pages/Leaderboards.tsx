@@ -35,9 +35,6 @@ export default function Leaderboards() {
   const me = useDevicePlayer();
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
   const [mode, setMode] = useState<Mode>("season");
-  const pillBarRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
 
    const pillBarRef = useRef<HTMLDivElement>(null);
   const [showStartupLeftHint, setShowStartupLeftHint] = useState(false);
