@@ -683,7 +683,229 @@ export default function TvDisplay() {
             </div>
           </div>
         )}
+        <header
+          className={cn(
+            "relative z-10 flex shrink-0 items-center justify-between border-b-2 px-6 py-3 transition-colors duration-700",
+            !isSpecialTheme && "argyle-bg border-carolina",
+          )}
+          style={
+            isSpecialTheme
+              ? {
+                  backgroundColor: theme.primaryColor,
+                  borderColor: theme.secondaryColor,
+                }
+              : undefined
+          }
+        >
+          <div className="flex items-center gap-3.5">
+            <div
+              className={cn(
+                "flex size-10 rotate-45 items-center justify-center rounded-xl shadow-md",
+                !isSpecialTheme && "bg-carolina",
+              )}
+              style={
+                isSpecialTheme
+                  ? { backgroundColor: theme.secondaryColor }
+                  : undefined
+              }
+            >
+              <Trophy className="size-5 -rotate-45 text-navy" strokeWidth={2.5} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-black tracking-tight uppercase">
+                  Carolina Golf
+                </h1>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
+                  <Radio className="size-3 animate-pulse" /> LIVE
+                </span>
+                {isSpecialTheme && (
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider"
+                    style={{
+                      backgroundColor: theme.secondaryColor,
+                      color:
+                        theme.secondaryColor === "#FFFFFF" ||
+                        theme.secondaryColor === "#FCE300"
+                          ? "#13294B"
+                          : "#FFFFFF",
+                    }}
+                  >
+                    {celebration.activeMajor
+                      ? `${celebration.activeMajor.name} Week`
+                      : celebration.activeCalendarEvent
+                      ? celebration.activeCalendarEvent.title
+                      : "Birthday Celebration"}
+                  </span>
+                )}
+              </div>
+              <p
+                className={cn(
+                  "text-[11px] font-semibold tracking-wider uppercase",
+                  !isSpecialTheme && "text-carolina",
+                )}
+                style={
+                  isSpecialTheme ? { color: theme.secondaryColor } : undefined
+                }
+              >
+                {celebration.activeMajor
+                  ? `${celebration.activeMajor.venue} · Too Tough For Them, Just Right For Us`
+                  : "Too Tough For Them, Just Right For Us"}
+              </p>
+            </div>
+          </div>
 
+          <div className="flex items-center gap-1.5 rounded-xl bg-white/10 p-1">
+            {(
+              [
+                ["qualifying-power", "Qualifying & Power"],
+                ["tough-crowns", "Tough Board & Crowns"],
+                ["season-activity", "Season & Feed"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => jumpToGolfSlide(id)}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-extrabold uppercase transition-colors",
+                  activeSlide === id
+                    ? !isSpecialTheme
+                      ? "bg-carolina text-navy"
+                      : ""
+                    : "text-white/75 hover:text-white",
+                )}
+                style={
+                  activeSlide === id && isSpecialTheme
+                    ? {
+                        backgroundColor: theme.secondaryColor,
+                        color:
+                          theme.secondaryColor === "#FFFFFF" ||
+                          theme.secondaryColor === "#FCE300"
+                            ? "#13294B"
+                            : "#FFFFFF",
+                      }
+                    : undefined
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="text-right">
+            <p className="tnum text-xl font-black tracking-tight">
+              {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            </p>
+            <p className="text-[11px] font-semibold text-white/70">
+              {now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+            </p>
+          </div>
+        </header>
+
+        <main className="relative z-10 min-h-0 flex-1 overflow-hidden p-4">
+          {activeSlide === "qualifying-power" ? (
+            <div className="grid h-full grid-cols-2 gap-4">
+              <section
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
+                style={
+                  isSpecialTheme
+                    ? { borderColor: `${theme.secondaryColor}55` }
+                    : undefined
+                }
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-3">
+                  <div>
+                    <p
+                      className={cn(
+                        "text-[11px] font-extrabold tracking-wider uppercase",
+                        !isSpecialTheme && "text-carolina",
+                      )}
+                      style={
+                        isSpecialTheme
+                          ? {
+                              color:
+                                theme.secondaryColor === "#13294B"
+                                  ? theme.accentColor
+                                  : theme.secondaryColor,
+                            }
+                          : undefined
+                      }
+                    >
+                      Active Qualifier
+                    </p>
+                    <h2 className="text-lg font-black text-white">{qualifying.title}</h2>
+                  </div>
+                  <span className="rounded-full bg-carolina/20 px-3 py-1 text-xs font-extrabold text-carolina">
+                    {qualifying.rounds.length} Round{qualifying.rounds.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+
+                <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
+                  {qualifyingRows.length === 0 ? (
+                    <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">
+                      No rounds entered yet for {qualifying.title}.
+                    </div>
+                  ) : (
+                    qualifyingRows.slice(0, 10).map((row) => {
+                      const scoreDisplay =
+                        row.roundScores.length > 1
+                          ? `${row.roundScores.join("-")}: ${row.total}`
+                          : `${row.total}`;
+                      return (
+                        <div
+                          key={row.player}
+                          className={cn(
+                            "flex items-center justify-between px-5 py-2",
+                            row.rank <= 5 && "border-l-4 border-l-carolina bg-carolina/10",
+                          )}
+                          style={
+                            row.rank <= 5 && isSpecialTheme
+                              ? { borderLeftColor: theme.secondaryColor }
+                              : undefined
+                          }
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={cn(
+                                "tnum flex size-7 items-center justify-center rounded-full text-xs font-black",
+                                row.rank === 1
+                                  ? "bg-carolina text-navy"
+                                  : row.rank <= 5
+                                  ? "bg-white text-navy"
+                                  : "bg-white/15 text-white",
+                              )}
+                            >
+                              {row.rank}
+                            </span>
+                            <span className="text-base font-extrabold text-white">
+                              {formatQualifyingLastName(row.player)}
+                            </span>
+                            {row.rankChange > 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-extrabold text-emerald-300">
+                                <ArrowUp className="size-3" />
+                                {row.rankChange}
+                              </span>
+                            )}
+                            {row.rankChange < 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-extrabold text-rose-300">
+                                <ArrowDown className="size-3" />
+                                {Math.abs(row.rankChange)}
+                              </span>
+                            )}
+                            {row.rankChange === 0 && row.prevRank !== null && (
+                              <Minus className="size-3 text-white/40" />
+                            )}
+                          </div>
+                          <span className="tnum text-base font-black text-carolina">
+                            {scoreDisplay}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
 
               <section
                 className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#13294B]/75 backdrop-blur-xs shadow-xl"
