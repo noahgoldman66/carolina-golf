@@ -184,7 +184,7 @@ export function recordLocalH2HForBadges(winners: string[], losers: string[], now
 }
 
 function useBallDontLieHolders(): Set<string> {
-  const feedQ = useQuery({ queryKey: ["feed"], queryFn: () => apiGet<any[]>("/feed"), staleTime: 30_000 });
+  const feedQ = useQuery({ queryKey: ["feed-bdl"], queryFn: () => apiGet<any>("/feed"), staleTime: 30_000 });
   const playersQ = useQuery({ queryKey: ["players"], queryFn: () => apiGet<Player[]>("/players"), staleTime: 60_000 });
 
   return useMemo(() => {
@@ -201,7 +201,8 @@ function useBallDontLieHolders(): Set<string> {
     }
 
     // Also scan chronological 21 matches in the global feed so all players see the badge
-    const items = Array.isArray(feedQ.data) ? [...feedQ.data] : [];
+    const rawFeed = Array.isArray(feedQ.data) ? feedQ.data : Array.isArray(feedQ.data?.items) ? feedQ.data.items : [];
+    const items = [...rawFeed];
     const h2hEvents: LocalH2HMatch[] = [];
     for (const item of items) {
       const dName = String(item.drill_name ?? item.drill?.name ?? item.title ?? "").toLowerCase();
