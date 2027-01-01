@@ -84,7 +84,6 @@ export default function Drills() {
   }, [rawDrills, customOrder]);
 
   const kings = useDrillKings(drills);
-  // Press-and-hold & grip-handle drag-and-drop state
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const holdTimerRef = useRef<number | null>(null);
@@ -129,7 +128,6 @@ export default function Drills() {
       return next;
     });
   };
-
   useEffect(() => {
     if (!draggingId) return;
 
@@ -210,7 +208,90 @@ export default function Drills() {
     );
   }, [drills, filter, favIds, q]);
 
-  const starred = useMemo(() => drills.filter((d) => favIds.has(d.id)), [drills, favIds]);
+  const starredOrderKey = `carolina-golf:starred-order:${me?.id ?? "guest"}`;
+  const [starredOrder, setStarredOrder] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(starredOrderKey);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(starredOrderKey);
+      setStarredOrder(saved ? (JSON.parse(saved) as string[]) : []);
+    } catch {
+      setStarredOrder([]);
+    }
+  }, [starredOrderKey]);
+
+  const starred = useMemo(() => {
+    const list = drills.filter((d) => favIds.has(d.id));
+    if (!starredOrder.length) return list;
+    const rank = new Map(starredOrder.map((id, idx) => [id, idx]));
+    return [...list].sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return 0;
+    });
+  }, [drills, favIds, starredOrder]);
+
+  const [draggingStarId, setDraggingStarId] = useState<string | null>(null);
+  const draggingStarRef = useRef<string | null>(null);
+  const didStarDragRef = useRef(false);
+
+  const reorderStarred = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    setStarredOrder((prev) => {
+      const currentIds = starred.map((d) => d.id);
+      const fromIdx = currentIds.indexOf(fromId);
+      const toIdx = currentIds.indexOf(toId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...currentIds];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      try {
+        localStorage.setItem(starredOrderKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+  useEffect(() => {
+    if (!draggingStarId) return;
+    const onMove = (e: PointerEvent) => {
+      e.preventDefault();
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const item = el?.closest("[data-starred-id]") as HTMLElement | null;
+      const targetId = item?.getAttribute("data-starred-id");
+      if (targetId && draggingStarRef.current && targetId !== draggingStarRef.current) {
+        reorderStarred(draggingStarRef.current, targetId);
+      }
+    };
+    const onTouch = (e: TouchEvent) => e.preventDefault();
+    const onUp = () => {
+      draggingStarRef.current = null;
+      setDraggingStarId(null);
+      window.setTimeout(() => {
+        didStarDragRef.current = false;
+      }, 80);
+    };
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("touchmove", onTouch, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [draggingStarId, starred]);
 
   const toggleSection = (cat: string) =>
     setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }));
@@ -265,7 +346,6 @@ export default function Drills() {
               : "border-slate-200/90 hover:border-carolina active:scale-[0.99]",
         )}
       >
-        {/* Row 1: Touch-Action Grip Handle + Drill Title + Inline Goal/Timer + Star */}
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <span
@@ -297,7 +377,6 @@ export default function Drills() {
           </div>
         </div>
 
-        {/* Row 2: King of the Hill Pill + Compact Log Button */}
         <div className="flex items-center justify-between gap-2 pl-5">
           <div className="min-w-0 flex-1">
             <DrillKingBadge drill={d} king={kings[d.id]} compact />
@@ -316,40 +395,61 @@ export default function Drills() {
         sub={me ? `Logging as ${me.name}` : "Tap a drill to log • Drag dots to reorder"}
       />
 
-            {starred.length > 0 && filter !== "favorites" && (
-        <section
-          className="mb-3 rounded-xl border border-[#F2B705]/40 bg-[#FFF8E1]/50 px-2.5 py-2"
-          data-testid="starred-strip"
-        >
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-navy uppercase">
-              <Star className="size-3 fill-[#F2B705] text-[#F2B705]" />
+      {starred.length > 0 && filter !== "favorites" && (
+        <section className="mb-3" data-testid="starred-strip">
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold tracking-wider text-navy uppercase">
+              <Star className="size-3.5 fill-[#F2B705] text-[#F2B705]" />
               Starred Queue ({starred.length})
             </span>
-            {starred.length >= 4 && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-ink">
-                Swipe for more <ChevronRight className="size-3 text-carolina" />
+            {starred.length > 1 && (
+              <span className="text-[10px] font-semibold text-slate-ink">
+                Drag ⋮⋮ to reorder
               </span>
             )}
           </div>
-          <div className="relative">
-            <div className="flex snap-x snap-mandatory items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {starred.map((d) => (
-                <button
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {starred.map((d) => {
+              const isDragging = draggingStarId === d.id;
+              return (
+                <div
                   key={d.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
+                  data-starred-id={d.id}
                   data-testid={`starred-drill-${d.id}`}
-                  onClick={() => setActive(d)}
-                  className="inline-flex h-8 shrink-0 snap-start items-center gap-1.5 rounded-lg border border-[#F2B705]/70 bg-white px-2.5 text-xs font-bold text-navy shadow-2xs transition-transform hover:border-carolina active:scale-95"
+                  onClick={() => {
+                    if (didStarDragRef.current) return;
+                    setActive(d);
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && setActive(d)}
+                  className={cn(
+                    "flex h-9 cursor-pointer items-center gap-1 rounded-xl border px-2 text-xs font-bold text-navy shadow-2xs select-none transition-all",
+                    isDragging
+                      ? "z-20 scale-[1.03] border-carolina bg-ice-2 ring-2 ring-carolina/40 touch-none"
+                      : "border-[#F2B705]/70 bg-white hover:border-carolina active:scale-[0.98]",
+                  )}
                 >
-                  <span className="max-w-36 truncate">{d.name}</span>
-                  <ChevronRight className="size-3 shrink-0 text-carolina" />
-                </button>
-              ))}
-            </div>
-            {starred.length >= 4 && (
-              <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#FFF8E1]/90 to-transparent dark:from-[#2A2416]/90" />
-            )}
+                  <span
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      didStarDragRef.current = true;
+                      draggingStarRef.current = d.id;
+                      setDraggingStarId(d.id);
+                      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+                        navigator.vibrate(25);
+                      }
+                    }}
+                    className="-ml-0.5 flex shrink-0 cursor-grab items-center justify-center p-0.5 text-slate-400 hover:text-carolina touch-none active:cursor-grabbing"
+                    aria-label={`Reorder ${d.name}`}
+                  >
+                    <GripVertical className="size-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                  <ChevronRight className="size-3.5 shrink-0 text-carolina" />
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
