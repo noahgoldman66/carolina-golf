@@ -80,7 +80,6 @@ export default function ScoreEntryDialog({ drill, onClose }: { drill: Drill | nu
     </Dialog>
   );
 }
-
 function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const me = useDevicePlayer();
   const qc = useQueryClient();
@@ -114,6 +113,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
     breakAmount: "Straight" | "1%" | "2%" | "3%";
     breakDirection: "Left-to-Right" | "Right-to-Left" | "Straight";
   } | null>(null);
+
   useEffect(() => {
     if (!pendingPutt) return;
     const modalEl = document.querySelector('[data-testid="score-entry-modal"]');
@@ -131,6 +131,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
   const playerId = usingSaved ? me.id : picked?.id ?? "";
   const playerName = usingSaved ? me.name : picked?.name ?? "Player";
   const effectivePin = usingSaved ? me.pin : pin;
+
   const persistPuttLog = async (log: DetailedPuttLog) => {
     const enrichedLog: DetailedPuttLog = {
       ...log,
@@ -221,6 +222,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       });
     }
   };
+
   const ctx = useQuery({
     queryKey: ["drill-context", drill.id, playerId],
     queryFn: () => apiGet<DrillContext>(`/drills/${drill.id}/context?player_id=${playerId}`),
@@ -251,7 +253,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       return shots;
     });
   }, []);
-
   const submit = useMutation({
     mutationFn: (body: AttemptCreate) => apiPost<AttemptView>("/attempts", body),
     onSuccess: (res) => {
@@ -390,49 +391,78 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       </div>
     );
   }
+  const hasInteractiveTracker = Boolean(
+    drill.tool || isSGCorridor || isRaceTo50 || isWedgeWindows || isScrambleSim || randomSgRange,
+  );
+
   return (
     <div className="min-w-0">
-      <div className="argyle-bg rounded-t-2xl px-5 pt-5 pb-4 text-white">
+      <div className="argyle-bg rounded-t-2xl px-4 pt-3.5 pb-3 text-white">
         <DialogHeader className="text-left">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold tracking-wider text-carolina uppercase">{drill.category}</p>
-              <DialogTitle data-testid="score-modal-drill-name" className="text-xl font-extrabold text-white">{drill.name}</DialogTitle>
+              <p className="text-[10px] font-semibold tracking-wider text-carolina uppercase">{drill.category}</p>
+              <DialogTitle data-testid="score-modal-drill-name" className="text-lg leading-tight font-extrabold text-white">{drill.name}</DialogTitle>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <StarButton drillId={drill.id} light />
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close drill"
                 data-testid="score-modal-close-btn"
-                className="flex h-10 items-center gap-1 rounded-xl bg-white/15 px-3 text-xs font-extrabold text-white transition-colors hover:bg-white/25 active:scale-95"
+                className="flex h-8 items-center gap-1 rounded-lg bg-white/15 px-2.5 text-xs font-extrabold text-white transition-colors hover:bg-white/25 active:scale-95"
               >
-                <X className="size-4" strokeWidth={2.5} />
+                <X className="size-3.5" strokeWidth={2.5} />
                 Close
               </button>
             </div>
           </div>
           <DialogDescription className="sr-only">Log a score for {drill.name}</DialogDescription>
         </DialogHeader>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <DirectionBadge direction={drill.direction} className="bg-white text-navy" />
-          <span data-testid="score-modal-benchmark" className="tnum inline-flex items-center gap-1 rounded-full bg-carolina px-2.5 py-1 text-xs font-bold">
-            <Target className="size-3.5" /> Goal: {goalText(drill)}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <DirectionBadge direction={drill.direction} className="bg-white py-0.5 text-[11px] text-navy" />
+          <span data-testid="score-modal-benchmark" className="tnum inline-flex items-center gap-1 rounded-full bg-carolina px-2 py-0.5 text-[11px] font-bold">
+            <Target className="size-3" /> Goal: {goalText(drill)}
           </span>
         </div>
       </div>
-      <div className="argyle-strip" />
+      <div className="argyle-strip !h-3.5" />
 
-      <div className="space-y-4 p-5">
+      <div className="space-y-2.5 p-3.5">
         {drill.timer_minutes ? (
           <CountdownTimer minutes={drill.timer_minutes} onRecordElapsed={drill.tool === "record_time" ? recordElapsed : undefined} />
         ) : null}
 
-        <p data-testid="score-modal-rules" className="rounded-xl border bg-ice p-3 text-sm leading-relaxed text-navy">{drill.instructions}</p>
+        <div className="flex items-center justify-between gap-2 rounded-xl border bg-ice px-3 py-2">
+          <p data-testid="score-modal-rules" className="min-w-0 flex-1 text-xs leading-snug text-navy">{drill.instructions}</p>
+          {drill.category === "Putting" && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={detailedLogging}
+              onClick={() => setDetailedLogging((prev) => !prev)}
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border-2 px-2 text-[11px] font-extrabold transition-all active:scale-95",
+                detailedLogging
+                  ? "border-carolina bg-carolina text-white shadow-2xs"
+                  : "border-slate-300 bg-slate-100 text-navy hover:border-carolina dark:border-[#3A689E] dark:bg-[#0E213D] dark:text-[#F4F7FA]",
+              )}
+              title="Toggle detailed putt popup"
+            >
+              <span
+                className={cn(
+                  "size-2 rounded-full",
+                  detailedLogging ? "bg-white" : "bg-slate-400 dark:bg-slate-500",
+                )}
+              />
+              <span>Detail: {detailedLogging ? "ON" : "OFF"}</span>
+            </button>
+          )}
+        </div>
 
-        {drill.category === "Putting" && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-2 shadow-2xs">
+        {drill.category === "Putting" && !hasInteractiveTracker && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-1.5 shadow-2xs">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -450,69 +480,44 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
               </button>
             </div>
 
-            <div className="flex items-center gap-2.5 text-xs">
-              {puttLogs.length > 0 && (
-                <span className="tnum font-bold text-navy">
-                  {madeCount}/{puttLogs.length} ·{" "}
-                  <span className={cn("font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
-                    {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)} SG
-                  </span>
+            {puttLogs.length > 0 && (
+              <span className="tnum text-xs font-bold text-navy">
+                {madeCount}/{puttLogs.length} ·{" "}
+                <span className={cn("font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
+                  {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)} SG
                 </span>
-              )}
-
-                            <button
-                type="button"
-                role="switch"
-                aria-checked={detailedLogging}
-                onClick={() => setDetailedLogging((prev) => !prev)}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-lg border-2 px-2.5 text-xs font-extrabold transition-all active:scale-95",
-                  detailedLogging
-                    ? "border-carolina bg-carolina text-white shadow-2xs"
-                    : "border-slate-300 bg-slate-100 text-navy hover:border-carolina dark:border-[#3A689E] dark:bg-[#0E213D] dark:text-[#F4F7FA]",
-                )}
-                title="Toggle detailed putt popup"
-              >
-                <span
-                  className={cn(
-                    "size-2 rounded-full",
-                    detailedLogging ? "bg-white" : "bg-slate-400 dark:bg-slate-500",
-                  )}
-                />
-                <span>Detail: {detailedLogging ? "ON" : "OFF"}</span>
-              </button>
-            </div>
+              </span>
+            )}
           </div>
         )}
 
-        <section className="space-y-2">
-          <Label className="text-sm font-bold text-navy">Player</Label>
+        <section className="space-y-1.5">
           {usingSaved ? (
-            <div className="flex items-center gap-3 rounded-xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="saved-player-card">
-              <Avatar name={me.name} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-navy">{me.name}</p>
+            <div className="flex items-center gap-2.5 rounded-xl border-2 border-carolina bg-[#EBF4FA] px-3 py-2" data-testid="saved-player-card">
+              <Avatar name={me.name} className="size-8 text-xs" />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <p className="truncate text-sm font-bold text-navy">{me.name}</p>
                 <TeamBadge team={me.team} />
               </div>
-              <button type="button" data-testid="score-modal-switch-player-link" onClick={() => setDevicePlayer(null)} className="text-sm font-semibold text-[#1e5f8e] underline underline-offset-2">
-                Switch Player
+              <button type="button" data-testid="score-modal-switch-player-link" onClick={() => setDevicePlayer(null)} className="shrink-0 text-xs font-semibold text-[#1e5f8e] underline underline-offset-2">
+                Switch
               </button>
             </div>
           ) : (
             <>
               {picked ? (
-                <div className="flex items-center gap-3 rounded-xl border-2 border-carolina bg-[#EBF4FA] p-3" data-testid="picked-player-card">
-                  <UserRound className="size-5 text-carolina" />
-                  <span className="flex-1 font-bold text-navy">{picked.name}</span>
-                  <button type="button" data-testid="change-picked-player-button" onClick={() => setPicked(null)} className="text-sm font-semibold text-[#1e5f8e] underline">
+                <div className="flex items-center gap-2.5 rounded-xl border-2 border-carolina bg-[#EBF4FA] px-3 py-2" data-testid="picked-player-card">
+                  <UserRound className="size-4 text-carolina" />
+                  <span className="flex-1 text-sm font-bold text-navy">{picked.name}</span>
+                  <button type="button" data-testid="change-picked-player-button" onClick={() => setPicked(null)} className="text-xs font-semibold text-[#1e5f8e] underline">
                     Change
                   </button>
                 </div>
               ) : (
                 <PlayerPicker value="" onChange={setPicked} />
               )}
-              <div className="space-y-1.5">
-                <Label className="text-sm font-bold text-navy">4-Digit Player PIN</Label>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-navy">4-Digit Player PIN</Label>
                 <PinInput value={pin} onChange={setPin} testId="score-modal-pin-input" />
               </div>
               <RememberToggle on={remember} onChange={setRemember} />
@@ -520,7 +525,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           )}
         </section>
 
-        <section className="space-y-3">
+        <section className="space-y-2.5">
           <GhostModeBar
             drill={drill}
             playerId={playerId}
@@ -587,10 +592,11 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
               }}
             />
           )}
-          {drill.scoring_type === "numeric" && (
+
+          {drill.scoring_type === "numeric" && !hasInteractiveTracker && (
             <>
               <Label className="text-sm font-bold text-navy">
-                {drill.tool ? "Total (auto-filled, or enter directly)" : `Score${drill.unit ? ` (${drill.unit})` : ""}`}
+                {`Score${drill.unit ? ` (${drill.unit})` : ""}`}
                 {drill.max_value ? ` — max ${drill.max_value}` : ""}
               </Label>
               <Stepper
@@ -619,10 +625,10 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
               <Label className="text-sm font-bold text-navy">Time to Achieve (MM:SS)</Label>
               <div className="flex items-center gap-2">
                 <Input data-testid="time-mm-input" inputMode="numeric" placeholder="MM" value={mm} maxLength={3}
-                  onChange={(e) => setMm(e.target.value.replace(/\D/g, ""))} className="tnum h-14 bg-white text-center text-2xl font-extrabold" />
+                  onChange={(e) => setMm(e.target.value.replace(/\D/g, ""))} className="tnum h-12 bg-white text-center text-2xl font-extrabold" />
                 <span className="text-3xl font-extrabold text-navy">:</span>
                 <Input data-testid="time-ss-input" inputMode="numeric" placeholder="SS" value={ss} maxLength={2}
-                  onChange={(e) => setSs(e.target.value.replace(/\D/g, ""))} className="tnum h-14 bg-white text-center text-2xl font-extrabold" />
+                  onChange={(e) => setSs(e.target.value.replace(/\D/g, ""))} className="tnum h-12 bg-white text-center text-2xl font-extrabold" />
               </div>
             </>
           )}
@@ -637,7 +643,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                     data-testid={`result-${p ? "pass" : "fail"}-button`}
                     onClick={() => setPassed(p)}
                     className={cn(
-                      "h-16 rounded-xl border-2 text-xl font-extrabold transition-colors duration-150",
+                      "h-14 rounded-xl border-2 text-xl font-extrabold transition-colors duration-150",
                       passed === p ? (p ? "border-win bg-win-bg text-win" : "border-lose bg-lose-bg text-lose") : "border-hair bg-white text-navy",
                     )}
                   >
@@ -647,15 +653,30 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
               </div>
             </>
           )}
-          <Textarea data-testid="score-notes-input" placeholder="Notes (optional) — conditions, focus…" value={notes}
-            onChange={(e) => setNotes(e.target.value)} className="min-h-16 bg-white" />
+          {hasInteractiveTracker ? (
+            <Input
+              data-testid="score-notes-input"
+              placeholder="Notes (optional) — conditions, focus…"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="h-9 bg-white text-xs"
+            />
+          ) : (
+            <Textarea
+              data-testid="score-notes-input"
+              placeholder="Notes (optional) — conditions, focus…"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="min-h-14 bg-white"
+            />
+          )}
         </section>
 
         <Button
           data-testid="submit-score-button"
           onClick={handleSubmit}
           disabled={submit.isPending}
-          className="h-14 w-full rounded-xl bg-carolina text-lg font-extrabold text-white transition-transform duration-100 hover:bg-[#3a8bc2] active:scale-95"
+          className="h-12 w-full rounded-xl bg-carolina text-base font-extrabold text-white transition-transform duration-100 hover:bg-[#3a8bc2] active:scale-95"
         >
           {submit.isPending ? "Saving…" : "Submit Score"}
         </Button>
@@ -677,11 +698,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                   made: log.made,
                   sg: log.strokesGained,
                   leaveFeet: log.leaveDistanceFt,
-                });              if (pendingPutt.onScrambleSave) {
-                pendingPutt.onScrambleSave({
-                  made: log.made,
-                  sg: log.strokesGained,
-                  leaveFeet: log.leaveDistanceFt,
                 });
                 requestAnimationFrame(() => {
                   const modalEl = document.querySelector('[data-testid="score-entry-modal"]');
@@ -689,7 +705,6 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                     modalEl.scrollTo({ top: modalEl.scrollHeight, behavior: "smooth" });
                   }
                 });
-              }
               }
               if (pendingPutt.fromRandomSG) {
                 setRandomSgCompletion((prev) => ({
