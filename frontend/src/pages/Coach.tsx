@@ -47,40 +47,40 @@ export default function Coach() {
           <LogOut className="size-4" /> Lock
         </Button>
       </PageHeading>
-      <Tabs defaultValue="drills">
-        <TabsList className="mb-4 grid h-auto w-full grid-cols-5 items-center gap-1 rounded-xl bg-ice-2 p-1">
+           <Tabs defaultValue="drills">
+        <TabsList className="mb-4 grid w-full grid-cols-5 items-center gap-1 rounded-xl bg-ice-2 p-1 group-data-horizontal/tabs:h-11">
           <TabsTrigger
             value="drills"
             data-testid="coach-tab-drills"
-            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-active:bg-carolina data-active:text-white dark:data-active:bg-carolina dark:data-active:text-white sm:text-sm"
           >
             Drills
           </TabsTrigger>
           <TabsTrigger
             value="roster"
             data-testid="coach-tab-roster"
-            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-active:bg-carolina data-active:text-white dark:data-active:bg-carolina dark:data-active:text-white sm:text-sm"
           >
             Roster
           </TabsTrigger>
           <TabsTrigger
             value="plans"
             data-testid="coach-tab-plans"
-            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-active:bg-carolina data-active:text-white dark:data-active:bg-carolina dark:data-active:text-white sm:text-sm"
           >
             Plans
           </TabsTrigger>
           <TabsTrigger
             value="pulse"
             data-testid="coach-tab-pulse"
-            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-active:bg-carolina data-active:text-white dark:data-active:bg-carolina dark:data-active:text-white sm:text-sm"
           >
             Pulse
           </TabsTrigger>
           <TabsTrigger
             value="export"
             data-testid="coach-tab-export"
-            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-[state=active]:bg-carolina data-[state=active]:text-white aria-selected:bg-carolina aria-selected:text-white sm:text-sm"
+            className="h-9 rounded-lg px-1 text-xs font-bold text-navy data-active:bg-carolina data-active:text-white dark:data-active:bg-carolina dark:data-active:text-white sm:text-sm"
           >
             More
           </TabsTrigger>
