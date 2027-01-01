@@ -39,10 +39,13 @@ export default function Leaderboards() {
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
+   const pillBarRef = useRef<HTMLDivElement>(null);
+  const [showStartupLeftHint, setShowStartupLeftHint] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
   const updateScrollHint = () => {
     const el = pillBarRef.current;
     if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 8);
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
   };
 
@@ -53,7 +56,8 @@ export default function Leaderboards() {
     const el = pillBarRef.current;
     const t1 = setTimeout(() => {
       if (el && el.scrollWidth > el.clientWidth) {
-        el.scrollBy({ left: 38, behavior: "smooth" });
+        setShowStartupLeftHint(true);
+        el.scrollBy({ left: 42, behavior: "smooth" });
       }
     }, 350);
     const t2 = setTimeout(() => {
@@ -61,11 +65,15 @@ export default function Leaderboards() {
         el.scrollTo({ left: 0, behavior: "smooth" });
       }
     }, 850);
+    const t3 = setTimeout(() => {
+      setShowStartupLeftHint(false);
+    }, 1250);
 
     return () => {
       window.removeEventListener("resize", updateScrollHint);
       clearTimeout(t1);
       clearTimeout(t2);
+      clearTimeout(t3);
     };
   }, []);
 
@@ -108,18 +116,16 @@ export default function Leaderboards() {
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
-        <div className="relative">
-          {canScrollLeft && (
-            <button
-              type="button"
-              aria-label="Scroll left"
-              onClick={() => pillBarRef.current?.scrollBy({ left: -170, behavior: "smooth" })}
-              className="absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pr-4 pl-0.5"
+                <div className="relative">
+          {showStartupLeftHint && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pr-4 pl-0.5 transition-opacity duration-300 dark:from-[#13294B] dark:via-[#13294B]/95"
             >
-              <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm">
+              <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm dark:bg-carolina">
                 <ChevronLeft className="size-4 stroke-[2.5]" />
               </span>
-            </button>
+            </div>
           )}
 
           <div
@@ -127,7 +133,7 @@ export default function Leaderboards() {
             onScroll={updateScrollHint}
             className={cn(
               "flex items-center gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-              canScrollLeft && "pl-8",
+              showStartupLeftHint && "pl-8",
               canScrollRight && "pr-9",
             )}
           >
@@ -136,7 +142,7 @@ export default function Leaderboards() {
                 key={m.id}
                 type="button"
                 data-testid={`lb-mode-${m.id}`}
-                                onClick={(e) => {
+                onClick={(e) => {
                   setMode(m.id);
                   if (m.id === "drill") setSeason("all");
                   else if (m.id === "season") setSeason("current");
@@ -150,7 +156,7 @@ export default function Leaderboards() {
                   "h-9 shrink-0 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors duration-150",
                   mode === m.id
                     ? "border-carolina bg-carolina text-white shadow-xs"
-                    : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice",
+                    : "border-slate-200 bg-slate-50/70 text-navy hover:bg-ice dark:border-[#2B5282] dark:bg-[#0E213D] dark:text-[#F4F7FA]",
                 )}
               >
                 {m.label}
@@ -163,9 +169,9 @@ export default function Leaderboards() {
               type="button"
               aria-label="Scroll more leaderboards"
               onClick={() => pillBarRef.current?.scrollBy({ left: 170, behavior: "smooth" })}
-              className="absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-5 pr-0.5"
+              className="absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-5 pr-0.5 dark:from-[#13294B] dark:via-[#13294B]/95"
             >
-              <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm">
+              <span className="flex size-7 items-center justify-center rounded-full bg-navy text-white shadow-sm dark:bg-carolina">
                 <ChevronRight className="size-4 stroke-[2.5]" />
               </span>
             </button>
@@ -302,7 +308,7 @@ export default function Leaderboards() {
                       className={cn(
                         "flex items-center gap-3 border-b px-3 py-3 last:border-b-0",
                         isMe
-                          ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/40"
+  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
                           : r.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
                       )}
                     >
@@ -415,8 +421,9 @@ function PowerRankingsView() {
               key={row.player}
               className={cn(
                 "grid grid-cols-[40px_minmax(0,1fr)_64px_64px] items-center border-b px-3 py-3 last:border-b-0",
-                isMe
-                  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/40"
+               isMe
+  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
+
                   : row.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
               )}
             >
@@ -610,7 +617,7 @@ function QualifyingView() {
                 className={cn(
                   "flex items-center justify-between gap-3 border-b px-4 py-3.5 last:border-b-0",
                   isMe
-                    ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/40"
+  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
                     : row.rank <= 5 && "border-l-4 border-l-carolina bg-[#EBF4FA]/40",
                 )}
               >
