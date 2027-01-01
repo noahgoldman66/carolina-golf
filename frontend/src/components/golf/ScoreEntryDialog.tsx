@@ -460,18 +460,26 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                 </span>
               )}
 
-              <button
+                            <button
                 type="button"
                 role="switch"
                 aria-checked={detailedLogging}
                 onClick={() => setDetailedLogging((prev) => !prev)}
-                className="flex items-center gap-1.5 pl-1"
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-lg border-2 px-2.5 text-xs font-extrabold transition-all active:scale-95",
+                  detailedLogging
+                    ? "border-carolina bg-carolina text-white shadow-2xs"
+                    : "border-slate-300 bg-slate-100 text-navy hover:border-carolina dark:border-[#3A689E] dark:bg-[#0E213D] dark:text-[#F4F7FA]",
+                )}
                 title="Toggle detailed putt popup"
               >
-                <span className="font-bold text-slate-ink">Detail</span>
-                <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200", detailedLogging ? "bg-carolina" : "bg-hair")}>
-                  <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform duration-200", detailedLogging ? "translate-x-4.5" : "translate-x-0.5")} />
-                </span>
+                <span
+                  className={cn(
+                    "size-2 rounded-full",
+                    detailedLogging ? "bg-white" : "bg-slate-400 dark:bg-slate-500",
+                  )}
+                />
+                <span>Detail: {detailedLogging ? "ON" : "OFF"}</span>
               </button>
             </div>
           </div>
