@@ -602,13 +602,14 @@ interface TeamLeaderboardRow {
   madePutts: number;
   totalSG: number;
   sgPerPutt: number;
+  expSgPerRound: number;
 }
 
 type SquadFilter = 'all' | "Men's Team" | "Women's Team";
 type TimeFilter = 'all' | '7d' | '30d' | '6m';
 
 export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = ({ logs }) => {
-  const [sortBy, setSortBy] = useState<'totalSG' | 'sgPerPutt'>('totalSG');
+  const [sortBy, setSortBy] = useState<'expSgPerRound' | 'sgPerPutt'>('expSgPerRound');
   const [squad, setSquad] = useState<SquadFilter>('all');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
 
@@ -646,16 +647,18 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
         madePutts: 0,
         totalSG: 0,
         sgPerPutt: 0,
+        expSgPerRound: 0,
       };
       existing.totalPutts += 1;
       if (log.made) existing.madePutts += 1;
       existing.totalSG += log.strokesGained;
       existing.sgPerPutt = existing.totalSG / existing.totalPutts;
+      existing.expSgPerRound = existing.sgPerPutt * 18;
       byPlayer.set(key, existing);
     }
 
     return Array.from(byPlayer.values()).sort((a, b) =>
-      sortBy === 'totalSG' ? b.totalSG - a.totalSG : b.sgPerPutt - a.sgPerPutt
+      sortBy === 'expSgPerRound' ? b.expSgPerRound - a.expSgPerRound : b.sgPerPutt - a.sgPerPutt
     );
   }, [logs, sortBy, squad, timeFilter]);
 
@@ -670,12 +673,12 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
         <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 text-xs">
           <button
             type="button"
-            onClick={() => setSortBy('totalSG')}
+            onClick={() => setSortBy('expSgPerRound')}
             className={`px-2.5 py-1 rounded-md font-semibold ${
-              sortBy === 'totalSG' ? 'bg-sky-600 text-white' : 'text-slate-300'
+              sortBy === 'expSgPerRound' ? 'bg-sky-600 text-white' : 'text-slate-300'
             }`}
           >
-            Total SG
+            Exp SG/Rd
           </button>
           <button
             type="button"
@@ -747,7 +750,7 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
                 <th className="py-2 pr-2 text-right">Putts</th>
                 <th className="py-2 pr-2 text-right">Make %</th>
                 <th className="py-2 pr-2 text-right">SG / Putt</th>
-                <th className="py-2 text-right">Total SG</th>
+                <th className="py-2 text-right">Exp SG/Rd</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
@@ -781,12 +784,12 @@ export const TeamPuttingSGLeaderboard: React.FC<{ logs: DetailedPuttLog[] }> = (
                     </td>
                     <td
                       className={`py-2.5 text-right font-extrabold tabular-nums ${
-                        row.totalSG >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        row.expSgPerRound >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >
-                      {row.totalSG >= 0
-                        ? `+${row.totalSG.toFixed(2)}`
-                        : row.totalSG.toFixed(2)}
+                      {row.expSgPerRound >= 0
+                        ? `+${row.expSgPerRound.toFixed(2)}`
+                        : row.expSgPerRound.toFixed(2)}
                     </td>
                   </tr>
                 );
