@@ -5,6 +5,7 @@
 import { supabase } from "./supabase";
 import { ApiError } from "./api";
 import { INITIAL_POWER_ROUNDS } from "./powerRankings";
+import { INITIAL_DRILL_345_STATE } from "./drill345";
 
 type R = Record<string, any>;
 type Q = any;
@@ -13,7 +14,8 @@ const MAX_FAILS = 5;
 const LOCK_MINUTES = 5;
 const CHALLENGE_DAYS = 7;
 const NUDGE_COOLDOWN_MS = 60 * 60 * 1000;
-const SLACKER_DAYS = 14;
+const SLACKER_DAYS = 10;
+const SLACKER_RESET_DATE = "2027-01-05";
 const DEFAULT_PINS = new Set(Array.from({ length: 40 }, (_, i) => String(1001 + i)));
 const TEAMS = ["Men's Team", "Women's Team", "Alumni"];
 const CROWNS: Record<string, string> = {
@@ -608,10 +610,14 @@ async function badgeSummary() {
   const last = new Map<string, string>();
   for (const a of all) if (!last.has(a.player_id) || a.date > last.get(a.player_id)!) last.set(a.player_id, a.date);
   const t = Date.parse(`${today()}T00:00:00Z`);
-  const slackers = [...last.entries()].flatMap(([pid, d]) => {
-    const days = Math.round((t - Date.parse(`${d}T00:00:00Z`)) / 86400000);
-    return L.players.get(pid)?.active && days > SLACKER_DAYS ? [{ player_id: pid, days }] : [];
-  });
+  const slackers = [...L.players.values()]
+    .filter((p) => p.active)
+    .flatMap((p) => {
+      const rawLast = last.get(p.id);
+      const effectiveDate = rawLast && rawLast > SLACKER_RESET_DATE ? rawLast : SLACKER_RESET_DATE;
+      const days = Math.round((t - Date.parse(`${effectiveDate}T00:00:00Z`)) / 86400000);
+      return days >= SLACKER_DAYS ? [{ player_id: p.id, days }] : [];
+    });
   return { crowns: Object.entries(crowns).map(([key, [pid, count]]) => ({ key, label: CROWNS[key], player_id: pid, count })), earned, slackers };
 }
 
@@ -859,6 +865,29 @@ const routes: [string, RegExp, Handler][] = [
     return publicPlayer(u);
   }],
   ["POST", /^\/auth\/coach$/, async (_m, _q, b) => { await requireCoach(b.pin); return { ok: true }; }],
+     ["GET", /^\/drill-345$/, async () => {
+    const row = await one("settings", (q) => q.eq("key", "drill_345"));
+    if (row?.value) {
+      try {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        if (parsed && Array.isArray(parsed.records)) return parsed;
+      } catch {}
+    }
+    await upsert("settings", { key: "drill_345", value: JSON.stringify(INITIAL_DRILL_345_STATE) }, "key");
+    return INITIAL_DRILL_345_STATE;
+  }],
+  ["POST", /^\/coach\/drill-345$/, async (_m, qs, b) => {
+    await requireCoach(qs.get("coach_pin"));
+    if (!b?.state || !Array.isArray(b.state.records)) fail(422, "Invalid 3,4,5 state");
+    await upsert("settings", { key: "drill_345", value: JSON.stringify(b.state) }, "key");
+    if (b.notifyTitle && b.notifyMessage) {
+      const mensPlayers = await rows("players", (q) => q.eq("team", "Men's Team").eq("active", true), "id");
+      for (const p of mensPlayers) {
+        await queuePush(p.id, String(b.notifyTitle), String(b.notifyMessage));
+      }
+    }
+    return b.state;
+  }],
   ["GET", /^\/drills$/, async (_m, qs) => (await rows("drills", (q) => (qs.get("include_archived") === "true" ? q : q.eq("archived", false)).order("sort_order"))).map(cleanDrill)],
   ["GET", /^\/drills\/([^/]+)\/context$/, async ([, id], qs) => {
     const L = await lookups();
