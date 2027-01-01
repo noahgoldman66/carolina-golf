@@ -19,10 +19,11 @@ export default function Feed() {
     getNextPageParam: (last, pages) => (last.has_more ? pages.length * PAGE : undefined),
     refetchInterval: 30000,
   });
-  const items = q.isError ? [] : q.data?.pages.flatMap((p) => p.items) ?? [];
+   const pages = Array.isArray(q.data?.pages) ? q.data.pages : [];
+  const items = q.isError ? [] : pages.flatMap((p) => p.items ?? []);
   // Merge celebration posts (badge unlocks / crown captures) into the score stream by time.
   const seen = new Set<string>();
-  const events = (q.isError ? [] : q.data?.pages.flatMap((p) => p.events) ?? []).filter((e) => !seen.has(e.id) && seen.add(e.id));
+  const events = (q.isError ? [] : pages.flatMap((p) => p.events ?? [])).filter((e) => !seen.has(e.id) && seen.add(e.id));
   const stream: ({ t: "score"; a: AttemptView } | { t: "event"; e: FeedEvent })[] = [
     ...items.map((a) => ({ t: "score" as const, a })),
     ...events.map((e) => ({ t: "event" as const, e })),
