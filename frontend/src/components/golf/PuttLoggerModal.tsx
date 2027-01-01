@@ -25,9 +25,9 @@ interface PuttLoggerModalProps {
 
 const READ_ERRORS: { id: ReadError; label: string }[] = [
   { id: 'Good Read', label: 'Good Read' },
-  { id: 'Under-read', label: 'Under-Read' },
-  { id: 'Over-read', label: 'Over-Read' },
-  { id: 'Misread Speed', label: 'Misread Speed' },
+  { id: 'Under-read', label: 'Under' },
+  { id: 'Over-read', label: 'Over' },
+  { id: 'Misread Speed', label: 'Speed' },
 ];
 
 const EXECUTION_ERRORS: ExecutionError[] = ['Aim', 'Stroke', 'Speed'];
@@ -112,15 +112,15 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-4 text-white shadow-2xl text-xs my-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2">
+      <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-3 text-white shadow-2xl text-xs">
         {/* Top Header: Made/Missed Toggle + Distance Input + Live SG Pill */}
-        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
-          <div className="grid grid-cols-2 gap-1 bg-slate-800 p-1 rounded-xl">
+        <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-800">
+          <div className="grid grid-cols-2 gap-1 bg-slate-800 p-0.5 rounded-lg">
             <button
               type="button"
               onClick={() => setMade(true)}
-              className={`h-9 px-3.5 rounded-lg text-xs font-extrabold transition ${
+              className={`h-8 px-3 rounded-md text-xs font-extrabold transition ${
                 made ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -129,7 +129,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
             <button
               type="button"
               onClick={() => setMade(false)}
-              className={`h-9 px-3.5 rounded-lg text-xs font-extrabold transition ${
+              className={`h-8 px-3 rounded-md text-xs font-extrabold transition ${
                 !made ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -137,20 +137,20 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <input
               type="text"
               inputMode="decimal"
               value={distanceInput}
               onChange={(e) => setDistanceInput(e.target.value.replace(/[^0-9.]/g, ''))}
               placeholder="ft"
-              className="h-9 w-16 rounded-lg bg-slate-800 border border-slate-600 px-2 text-center text-base font-extrabold text-white focus:border-sky-400 focus:outline-none"
+              className="h-8 w-14 rounded-lg bg-slate-800 border border-slate-600 px-1.5 text-center text-sm font-extrabold text-white focus:border-sky-400 focus:outline-none"
             />
             <span className="text-slate-300 text-xs font-bold">ft</span>
           </div>
 
           <span
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold tabular-nums ${
+            className={`px-2 py-1 rounded-lg text-xs font-extrabold tabular-nums ${
               sgPreview >= 0
                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
                 : 'bg-rose-950 text-rose-300 border border-rose-700'
@@ -160,18 +160,18 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
           </span>
         </div>
 
-        <div className="space-y-3">
-          {/* Slope & Break Direction */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="space-y-2">
+          {/* Slope & Break Direction Side-by-Side */}
+          <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-300 mb-1.5">Slope</label>
-              <div className="grid grid-cols-3 gap-1.5">
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-300 mb-1">Slope</label>
+              <div className="grid grid-cols-3 gap-1">
                 {(['Uphill', 'Flat', 'Downhill'] as PuttSlope[]).map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setSlope(item)}
-                    className={`h-10 rounded-lg text-xs font-bold border transition active:scale-95 ${
+                    className={`h-8 rounded-lg text-[11px] font-bold border transition active:scale-95 ${
                       slope === item
                         ? 'bg-sky-600 border-sky-400 text-white shadow-xs'
                         : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -184,8 +184,8 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-300 mb-1.5">Break Dir</label>
-              <div className="grid grid-cols-3 gap-1.5">
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-300 mb-1">Break Dir</label>
+              <div className="grid grid-cols-3 gap-1">
                 {(
                   [
                     { id: 'Left-to-Right', label: 'L → R' },
@@ -201,7 +201,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                       if (dir.id === 'Straight') setBreakAmount('Straight');
                       else if (breakAmount === 'Straight') setBreakAmount('1%');
                     }}
-                    className={`h-10 rounded-lg text-xs font-bold border transition active:scale-95 ${
+                    className={`h-8 rounded-lg text-[11px] font-bold border transition active:scale-95 ${
                       breakDirection === dir.id
                         ? 'bg-sky-600 border-sky-400 text-white shadow-xs'
                         : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -216,7 +216,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
 
           {/* Break Amount */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-300 mb-1.5">Break Amount</label>
+            <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-300 mb-1">Break Amount</label>
             <div className="grid grid-cols-4 gap-1.5">
               {BREAK_AMOUNTS.map((amt) => (
                 <button
@@ -227,7 +227,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                     if (amt === 'Straight') setBreakDirection('Straight');
                     else if (breakDirection === 'Straight') setBreakDirection('Left-to-Right');
                   }}
-                  className={`h-10 rounded-lg text-xs font-extrabold border transition active:scale-95 ${
+                  className={`h-8 rounded-lg text-xs font-extrabold border transition active:scale-95 ${
                     breakAmount === amt
                       ? 'bg-sky-600 border-sky-400 text-white shadow-xs'
                       : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -239,11 +239,11 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
             </div>
           </div>
           {!made && (
-            <div className="space-y-3 border-t border-slate-800 pt-3">
+            <div className="space-y-2 border-t border-slate-800 pt-2">
               {/* Miss Location 3x3 Grid */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-300 mb-1.5">Miss Location</label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-300 mb-1">Miss Location</label>
+                <div className="grid grid-cols-3 gap-1">
                   {(
                     [
                       { id: 'Long / Left', label: 'Long / L' },
@@ -260,7 +260,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                     cell === 'HOLE' ? (
                       <div
                         key="HOLE"
-                        className="flex h-10 items-center justify-center rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-400 font-extrabold tracking-wider"
+                        className="flex h-8 items-center justify-center rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-slate-400 font-extrabold tracking-wider"
                       >
                         HOLE
                       </div>
@@ -269,7 +269,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                         key={cell.id}
                         type="button"
                         onClick={() => setMissZone(cell.id)}
-                        className={`h-10 px-1 rounded-lg text-xs font-bold border transition active:scale-95 ${
+                        className={`h-8 px-1 rounded-lg text-[11px] font-bold border transition active:scale-95 ${
                           missZone === cell.id
                             ? 'bg-rose-600 border-rose-400 text-white shadow-xs'
                             : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -283,17 +283,17 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
               </div>
 
               {/* Leave Distance: Quick Tap Buttons + Large Touch Slider */}
-              <div className="rounded-xl bg-slate-800/60 border border-slate-700/80 p-2.5 space-y-2">
+              <div className="rounded-xl bg-slate-800/60 border border-slate-700/80 px-2.5 py-2 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase tracking-wide text-slate-300">
+                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-300">
                     Leave Distance
                   </label>
-                  <span className="rounded-md bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-sm font-extrabold text-sky-300 tabular-nums">
+                  <span className="rounded bg-sky-500/20 border border-sky-400/40 px-1.5 py-0.5 text-xs font-extrabold text-sky-300 tabular-nums">
                     {leaveDistanceFt.toFixed(1)} ft
                   </span>
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-5 gap-1">
                   {QUICK_LEAVE_DISTANCES.map((dist) => {
                     const active = Math.abs(leaveDistanceFt - dist) < 0.05;
                     return (
@@ -301,19 +301,19 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                         key={dist}
                         type="button"
                         onClick={() => setLeaveDistanceFt(dist)}
-                        className={`h-9 rounded-lg text-xs font-extrabold tabular-nums border transition active:scale-95 ${
+                        className={`h-7 rounded-md text-[11px] font-extrabold tabular-nums border transition active:scale-95 ${
                           active
                             ? 'bg-sky-500 border-sky-300 text-slate-950 shadow-xs'
                             : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                         }`}
                       >
-                        {dist} ft
+                        {dist}ft
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="pt-1">
+                <div className="pt-0.5">
                   <input
                     type="range"
                     min={0.5}
@@ -321,11 +321,11 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                     step={0.5}
                     value={leaveDistanceFt}
                     onChange={(e) => setLeaveDistanceFt(Number(e.target.value))}
-                    className="h-3 w-full cursor-pointer appearance-none rounded-full bg-slate-700 accent-sky-400 [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-sky-400 [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-sky-400"
+                    className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-slate-700 accent-sky-400 [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-sky-400 [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-sky-400"
                   />
-                  <div className="flex justify-between text-[10px] font-semibold text-slate-400 mt-1">
+                  <div className="flex justify-between text-[9px] font-semibold text-slate-400 mt-0.5">
                     <span>0.5 ft</span>
-                    <span>Drag for 5–15 ft</span>
+                    <span>Slide for 5–15 ft</span>
                     <span>15 ft</span>
                   </div>
                 </div>
@@ -333,14 +333,14 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
 
               {/* Read Error */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-300 mb-1.5">Read Error</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-300 mb-1">Read Error</label>
+                <div className="grid grid-cols-4 gap-1">
                   {READ_ERRORS.map((err) => (
                     <button
                       key={err.id}
                       type="button"
                       onClick={() => setReadError(err.id)}
-                      className={`h-10 px-2 rounded-lg text-xs font-bold border transition active:scale-95 ${
+                      className={`h-8 px-1 rounded-lg text-[11px] font-bold border transition active:scale-95 ${
                         readError === err.id
                           ? 'bg-amber-600 border-amber-400 text-white shadow-xs'
                           : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -354,7 +354,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
 
               {/* Execution Errors */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-300 mb-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-300 mb-1">
                   Execution Errors (Multi-Select)
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -365,7 +365,7 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
                         key={err}
                         type="button"
                         onClick={() => toggleExecutionError(err)}
-                        className={`h-10 rounded-lg text-xs font-extrabold border transition active:scale-95 ${
+                        className={`h-8 rounded-lg text-xs font-extrabold border transition active:scale-95 ${
                           active
                             ? 'bg-purple-600 border-purple-400 text-white shadow-xs'
                             : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
@@ -381,18 +381,18 @@ export const PuttLoggerModal: React.FC<PuttLoggerModalProps> = ({
           )}
 
           {/* Footer Action Buttons */}
-          <div className="grid grid-cols-[1fr_2fr] gap-2 border-t border-slate-800 pt-3">
+          <div className="grid grid-cols-[1fr_2fr] gap-2 border-t border-slate-800 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="h-11 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
+              className="h-10 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
             >
               Skip
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="h-11 rounded-xl text-sm font-extrabold bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm active:scale-95"
+              className="h-10 rounded-xl text-sm font-extrabold bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm active:scale-95"
             >
               Save Putt
             </button>
