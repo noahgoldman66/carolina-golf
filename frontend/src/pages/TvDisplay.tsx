@@ -41,10 +41,10 @@ export default function TvDisplay() {
   const [manualOffsetSeconds, setManualOffsetSeconds] = useState(0);
   const [tvScale, setTvScale] = useState(1);
 
-  useEffect(() => {
+   useEffect(() => {
     const updateScale = () => {
-      const scaleX = window.innerWidth / 1920;
-      const scaleY = window.innerHeight / 1080;
+      const scaleX = window.innerWidth / 1440;
+      const scaleY = window.innerHeight / 810;
       setTvScale(Math.min(scaleX, scaleY));
     };
 
@@ -510,7 +510,7 @@ export default function TvDisplay() {
     return Math.max(90, Math.round(totalChars / 14));
   }, [tickerItems]);
 
-   return (
+    return (
     <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-[#0B192E]">
       <div
         className={cn(
@@ -518,10 +518,9 @@ export default function TvDisplay() {
           theme.fontClass,
         )}
         style={{
-          width: 1920,
-          height: 1080,
-          transform: `scale(${tvScale})`,
-          transformOrigin: "center center",
+          width: 1440,
+          height: 810,
+          zoom: tvScale,
           ...(isSpecialTheme
             ? {
                 backgroundColor: `${theme.primaryColor}22`,
