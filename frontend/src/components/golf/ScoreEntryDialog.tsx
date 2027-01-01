@@ -434,60 +434,65 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
           <CountdownTimer minutes={drill.timer_minutes} onRecordElapsed={drill.tool === "record_time" ? recordElapsed : undefined} />
         ) : null}
 
-        <div className="flex items-center justify-between gap-2 rounded-xl border bg-ice px-3 py-2">
-          <p data-testid="score-modal-rules" className="min-w-0 flex-1 text-xs leading-snug text-navy">{drill.instructions}</p>
-          {drill.category === "Putting" && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={detailedLogging}
-              onClick={() => setDetailedLogging((prev) => !prev)}
-              className={cn(
-                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border-2 px-2 text-[11px] font-extrabold transition-all active:scale-95",
-                detailedLogging
-                  ? "border-carolina bg-carolina text-white shadow-2xs"
-                  : "border-slate-300 bg-slate-100 text-navy hover:border-carolina dark:border-[#3A689E] dark:bg-[#0E213D] dark:text-[#F4F7FA]",
-              )}
-              title="Toggle detailed putt popup"
-            >
-              <span
-                className={cn(
-                  "size-2 rounded-full",
-                  detailedLogging ? "bg-white" : "bg-slate-400 dark:bg-slate-500",
-                )}
-              />
-              <span>Detail: {detailedLogging ? "ON" : "OFF"}</span>
-            </button>
-          )}
+        <div className="rounded-xl border bg-ice px-3 py-2">
+          <p data-testid="score-modal-rules" className="text-xs leading-snug text-navy">{drill.instructions}</p>
         </div>
 
-        {drill.category === "Putting" && !hasInteractiveTracker && (
+        {drill.category === "Putting" && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-1.5 shadow-2xs">
-            <div className="flex items-center gap-1.5">
+            {!hasInteractiveTracker ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handlePuttRecorded(10, true)}
+                  className="h-8 rounded-lg bg-emerald-600 px-2.5 text-xs font-extrabold text-white transition-transform hover:bg-emerald-500 active:scale-95"
+                >
+                  + Made
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePuttRecorded(10, false)}
+                  className="h-8 rounded-lg bg-rose-600 px-2.5 text-xs font-extrabold text-white transition-transform hover:bg-rose-500 active:scale-95"
+                >
+                  + Missed
+                </button>
+              </div>
+            ) : (
+              <span className="text-xs font-bold text-slate-ink">Putt Popup</span>
+            )}
+
+            <div className="ml-auto flex items-center gap-2">
+              {!hasInteractiveTracker && puttLogs.length > 0 && (
+                <span className="tnum text-xs font-bold text-navy">
+                  {madeCount}/{puttLogs.length} ·{" "}
+                  <span className={cn("font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
+                    {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)} SG
+                  </span>
+                </span>
+              )}
+
               <button
                 type="button"
-                onClick={() => handlePuttRecorded(10, true)}
-                className="h-8 rounded-lg bg-emerald-600 px-2.5 text-xs font-extrabold text-white transition-transform hover:bg-emerald-500 active:scale-95"
+                role="switch"
+                aria-checked={detailedLogging}
+                onClick={() => setDetailedLogging((prev) => !prev)}
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-2 px-2.5 text-xs font-extrabold transition-all active:scale-95",
+                  detailedLogging
+                    ? "border-carolina bg-carolina text-white shadow-2xs"
+                    : "border-slate-300 bg-slate-100 text-navy hover:border-carolina dark:border-[#3A689E] dark:bg-[#0E213D] dark:text-[#F4F7FA]",
+                )}
+                title="Toggle detailed putt popup"
               >
-                + Made
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePuttRecorded(10, false)}
-                className="h-8 rounded-lg bg-rose-600 px-2.5 text-xs font-extrabold text-white transition-transform hover:bg-rose-500 active:scale-95"
-              >
-                + Missed
+                <span
+                  className={cn(
+                    "size-2 rounded-full",
+                    detailedLogging ? "bg-white" : "bg-slate-400 dark:bg-slate-500",
+                  )}
+                />
+                <span>Detail: {detailedLogging ? "ON" : "OFF"}</span>
               </button>
             </div>
-
-            {puttLogs.length > 0 && (
-              <span className="tnum text-xs font-bold text-navy">
-                {madeCount}/{puttLogs.length} ·{" "}
-                <span className={cn("font-extrabold", sessionSG >= 0 ? "text-emerald-700" : "text-rose-700")}>
-                  {sessionSG >= 0 ? `+${sessionSG.toFixed(2)}` : sessionSG.toFixed(2)} SG
-                </span>
-              </span>
-            )}
           </div>
         )}
 
