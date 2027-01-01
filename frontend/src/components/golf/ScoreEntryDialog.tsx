@@ -440,7 +440,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
 
         {drill.category === "Putting" && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-1.5 shadow-2xs">
-            {!hasInteractiveTracker ? (
+                       {!hasInteractiveTracker ? (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -458,7 +458,7 @@ function ScoreForm({ drill, onClose }: { drill: Drill; onClose: () => void }) {
                 </button>
               </div>
             ) : (
-              <span className="text-xs font-bold text-slate-ink">Putt Popup</span>
+              <span className="text-xs font-bold text-slate-ink">Detailed Putt Tracking</span>
             )}
 
             <div className="ml-auto flex items-center gap-2">
