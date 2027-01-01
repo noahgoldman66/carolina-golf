@@ -39,6 +39,19 @@ export default function TvDisplay() {
   const [now, setNow] = useState(() => new Date());
   const [mountTime] = useState(() => Date.now());
   const [manualOffsetSeconds, setManualOffsetSeconds] = useState(0);
+  const [tvScale, setTvScale] = useState(1);
+
+  useEffect(() => {
+    const updateScale = () => {
+      const scaleX = window.innerWidth / 1920;
+      const scaleY = window.innerHeight / 1080;
+      setTvScale(Math.min(scaleX, scaleY));
+    };
+
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
+  }, []);
 
   const previewDate = useMemo(() => {
     const param = new URLSearchParams(window.location.search).get("previewDate");
@@ -497,21 +510,26 @@ export default function TvDisplay() {
     return Math.max(90, Math.round(totalChars / 14));
   }, [tickerItems]);
 
-  return (
-    <div
-      className={cn(
-        "relative flex h-screen w-screen flex-col overflow-hidden bg-[#0B192E] text-white select-none",
-        theme.fontClass,
-      )}
-      style={
-        isSpecialTheme
-          ? {
-              backgroundColor: `${theme.primaryColor}22`,
-              boxShadow: `inset 0 0 90px ${theme.primaryColor}66`,
-            }
-          : undefined
-      }
-    >
+   return (
+    <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-[#0B192E]">
+      <div
+        className={cn(
+          "relative flex shrink-0 flex-col overflow-hidden bg-[#0B192E] text-white select-none",
+          theme.fontClass,
+        )}
+        style={{
+          width: 1920,
+          height: 1080,
+          transform: `scale(${tvScale})`,
+          transformOrigin: "center center",
+          ...(isSpecialTheme
+            ? {
+                backgroundColor: `${theme.primaryColor}22`,
+                boxShadow: `inset 0 0 90px ${theme.primaryColor}66`,
+              }
+            : {}),
+        }}
+      >
       <style>{`
         @keyframes carolinaTvMarquee {
           0% { transform: translate3d(0, 0, 0); }
@@ -1310,7 +1328,8 @@ export default function TvDisplay() {
             ))}
           </div>
         </div>
-      </footer>
+           </footer>
+      </div>
     </div>
   );
 }
