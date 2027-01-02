@@ -25,6 +25,12 @@ import { seasonRange, useSeasons } from "@/components/golf/SeasonPicker";
 import { INITIAL_POWER_ROUNDS, POWER_ROUNDS_KEY, parsePowerRankingsCsv, usePowerRounds, useSavePowerRounds, type PowerRound, type RoundType } from "@/lib/powerRankings";
 import { DEFAULT_MENS_ROSTER, useQualifyingState, useSaveQualifyingState, type QualifyingRound } from "@/lib/qualifying";
 import { ToughBoardAdminSync } from "@/components/golf/ToughBoardAdminSync";
+import {
+  computeDrill345Standings,
+  useDrill345State,
+  useSaveDrill345State,
+  type Drill345PlayerRecord,
+} from "@/lib/drill345";
 import { supabase } from "@/lib/supabase";
 import {
   calculateMomentumStats,
@@ -90,6 +96,17 @@ export default function Coach() {
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
         <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
         <TabsContent value="export" className="space-y-4">
+        <TabsContent value="export" className="space-y-4">
+          <Drill345Admin pin={pin} />
+          <ToughBoardAdminSync pin={pin} season="2026-27" />
+          <QualifyingAdmin pin={pin} />
+          <PowerRankingsAdmin pin={pin} />
+          <SeasonsPanel pin={pin} />
+          <ExportPanel pin={pin} />
+          <ScoreHistoryPanel pin={pin} />
+          <CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} />
+        </TabsContent>
+
           <ToughBoardAdminSync pin={pin} season="2026-27" />
           <QualifyingAdmin pin={pin} />
           <PowerRankingsAdmin pin={pin} />
@@ -1577,6 +1594,291 @@ function QualifyingAdmin({ pin }: { pin: string }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+// ---------------- 3,4,5 Putting Drill Tracker Admin ----------------
+function parseFractionInput(raw: string): { makes: number; opps: number } | null {
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+  const m = cleaned.match(/^(\d+)\s*[/\-]\s*(\d+)$/);
+  if (!m) return null;
+  const makes = parseInt(m[1], 10);
+  const opps = parseInt(m[2], 10);
+  if (Number.isNaN(makes) || Number.isNaN(opps) || opps <= 0 || makes < 0 || makes > opps) {
+    return null;
+  }
+  return { makes, opps };
+}
+
+function Drill345Admin({ pin }: { pin: string }) {
+  const { state, isLoading } = useDrill345State();
+  const save = useSaveDrill345State(pin);
+  const [mode, setMode] = useState<"session" | "edit">("session");
+  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [notifyTeam, setNotifyTeam] = useState(false);
+
+  const standings = computeDrill345Standings(state.records);
+  const byName = new Map(state.records.map((r) => [r.player, r]));
+  const orderedPlayers = Array.from(
+    new Set([...DEFAULT_MENS_ROSTER, ...state.records.map((r) => r.player)]),
+  );
+
+  const switchMode = (nextMode: "session" | "edit") => {
+    setMode(nextMode);
+    if (nextMode === "edit") {
+      const prefilled: Record<string, string> = {};
+      for (const name of orderedPlayers) {
+        const cur = byName.get(name);
+        prefilled[name] = cur && cur.opps > 0 ? `${cur.makes}/${cur.opps}` : "";
+      }
+      setInputs(prefilled);
+    } else {
+      setInputs({});
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const currentStandings = computeDrill345Standings(state.records);
+    const currentRankMap = new Map(currentStandings.map((r) => [r.player, r.rank]));
+
+    if (mode === "session") {
+      const parsedEntries: Record<string, { makes: number; opps: number }> = {};
+      for (const name of orderedPlayers) {
+        const raw = (inputs[name] ?? "").trim();
+        if (!raw) continue;
+        const parsed = parseFractionInput(raw);
+        if (!parsed) {
+          return toast.error(`Invalid entry for ${name}: "${raw}". Use format like 2/3 or 3/3.`);
+        }
+        parsedEntries[name] = parsed;
+      }
+
+      if (Object.keys(parsedEntries).length === 0) {
+        return toast.error("Enter at least one player's session result (e.g., 2/3 or 3/3).");
+      }
+
+      const prevSnapshot = state.records.map((r) => ({ ...r }));
+      const updatedMap = new Map<string, Drill345PlayerRecord>();
+      for (const r of state.records) {
+        updatedMap.set(r.player, {
+          ...r,
+          prevRank: currentRankMap.get(r.player) ?? r.prevRank,
+        });
+      }
+
+      for (const [name, add] of Object.entries(parsedEntries)) {
+        const existing = updatedMap.get(name);
+        if (existing) {
+          updatedMap.set(name, {
+            ...existing,
+            makes: existing.makes + add.makes,
+            opps: existing.opps + add.opps,
+          });
+        } else {
+          updatedMap.set(name, {
+            player: name,
+            makes: add.makes,
+            opps: add.opps,
+            prevRank: null,
+          });
+        }
+      }
+
+      const nextState = {
+        records: Array.from(updatedMap.values()),
+        sessions: [
+          {
+            id: `s_${Date.now()}`,
+            date: new Date().toISOString().slice(0, 10),
+            entries: parsedEntries,
+            prevSnapshot,
+          },
+          ...(state.sessions ?? []).slice(0, 19),
+        ],
+        updatedAt: new Date().toISOString(),
+      };
+
+      save.mutate(
+        {
+          state: nextState,
+          notifyTitle: notifyTeam ? "3,4,5 Putting Tracker Updated" : undefined,
+          notifyMessage: notifyTeam
+            ? "Today's 3,4,5 drill results are live — check the new standings!"
+            : undefined,
+        },
+        {
+          onSuccess: () => {
+            setInputs({});
+            toast.success(
+              `Added session for ${Object.keys(parsedEntries).length} player${
+                Object.keys(parsedEntries).length === 1 ? "" : "s"
+              }!`,
+            );
+          },
+          onError: (err) => toast.error(errMsg(err, "Could not save 3,4,5 session")),
+        },
+      );
+    } else {
+      const nextRecords: Drill345PlayerRecord[] = [];
+      for (const name of orderedPlayers) {
+        const raw = (inputs[name] ?? "").trim();
+        if (!raw) continue;
+        const parsed = parseFractionInput(raw);
+        if (!parsed) {
+          return toast.error(`Invalid total for ${name}: "${raw}". Use format like 8/8 or 6/7.`);
+        }
+        nextRecords.push({
+          player: name,
+          makes: parsed.makes,
+          opps: parsed.opps,
+          prevRank: currentRankMap.get(name) ?? null,
+        });
+      }
+
+      save.mutate(
+        {
+          state: {
+            records: nextRecords,
+            sessions: state.sessions ?? [],
+            updatedAt: new Date().toISOString(),
+          },
+        },
+        {
+          onSuccess: () => {
+            setMode("session");
+            setInputs({});
+            toast.success("Updated cumulative 3,4,5 totals!");
+          },
+          onError: (err) => toast.error(errMsg(err, "Could not update totals")),
+        },
+      );
+    }
+  };
+  const handleUndoLastSession = () => {
+    const lastSession = state.sessions?.[0];
+    if (!lastSession) return;
+    if (!window.confirm(`Undo session from ${prettyDate(lastSession.date)}?`)) return;
+    save.mutate(
+      {
+        state: {
+          records: lastSession.prevSnapshot,
+          sessions: state.sessions.slice(1),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      {
+        onSuccess: () => toast.success("Reverted last 3,4,5 practice session"),
+        onError: (err) => toast.error(errMsg(err, "Could not undo session")),
+      },
+    );
+  };
+
+  return (
+    <div className="argyle-corner space-y-4 rounded-2xl border bg-white p-6" data-testid="drill-345-admin">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-lg font-extrabold text-navy">3,4,5 Putting Drill Tracker</p>
+          <p className="text-sm text-slate-ink">
+            {isLoading ? "Loading…" : `${standings.length} players tracked`} · Updates TV &amp; Leaders immediately
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {state.sessions && state.sessions.length > 0 && mode === "session" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs font-bold text-lose"
+              onClick={handleUndoLastSession}
+            >
+              <RotateCcw className="size-3.5" /> Undo Last
+            </Button>
+          )}
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-ice-2 p-1">
+            <button
+              type="button"
+              onClick={() => switchMode("session")}
+              className={cn(
+                "h-8 rounded-lg px-2.5 text-xs font-extrabold transition-colors",
+                mode === "session" ? "bg-navy text-white" : "text-navy hover:bg-white",
+              )}
+            >
+              + Add Session
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode("edit")}
+              className={cn(
+                "h-8 rounded-lg px-2.5 text-xs font-extrabold transition-colors",
+                mode === "edit" ? "bg-navy text-white" : "text-navy hover:bg-white",
+              )}
+            >
+              Edit Totals
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-3 rounded-xl border border-dashed p-3">
+        <p className="text-xs font-bold text-slate-ink">
+          {mode === "session"
+            ? "Enter today's makes/attempts (e.g., 2/3 or 3/3) — leaves blank players unchanged:"
+            : "Edit each player's cumulative makes/opportunities directly:"}
+        </p>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          {orderedPlayers.map((name) => {
+            const cur = byName.get(name);
+            return (
+              <div
+                key={name}
+                className="flex items-center justify-between gap-2 rounded-xl border bg-ice px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-extrabold text-navy">{name}</p>
+                  <p className="tnum text-[11px] font-semibold text-slate-ink">
+                    Current: {cur && cur.opps > 0 ? `${cur.makes}/${cur.opps}` : "0/0"}
+                  </p>
+                </div>
+                <Input
+                  inputMode="numeric"
+                  value={inputs[name] ?? ""}
+                  onChange={(e) => setInputs((prev) => ({ ...prev, [name]: e.target.value }))}
+                  placeholder={mode === "session" ? "3/3" : "0/0"}
+                  className="tnum h-10 w-20 bg-white text-center font-bold"
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {mode === "session" && (
+          <label className="flex items-center gap-2 text-xs font-bold text-navy cursor-pointer">
+            <input
+              type="checkbox"
+              checked={notifyTeam}
+              onChange={(e) => setNotifyTeam(e.target.checked)}
+              className="size-4 rounded border-slate-300"
+            />
+            Send push notification to Men&apos;s Team when saved
+          </label>
+        )}
+
+        <Button
+          type="submit"
+          disabled={save.isPending}
+          className="h-11 w-full rounded-xl bg-carolina font-extrabold text-white hover:bg-[#3a8bc2]"
+        >
+          {save.isPending
+            ? "Saving…"
+            : mode === "session"
+            ? "Save Practice Session & Update Standings"
+            : "Save Cumulative Totals"}
+        </Button>
+      </form>
     </div>
   );
 }
