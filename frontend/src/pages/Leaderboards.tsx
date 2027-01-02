@@ -18,8 +18,9 @@ import { WeeklyLeader } from "@/components/golf/WeeklyLeader";
 import { TarHeelToughBoard } from "@/components/golf/TarHeelToughBoard";
 import { computeHeadToHead, computePowerRankings, usePowerRounds } from "@/lib/powerRankings";
 import { computeQualifyingStandings, formatQualifyingLastName, useQualifyingState } from "@/lib/qualifying";
+import { computeDrill345Standings, useDrill345State } from "@/lib/drill345";
 
-type Mode = "qualifying" | "power" | "tough" | "drill" | "season" | "challenges" | "h2h";
+type Mode = "qualifying" | "power" | "tough" | "drill" | "season" | "challenges" | "h2h" | "drill345";
 const MODES: { id: Mode; label: string }[] = [
   { id: "season", label: "Season Points" },
   { id: "tough", label: "Tough Board" },
@@ -27,6 +28,7 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "qualifying", label: "Qualifying" },
   { id: "challenges", label: "Challenges" },
   { id: "h2h", label: "21 H2H" },
+  { id: "drill345", label: "3,4,5 Tracker" },
   { id: "drill", label: "Individual Drill" },
 ];
 
@@ -36,7 +38,7 @@ export default function Leaderboards() {
   const [team, setTeam] = useState<Team | "all">(me?.team ?? "all");
   const [mode, setMode] = useState<Mode>("season");
 
-   const pillBarRef = useRef<HTMLDivElement>(null);
+  const pillBarRef = useRef<HTMLDivElement>(null);
   const [showStartupLeftHint, setShowStartupLeftHint] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
@@ -97,6 +99,7 @@ export default function Leaderboards() {
       mode !== "tough" &&
       mode !== "challenges" &&
       mode !== "h2h" &&
+      mode !== "drill345" &&
       (mode !== "drill" || !!drill),
   });
   const rows = lb.isError ? [] : lb.data ?? [];
@@ -107,13 +110,12 @@ export default function Leaderboards() {
         ? `${v} pass${v === 1 ? "" : "es"}`
         : formatScore(v, drill)
       : `${v} pts`;
-
   return (
     <div>
       <PageHeading title="Leaderboards" sub="Men's power rankings & drill standings" />
 
       <div className="mb-3 space-y-2 rounded-2xl border bg-white p-2.5" data-testid="leaderboard-filters">
-                <div className="relative">
+        <div className="relative">
           {showStartupLeftHint && (
             <div
               aria-hidden="true"
@@ -174,7 +176,8 @@ export default function Leaderboards() {
             </button>
           )}
         </div>
-        {mode !== "power" && mode !== "qualifying" && mode !== "tough" && (
+
+        {mode !== "power" && mode !== "qualifying" && mode !== "tough" && mode !== "drill345" && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="grid flex-1 min-w-[200px] grid-cols-4 gap-0.5 rounded-lg bg-ice-2 p-0.5">
               {(["all", ...TEAMS] as const).map((t) => (
@@ -237,7 +240,6 @@ export default function Leaderboards() {
           </div>
         )}
       </div>
-
       {mode === "tough" ? (
         <TarHeelToughBoard season="2026-27" />
       ) : mode === "qualifying" ? (
@@ -248,6 +250,8 @@ export default function Leaderboards() {
         <ChallengeBoard team={team} />
       ) : mode === "h2h" ? (
         <H2HBoard qs={params.toString()} />
+      ) : mode === "drill345" ? (
+        <Drill345View />
       ) : (
         <>
           {mode === "season" && <WeeklyLeader team={team} />}
@@ -295,6 +299,7 @@ export default function Leaderboards() {
                   );
                 })}
               </div>
+
               <div className="overflow-hidden rounded-2xl border bg-white" data-testid="leaderboard-list">
                 {rows.map((r) => {
                   const isMe = me?.id === r.player_id;
@@ -305,7 +310,7 @@ export default function Leaderboards() {
                       className={cn(
                         "flex items-center gap-3 border-b px-3 py-3 last:border-b-0",
                         isMe
-  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
+                          ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
                           : r.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
                       )}
                     >
@@ -346,7 +351,6 @@ export default function Leaderboards() {
     </div>
   );
 }
-
 function formatPowerLastName(fullName: string): string {
   const trimmed = fullName.trim();
   if (trimmed === "Niall Sheils Donegan") return "Sheils Donegan";
@@ -418,9 +422,8 @@ function PowerRankingsView() {
               key={row.player}
               className={cn(
                 "grid grid-cols-[40px_minmax(0,1fr)_64px_64px] items-center border-b px-3 py-3 last:border-b-0",
-               isMe
-  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
-
+                isMe
+                  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
                   : row.rank <= 3 && "border-l-4 border-l-carolina bg-[#EBF4FA]/60",
               )}
             >
@@ -467,6 +470,7 @@ function PowerRankingsView() {
           );
         })}
       </div>
+
       {players.length >= 2 && h2h && (
         <div className="space-y-4 rounded-2xl border bg-white p-4" data-testid="power-h2h-card">
           <div className="flex items-center gap-2">
@@ -614,7 +618,7 @@ function QualifyingView() {
                 className={cn(
                   "flex items-center justify-between gap-3 border-b px-4 py-3.5 last:border-b-0",
                   isMe
-  ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
+                    ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
                     : row.rank <= 5 && "border-l-4 border-l-carolina bg-[#EBF4FA]/40",
                 )}
               >
@@ -664,6 +668,112 @@ function QualifyingView() {
                 <span className="tnum shrink-0 text-right text-sm font-extrabold text-navy sm:text-base">
                   {scoreDisplay}
                 </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+function Drill345View() {
+  const me = useDevicePlayer();
+  const { state, isLoading } = useDrill345State();
+  const standings = computeDrill345Standings(state.records);
+
+  return (
+    <div className="space-y-4" data-testid="drill-345-leaderboard-view">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3.5">
+        <div>
+          <p className="text-lg font-extrabold text-navy">3,4,5 Putting Drill Tracker</p>
+          <p className="text-xs text-slate-ink">
+            100% players ranked by total makes · Others ranked by make %
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full bg-carolina/15 px-3 py-1 text-xs font-extrabold text-navy">
+          Men&apos;s Team
+        </span>
+      </div>
+
+      {isLoading ? (
+        <p className="text-sm text-slate-ink">Loading 3,4,5 standings…</p>
+      ) : standings.length === 0 ? (
+        <div className="rounded-2xl border bg-white p-6 text-center text-sm text-slate-ink">
+          No 3,4,5 drill results entered yet.
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border bg-white" data-testid="drill-345-table">
+          {standings.map((row) => {
+            const isMe =
+              !!me && row.player.trim().toLowerCase() === me.name.trim().toLowerCase();
+
+            return (
+              <div
+                key={row.player}
+                className={cn(
+                  "flex items-center justify-between gap-3 border-b px-4 py-3.5 last:border-b-0",
+                  isMe
+                    ? "border-l-4 border-l-carolina bg-[#DFF0FA] ring-1 ring-inset ring-carolina/50 dark:bg-[#1B4578] dark:ring-carolina"
+                    : row.isPerfect && "border-l-4 border-l-emerald-500 bg-emerald-50/40",
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={cn(
+                      "tnum flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
+                      row.rank === 1
+                        ? "bg-carolina text-white"
+                        : row.isPerfect || isMe
+                        ? "bg-navy text-white"
+                        : "bg-ice-2 text-navy",
+                    )}
+                  >
+                    {row.rank}
+                  </span>
+
+                  <span className="truncate text-sm font-extrabold text-navy sm:text-base">
+                    {row.player}
+                  </span>
+
+                  {isMe && (
+                    <span className="shrink-0 rounded-full bg-carolina px-2 py-0.5 text-[10px] font-black text-white uppercase">
+                      You
+                    </span>
+                  )}
+
+                  {row.rankChange > 0 && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                      <ArrowUp className="size-3" />
+                      {row.rankChange}
+                    </span>
+                  )}
+                  {row.rankChange < 0 && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-700">
+                      <ArrowDown className="size-3" />
+                      {Math.abs(row.rankChange)}
+                    </span>
+                  )}
+                  {row.rankChange === 0 && row.prevRank !== null && (
+                    <span className="inline-flex shrink-0 items-center text-slate-400">
+                      <Minus className="size-3" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="shrink-0 text-right">
+                  {row.isPerfect ? (
+                    <span className="tnum inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800 sm:text-sm">
+                      100% <span className="font-bold">({row.makes} makes)</span>
+                    </span>
+                  ) : (
+                    <span className="tnum text-sm font-extrabold text-navy sm:text-base">
+                      {row.pct.toFixed(1)}%{" "}
+                      <span className="text-xs font-semibold text-slate-ink">
+                        ({row.makes}/{row.opps})
+                      </span>
+                    </span>
+                  )}
+                </div>
               </div>
             );
           })}
