@@ -270,7 +270,7 @@ export const TarHeelToughBoard: React.FC<{
             ) : (
               rankedPlayers.map((player, idx) => (
                 <tr key={player.playerId} className="hover:bg-slate-50">
-                                   <td className="py-2 px-3 font-semibold text-[#13294B] sticky left-0 bg-white z-10 border-r border-slate-200 whitespace-nowrap">
+                                                                   <td className="py-2 px-3 font-semibold text-[#13294B] sticky left-0 bg-white z-10 border-r border-slate-200 whitespace-nowrap">
                     <span className="inline-block w-5 text-slate-400 tnum font-bold">
                       {idx + 1}.
                     </span>
