@@ -1157,15 +1157,15 @@ export default function TvDisplay() {
                     })}
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-start border-t-2 border-carolina bg-[#081222]/85 px-5 pt-4 pb-3">
-                    <div className="mb-2.5 flex items-center justify-between px-4">
-                      <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
-                        <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
-                      </span>
-                      <span className="rounded bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-white/75 uppercase">
-                        Next In Line
-                      </span>
-                    </div>
+                                    <div className="mb-2.5 flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
+                      <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
+                    </span>
+                    <span className="rounded bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-white/75 uppercase">
+                      Next In Line
+                    </span>
+                  </div>
+
 
                     {throneWatch.length === 0 ? (
                       <p className="px-4 py-2 text-sm text-white/60">
@@ -1263,13 +1263,13 @@ export default function TvDisplay() {
                       : undefined
                   }
                 >
-                                  <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-3.5 py-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <Crosshair className="size-5 shrink-0 text-carolina" />
-                    <h2 className="text-base font-black text-white">3,4,5 Tracker</h2>
+                                                 <div className="flex shrink-0 items-center justify-between border-b border-white/15 border-l-4 border-l-transparent bg-white/5 px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <Crown className="size-7 shrink-0 p-1 text-carolina" />
+                    <h2 className="text-lg font-black text-white">Season Points Leaders</h2>
                   </div>
-                  <span className="rounded-full bg-carolina/20 px-2.5 py-0.5 text-[11px] font-extrabold text-carolina">
-                    100% by Makes · Others by %
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white/80">
+                    Men&apos;s Team
                   </span>
                 </div>
                   <div className="grid grid-cols-2 divide-x divide-white/10">
@@ -1338,15 +1338,12 @@ export default function TvDisplay() {
                       : undefined
                   }
                 >
-                  <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <Flame className="size-4 text-amber-400" />
-                      <h2 className="text-base font-black text-white">Latest Team Activity</h2>
-                    </div>
-                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
-                      Auto-Updating
-                    </span>
-                  </div>
+                                  <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
+                  <h2 className="text-base font-black text-white">Latest Team Activity</h2>
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
+                    Auto-Updating
+                  </span>
+                </div>
                   <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
                     {feedItems.slice(0, 5).map((a) => (
                       <div key={a.id} className="flex items-center justify-between px-5 py-2">
