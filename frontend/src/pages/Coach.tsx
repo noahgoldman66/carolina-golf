@@ -1601,7 +1601,7 @@ function QualifyingAdmin({ pin }: { pin: string }) {
 function parseFractionInput(raw: string): { makes: number; opps: number } | null {
   const cleaned = raw.trim();
   if (!cleaned) return null;
-  const m = cleaned.match(/^(\d+)\s*[/\-]\s*(\d+)$/);
+  const m = cleaned.match(/^(\d+)\s*[/\-\s]\s*(\d+)$/);
   if (!m) return null;
   const makes = parseInt(m[1], 10);
   const opps = parseInt(m[2], 10);
@@ -1843,8 +1843,11 @@ function Drill345Admin({ pin }: { pin: string }) {
                     Current: {cur && cur.opps > 0 ? `${cur.makes}/${cur.opps}` : "0/0"}
                   </p>
                 </div>
-                <Input
-                  inputMode="numeric"
+                  <Input
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="off"
+                  autoCorrect="off"
                   value={inputs[name] ?? ""}
                   onChange={(e) => setInputs((prev) => ({ ...prev, [name]: e.target.value }))}
                   placeholder={mode === "session" ? "3/3" : "0/0"}
