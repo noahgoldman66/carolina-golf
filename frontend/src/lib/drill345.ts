@@ -67,21 +67,33 @@ export function computeDrill345Standings(records: Drill345PlayerRecord[]): Drill
     return b.makes - a.makes || a.player.localeCompare(b.player);
   });
 
-  return sorted.map((r, idx) => {
-    const rank = idx + 1;
+  const out: Drill345RankedRow[] = [];
+  for (let idx = 0; idx < sorted.length; idx++) {
+    const r = sorted[idx];
     const pct = r.opps > 0 ? (r.makes / r.opps) * 100 : 0;
+    const isPerfect = r.makes === r.opps && r.opps > 0;
+    const prev = idx > 0 ? out[idx - 1] : null;
+    const isTie =
+      prev !== null &&
+      prev.isPerfect === isPerfect &&
+      (isPerfect
+        ? prev.makes === r.makes
+        : Math.abs(prev.pct - pct) <= 1e-9 && prev.makes === r.makes);
+
+    const rank = isTie && prev ? prev.rank : idx + 1;
     const rankChange = r.prevRank !== null ? r.prevRank - rank : 0;
-    return {
+    out.push({
       rank,
       player: r.player,
       makes: r.makes,
       opps: r.opps,
       pct,
-      isPerfect: r.makes === r.opps && r.opps > 0,
+      isPerfect,
       prevRank: r.prevRank,
       rankChange,
-    };
-  });
+    });
+  }
+  return out;
 }
 
 export const DRILL_345_KEY = ["drill-345"];
