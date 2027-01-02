@@ -1154,18 +1154,18 @@ export default function TvDisplay() {
                           )}
                         </div>
                       );
-                    })}
+                     })}
                   </div>
 
-                                    <div className="mb-2.5 flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
-                      <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
-                    </span>
-                    <span className="rounded bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-white/75 uppercase">
-                      Next In Line
-                    </span>
-                  </div>
-
+                  <div className="flex flex-1 flex-col justify-start border-t-2 border-carolina bg-[#081222]/85 px-5 pt-4 pb-3">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-xs font-black tracking-wider text-carolina uppercase">
+                        <Crown className="size-4 text-[#F2B705]" /> Throne Watch · Closest #2 Challengers
+                      </span>
+                      <span className="rounded bg-white/10 px-2.5 py-0.5 text-[11px] font-extrabold text-white/75 uppercase">
+                        Next In Line
+                      </span>
+                    </div>
 
                     {throneWatch.length === 0 ? (
                       <p className="px-4 py-2 text-sm text-white/60">
