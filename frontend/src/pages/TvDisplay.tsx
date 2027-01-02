@@ -1263,15 +1263,15 @@ export default function TvDisplay() {
                       : undefined
                   }
                 >
-                  <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-5 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <Crosshair className="size-4 text-carolina" />
-                      <h2 className="text-base font-black text-white">3,4,5 Tracker</h2>
-                    </div>
-                    <span className="rounded-full bg-carolina/20 px-2.5 py-0.5 text-[11px] font-extrabold text-carolina">
-                      100% by Makes · Others by %
-                    </span>
+                                  <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-white/5 px-3.5 py-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <Crosshair className="size-5 shrink-0 text-carolina" />
+                    <h2 className="text-base font-black text-white">3,4,5 Tracker</h2>
                   </div>
+                  <span className="rounded-full bg-carolina/20 px-2.5 py-0.5 text-[11px] font-extrabold text-carolina">
+                    100% by Makes · Others by %
+                  </span>
+                </div>
                   <div className="grid grid-cols-2 divide-x divide-white/10">
                     {[drill345Rows.slice(0, 5), drill345Rows.slice(5, 10)].map((colRows, colIdx) => (
                       <div key={colIdx} className="divide-y divide-white/10">
