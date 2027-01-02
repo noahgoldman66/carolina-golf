@@ -94,19 +94,9 @@ export default function Coach() {
         <TabsContent value="drills"><DrillAdmin pin={pin} /></TabsContent>
         <TabsContent value="roster"><RosterAdmin pin={pin} /></TabsContent>
         <TabsContent value="plans"><PlanAssign pin={pin} /></TabsContent>
-        <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
-        <TabsContent value="export" className="space-y-4">
+               <TabsContent value="pulse"><PracticePulse pin={pin} /></TabsContent>
         <TabsContent value="export" className="space-y-4">
           <Drill345Admin pin={pin} />
-          <ToughBoardAdminSync pin={pin} season="2026-27" />
-          <QualifyingAdmin pin={pin} />
-          <PowerRankingsAdmin pin={pin} />
-          <SeasonsPanel pin={pin} />
-          <ExportPanel pin={pin} />
-          <ScoreHistoryPanel pin={pin} />
-          <CoachPinPanel pin={pin} onChanged={(p) => { setCoachPin(p); setPin(p); }} />
-        </TabsContent>
-
           <ToughBoardAdminSync pin={pin} season="2026-27" />
           <QualifyingAdmin pin={pin} />
           <PowerRankingsAdmin pin={pin} />
