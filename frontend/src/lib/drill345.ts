@@ -34,12 +34,12 @@ export interface Drill345RankedRow {
 
 export const INITIAL_DRILL_345_RECORDS: Drill345PlayerRecord[] = [
   { player: "Niall Sheils Donegan", makes: 8, opps: 8, prevRank: 1 },
-  { player: "Grant Roscich", makes: 8, opps: 8, prevRank: 2 },
+  { player: "Grant Roscich", makes: 8, opps: 8, prevRank: 1 },
   { player: "Preston Hage", makes: 7, opps: 8, prevRank: 3 },
   { player: "Misha Golod", makes: 6, opps: 7, prevRank: 4 },
   { player: "Ethan Paschal", makes: 4, opps: 5, prevRank: 5 },
   { player: "Sihan Sandhu", makes: 6, opps: 8, prevRank: 6 },
-  { player: "Carson Bertagnole", makes: 6, opps: 8, prevRank: 7 },
+  { player: "Carson Bertagnole", makes: 6, opps: 8, prevRank: 6 },
   { player: "Coltrane Mittag", makes: 5, opps: 7, prevRank: 8 },
   { player: "Asher Vargas", makes: 5, opps: 8, prevRank: 9 },
   { player: "Mack Edwards", makes: 4, opps: 7, prevRank: 10 },
